@@ -109,14 +109,22 @@
         '<ol class="wa-order-progress" aria-label="Order progress">'+steps.map((step,index)=>'<li class="'+(current>=index?"is-complete":current===index-1?"is-current":"")+'"><span class="wa-order-step-dot" aria-hidden="true"></span><span>'+step[1]+'</span></li>').join("")+'</ol>'+
         (o.status==="pending_payment"?'<p class="wa-order-pending">Awaiting payment confirmation. Your order will move into fulfilment once payment is confirmed.</p>':"");
       const subject=encodeURIComponent("Help with order "+o.order_number);
+      const tracking=o.courier_name&&o.tracking_number
+        ? '<p>Courier '+safe(o.courier_name)+' · Tracking '+safe(o.tracking_number)+'</p>' : '';
+      const dates=(o.shipped_at?'<p>Shipped '+safe(date(o.shipped_at))+'</p>':'')+
+        (o.delivered_at?'<p>Delivered '+safe(date(o.delivered_at))+'</p>':'');
       let receipt="";
       if(o.payment_method==="bank_transfer"&&o.status==="pending_payment"){
         if(o.receipt_status==="pending")receipt='<p class="wa-order-pending">Receipt uploaded. Awaiting admin review.</p>';
         else receipt='<form class="wa-account-form" data-transfer-order="'+safe(o.order_number)+'"><p class="wa-order-pending">'+(o.receipt_status==="rejected"?"The receipt was rejected. You can upload a replacement.":"Upload a payment screenshot for admin review.")+'</p><label>Payment screenshot<input type="file" name="receipt" accept="image/png,image/jpeg,image/webp,application/pdf" required></label><button class="wa-account-primary" type="submit">Upload receipt</button><p role="status" aria-live="polite"></p></form>';
       }
-      return '<article class="wa-account-order"><div class="wa-account-order-head"><div><b>'+safe(o.order_number)+'</b><small>'+safe(date(o.placed_at))+'</small></div><span class="wa-account-status">'+safe(String(o.status).replace(/_/g," "))+'</span></div>'+progress+receipt+'<div class="wa-account-order-lines">'+(o.items||[]).map(i=>'<div><span>'+safe(i.productName)+' · '+safe(i.color||"")+' / '+safe(i.size||"")+' × '+safe(i.quantity)+'</span><b>'+money(i.lineTotalMinor,o.currency)+'</b></div>').join("")+'</div><div class="wa-account-order-total"><span>'+safe(String(o.payment_status||"pending").replace(/_/g," "))+'</span><b>'+money(o.total_minor,o.currency)+'</b></div><a class="wa-order-help" href="mailto:info@waqaralanabi.com?subject='+subject+'">NEED HELP WITH THIS ORDER? ↗</a></article>';
+      return '<article class="wa-account-order"><div class="wa-account-order-head"><div><b>'+safe(o.order_number)+'</b><small>'+safe(date(o.placed_at))+'</small></div><span class="wa-account-status">'+safe(String(o.status).replace(/_/g," "))+'</span></div>'+progress+tracking+dates+receipt+'<div class="wa-account-order-lines">'+(o.items||[]).map(i=>'<div><span>'+safe(i.productName)+' · '+safe(i.color||"")+' / '+safe(i.size||"")+' × '+safe(i.quantity)+'</span><b>'+money(i.lineTotalMinor,o.currency)+'</b></div>').join("")+'</div><div class="wa-account-order-total"><span>'+safe(String(o.payment_status||"pending").replace(/_/g," "))+'</span><b>'+money(o.total_minor,o.currency)+'</b></div><a class="wa-order-help" href="mailto:info@waqaralanabi.com?subject='+subject+'" data-order-support>NEED HELP WITH THIS ORDER? ↗</a></article>';
     }).join(""):'<div class="wa-account-empty"><span>WA / 00</span><h4>Your first order is waiting.</h4><p>Once you place an order, its details and updates will appear here.</p></div>';
     content.innerHTML='<p class="eyebrow">YOUR PURCHASES</p><h3>Order history.</h3><p class="wa-account-muted">Follow each order from confirmation to delivery. Status updates appear here when WA processes your order.</p><div class="wa-account-orders">'+html+'</div>';
+    if(previewEnabled)content.querySelectorAll("[data-order-support]").forEach(link=>{
+      link.href="#waAccountContent";
+      link.onclick=event=>{event.preventDefault();$('[data-tab="support"]',root).click();};
+    });
     content.querySelectorAll("[data-transfer-order]").forEach(form=>form.addEventListener("submit",async event=>{
       event.preventDefault();
       const button=form.querySelector("button"), message=form.querySelector("[role=status]");

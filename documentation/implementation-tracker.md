@@ -33,6 +33,12 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 - Customer and staff workflows passed PostgreSQL-backed HTTP checks covering sign-in boundaries, persisted messages, unread state and closed-ticket behavior.
 - General notifications, order-linked ticket metadata, attachments, assignments, and customer resolution confirmation are still open. The support inbox currently provides the most recent 100 messages per thread.
 
+## Manual dispatch tracking increment
+
+- Admin can enter a courier and tracking reference together when marking an order shipped. Customer order history shows the recorded courier, reference, shipment date, and delivery date. Existing dates can be recovered from actual shipment audit records.
+- PostgreSQL-backed checks verified valid and invalid dispatch updates and customer-visible tracking and delivery. The preview order help link opens Client Services.
+- Live courier events, tracking integrations, and general account notifications remain open.
+
 ## Requirement register
 
 - **R** Act as the dedicated senior software engineering team, UI/UX design team, e-commerce specialist, cybersecurity specialist and quality assurance team for Waqar Al Anabi.

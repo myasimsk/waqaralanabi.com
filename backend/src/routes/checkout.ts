@@ -352,7 +352,14 @@ export async function orderAdminRoutes(app: FastifyInstance): Promise<void> {
   app.patch<{Params:{orderNumber:string}}>("/:orderNumber/status",async(request,reply)=>{
     const admin=await requireAdmin(request,reply); if(!admin)return;
     if(!["owner","manager","fulfilment"].includes(admin.role)) return reply.code(403).send({error:"INSUFFICIENT_PERMISSIONS"});
-    const parsed=z.object({status:z.enum(["processing","shipped","delivered","cancelled"]),reason:z.string().trim().min(5).max(500)}).safeParse(request.body);
+    const parsed=z.object({
+      status:z.enum(["processing","shipped","delivered","cancelled"]),
+      reason:z.string().trim().min(5).max(500),
+      tracking:z.object({
+        courier:z.string().trim().min(2).max(80),
+        number:z.string().trim().min(2).max(100),
+      }).optional(),
+    }).refine(({status,tracking})=>!tracking||status==="shipped").safeParse(request.body);
     if(!parsed.success)return reply.code(400).send({error:"INVALID_ORDER_UPDATE",message:"Choose a valid next status and provide an operational note."});
     const number=request.params.orderNumber.trim().toUpperCase();
     const client=await db.connect();
@@ -453,7 +460,14 @@ export async function orderAdminRoutes(app: FastifyInstance): Promise<void> {
           [account.rows[0]!.id, order.id, points, admin.id],
         );
       }
-      await client.query("UPDATE orders SET status=$1, delivered_at=CASE WHEN $3::boolean THEN now() ELSE delivered_at END, updated_at=now() WHERE id=$2",[next,order.id,next==="delivered"]);
+      await client.query(
+        `UPDATE orders SET status=$1::order_status,
+          delivered_at=CASE WHEN $1::order_status='delivered' THEN now() ELSE delivered_at END,
+          shipped_at=CASE WHEN $1::order_status='shipped' THEN now() ELSE shipped_at END,
+          courier_name=COALESCE($3,courier_name), tracking_number=COALESCE($4,tracking_number),
+          updated_at=now() WHERE id=$2`,
+        [next,order.id,parsed.data.tracking?.courier??null,parsed.data.tracking?.number??null],
+      );
       await client.query(
         "INSERT INTO admin_audit_logs(admin_user_id,action,entity_type,entity_id,reason,metadata) VALUES($1,$2,'order',$3,$4,$5::jsonb)",
         [admin.id,"order.status_"+next,order.id,parsed.data.reason,JSON.stringify({orderNumber:number,previousStatus:order.status,newStatus:next,paymentMethod:order.payment_method})]);

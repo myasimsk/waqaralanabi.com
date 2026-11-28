@@ -85,3 +85,13 @@
   min-height: 6rem;
   resize: vertical;
 }
+
+.dispatch-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+.dispatch-fields label {
+  display: grid;
+  gap: .25rem;
+}

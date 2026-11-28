@@ -141,11 +141,24 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal((await support("PATCH", adminThread, adminCookies, { status: "open" })).statusCode, 200);
       assert.equal((await support("POST", clientThread + "/messages", customerCookies, { body: "One more question." })).statusCode, 201);
 
-      const update = (status) => app.inject({
+      const update = (status, tracking) => app.inject({
         method: "PATCH", url: "/admin/orders/" + registration.orderNumber + "/status", cookies: adminCookies,
-        payload: { status, reason: "Synthetic integration test" },
+        payload: { status, tracking, reason: "Synthetic integration test" },
       });
-      for (const state of ["processing", "shipped", "delivered"]) assert.equal((await update(state)).statusCode, 200);
+      const tracking = { courier: "Synthetic Courier", number: "TEST-2026" };
+      assert.equal((await update("processing", tracking)).statusCode, 400);
+      assert.equal((await update("processing")).statusCode, 200);
+      assert.equal((await update("shipped", { courier: tracking.courier })).statusCode, 400);
+      assert.equal((await update("shipped", tracking)).statusCode, 200);
+      const tracked = await app.inject({ url: "/account/orders/" + registration.orderNumber, cookies: customerCookies });
+      assert.equal(tracked.statusCode, 200);
+      assert.equal(tracked.json().order.tracking_number, tracking.number);
+      assert.equal(tracked.json().order.courier_name, tracking.courier);
+      assert.ok(tracked.json().order.shipped_at);
+      assert.equal((await update("delivered")).statusCode, 200);
+      const delivered = await app.inject({ url: "/account/orders", cookies: customerCookies });
+      assert.ok(delivered.json().orders[0].delivered_at);
+      assert.equal(delivered.json().orders[0].tracking_number, tracking.number);
       assert.equal((await update("delivered")).statusCode, 409);
 
       const loyalty = await app.inject({ url: "/account/loyalty", cookies: customerCookies });
