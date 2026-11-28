@@ -45,6 +45,12 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 - PostgreSQL-backed checks verified authenticated writes, concurrent duplicate saves, availability, listing, and removal.
 - Loyalty benefits, membership tiers and store credit remain open. No reward or credit terms are assumed.
 
+## Storefront copy editor increment
+
+- Owners and managers can publish revised announcement and homepage headline text from the admin panel. The storefront applies published text within the existing layout and keeps its fallback wording and preview checkout notice.
+- HTTP integration tests verified default copy, permissions, length checks, publication, public readback and stale-edit protection.
+- Product photograph uploads and editing other storefront sections remain open.
+
 ## Requirement register
 
 - **R** Act as the dedicated senior software engineering team, UI/UX design team, e-commerce specialist, cybersecurity specialist and quality assurance team for Waqar Al Anabi.

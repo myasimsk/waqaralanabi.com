@@ -23,6 +23,7 @@
       <button class="nav-item" data-view="orders"><span>▤</span>Orders</button>
       <button class="nav-item" data-view="returns"><span aria-hidden="true">↶</span>Returns &amp; exchanges</button>
       <button class="nav-item" data-view="support"><span aria-hidden="true">✉</span>Client Services</button>
+      <button class="nav-item" data-view="content" hidden><span aria-hidden="true">✎</span>Storefront copy</button>
       <button class="nav-item" data-view="activity"><span>◷</span>Activity log</button>
       <button class="nav-item" data-view="newsletter"><span>✉</span>Newsletter</button>
     </nav>
@@ -95,6 +96,20 @@
         <div id="supportInbox" aria-live="polite"></div>
       </div>
     </section>
+    <section class="view" id="view-content">
+      <div class="panel">
+        <h2>Storefront copy</h2>
+        <p>Edit the announcement and homepage headline for the preview.</p>
+        <form id="storefrontCopy" class="return-request inventory-form" hidden>
+          <label>Announcement <input name="announcement" minlength="3" maxlength="80" required></label>
+          <label>Headline first line <input name="firstLine" minlength="2" maxlength="22" required></label>
+          <label>Headline second line <input name="secondLine" minlength="2" maxlength="18" required></label>
+          <label>Italic ending <input name="accent" minlength="2" maxlength="14" required></label>
+          <button class="primary-button" type="submit">Publish to preview</button>
+        </form>
+        <p id="copyFeedback" role="status"></p>
+      </div>
+    </section>
     <section class="view" id="view-activity">
       <div class="section-intro"><div><p class="eyebrow">ACCOUNTABILITY</p><h2>Activity log</h2><p>Review administrative actions recorded by the system.</p></div></div>
       <div class="panel"><div class="table-wrap"><table><thead><tr><th>TIME</th><th>ADMIN</th><th>ACTION</th><th>REASON</th></tr></thead><tbody id="activityRows"><tr><td colspan="4" class="empty-cell">Loading activity…</td></tr></tbody></table></div></div>
@@ -111,6 +126,6 @@
     <p class="login-feedback" id="loginFeedback" aria-live="polite"></p><small class="login-foot">WAQAR AL ANABI · PEOPLE NOT TRENDS</small>
   </form>
 </section>
-<script src="admin.js?v=dispatch-tracking-1"></script>
+<script src="admin.js?v=storefront-editor-1"></script>
 </body>
 </html>

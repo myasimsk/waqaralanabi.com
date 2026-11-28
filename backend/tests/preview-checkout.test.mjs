@@ -126,6 +126,19 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const adminCookie = signIn.cookies.find((cookie) => cookie.name === "wa_admin_session");
       assert.ok(adminCookie?.httpOnly);
       const adminCookies = { [adminCookie.name]: adminCookie.value };
+      const copy = (await app.inject("/storefront/content")).json().content;
+      assert.equal(copy.firstLine, "Not made");
+      const updateCopy = (cookies, payload) => app.inject({
+        method: "PATCH", url: "/admin/storefront/content", cookies, payload,
+      });
+      const proposedCopy = { ...copy, firstLine: "Preview headline" };
+      assert.equal((await updateCopy(customerCookies, proposedCopy)).statusCode, 401);
+      assert.equal((await updateCopy(adminCookies, { ...proposedCopy, accent: "a".repeat(15) })).statusCode, 400);
+      const published = await updateCopy(adminCookies, proposedCopy);
+      assert.equal(published.statusCode, 200, published.body);
+      assert.equal((await app.inject("/storefront/content")).json().content.firstLine, proposedCopy.firstLine);
+      assert.equal((await updateCopy(adminCookies, proposedCopy)).statusCode, 409);
+
       const support = (method, url, cookies, payload) => app.inject({ method, url, cookies, payload });
       const newTicket = { subject: "Synthetic order question", body: "Can you check my order?" };
       assert.equal((await support("POST", "/account/support", {}, newTicket)).statusCode, 401);

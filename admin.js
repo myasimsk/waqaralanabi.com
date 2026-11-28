@@ -23,7 +23,7 @@ function setView(name) {
   state.currentView=name;
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
   document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===name));
-  const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",orders:"Orders",returns:"Returns & exchanges",support:"Client Services","activity":"Activity log",newsletter:"Newsletter"};
+  const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",orders:"Orders",returns:"Returns & exchanges",support:"Client Services",content:"Storefront copy","activity":"Activity log",newsletter:"Newsletter"};
   $("#pageTitle").textContent=titles[name] || "Overview";
   notice("");
   if(name==="inventory") loadInventory();
@@ -31,6 +31,7 @@ function setView(name) {
   if(name==="orders") loadOrders();
   if(name==="returns") void loadReturns();
   if(name==="support") void loadSupportInbox();
+  if(name==="content") void loadStorefrontEditor();
   if(name==="activity") loadActivity();
   if(name==="newsletter") loadNewsletter();
 }
@@ -277,6 +278,34 @@ async function openSupportTicket(id,offset) {
 }
 $("#supportStatus").addEventListener("change",()=>void loadSupportInbox());
 
+const copyForm=$("#storefrontCopy"), copyFeedback=$("#copyFeedback");
+async function loadStorefrontEditor() {
+  copyForm.hidden=true;
+  copyFeedback.textContent="Loading the published copy…";
+  try{
+    const {content}=await api("/storefront/content");
+    if(state.currentView!=="content")return;
+    for(const key of ["announcement","firstLine","secondLine","accent"])copyForm.elements[key].value=content[key];
+    copyForm.dataset.revisedAt=content.revisedAt;
+    copyForm.hidden=false;
+    copyFeedback.textContent="";
+  }catch(error){copyFeedback.textContent=error.message;}
+}
+copyForm.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const button=$("button",copyForm);
+  button.disabled=true;
+  try{
+    const fields=Object.fromEntries(new FormData(copyForm));
+    const {content}=await api("/admin/storefront/content",{method:"PATCH",
+      body:JSON.stringify({...fields,revisedAt:copyForm.dataset.revisedAt}),
+    });
+    copyForm.dataset.revisedAt=content.revisedAt;
+    copyFeedback.textContent="Published to the preview storefront.";
+  }catch(error){copyFeedback.textContent=error.message;}
+  finally{button.disabled=false;}
+});
+
 async function loadActivity() {
   $("#activityRows").innerHTML='<tr><td colspan="4" class="empty-cell">Loading activity…</td></tr>';
   try {
@@ -287,6 +316,7 @@ async function loadActivity() {
 async function enterAdmin(admin) {
   state.admin=admin; $("#adminEmail").textContent=admin.email; $("#adminRole").textContent=admin.role.toUpperCase();
   $('[data-view="support"]').hidden=!["owner","manager","support"].includes(admin.role);
+  $('[data-view="content"]').hidden=!["owner","manager"].includes(admin.role);
   showLogin(false); setView("overview");
   try { await loadOverview(); } catch(e) { notice(e.message); }
 }
