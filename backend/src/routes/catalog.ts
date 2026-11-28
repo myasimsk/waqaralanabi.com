@@ -5,6 +5,15 @@ import { catalogPhotoSchema, matchesCatalogImage } from "./catalog-photos.js";
 import { requireAdmin } from "./admin.js";
 
 const slugSchema = z.string().trim().min(2).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+const specificationsSchema = z.object({
+  fabric: z.string().trim().max(240).optional(),
+  gsm: z.number().int().min(1).max(3000).nullable().optional(),
+  fit: z.string().trim().max(400).optional(),
+  model: z.string().trim().max(240).optional(),
+  care: z.string().trim().max(1000).optional(),
+  sizeGuide: z.string().trim().max(1800).optional(),
+});
+const variantMoney = z.number().int().nonnegative().max(100_000_000).nullable();
 const productSchema = z.object({
   name: z.string().trim().min(2).max(160),
   slug: slugSchema,
@@ -15,12 +24,15 @@ const productSchema = z.object({
   imageUrl: z.string().url().max(1000).nullable().optional(),
   imageUrls: z.array(z.string().url().max(1000)).max(8).default([]),
   isActive: z.boolean().default(false),
+  specifications: specificationsSchema.optional(),
 });
 const variantSchema = z.object({
   sku: z.string().trim().min(3).max(80),
   colour: z.string().trim().min(2).max(60),
   size: z.enum(["S", "M", "L", "XL"]),
   stockOnHand: z.number().int().min(0).max(1_000_000).default(0),
+  priceMinor: variantMoney.optional(),
+  costMinor: variantMoney.optional(),
   lowStockThreshold: z.number().int().min(0).max(100_000).default(3),
 });
 const stockSchema = z.object({
@@ -39,16 +51,16 @@ async function managerOnly(request: Parameters<typeof requireAdmin>[0], reply: P
   return admin;
 }
 
-const catalogPhotos = `COALESCE((SELECT jsonb_agg(jsonb_build_object('id', f.id, 'alt_text', f.alt_text, 'colour', f.colour)
-  ORDER BY f.created_at,f.id) FROM catalog_photos f WHERE f.product_id=p.id), '[]'::jsonb) AS uploaded_photos`;
+const catalogPhotos = `COALESCE((SELECT jsonb_agg(jsonb_build_object('id', f.id, 'alt_text', f.alt_text, 'colour', f.colour, 'variant_id', f.variant_id)
+  ORDER BY f.display_position NULLS LAST,f.created_at,f.id) FROM catalog_photos f WHERE f.product_id=p.id), '[]'::jsonb) AS uploaded_photos`;
 
 export async function catalogRoutes(app: FastifyInstance): Promise<void> {
   app.get("/catalog", async () => {
     const result = await db.query(
-      `SELECT p.id, p.name, p.slug, p.description, p.category, p.price_minor,
+      `SELECT p.id, p.name, p.slug, p.description, p.specifications, p.category, p.price_minor,
               p.currency, p.image_url, p.image_urls, p.updated_at, ${catalogPhotos},
               COALESCE(jsonb_agg(jsonb_build_object(
-                'id', v.id, 'sku', v.sku, 'colour', v.colour, 'size', v.size,
+                'id', v.id, 'sku', v.sku, 'colour', v.colour, 'size', v.size, 'price_minor', v.price_minor,
                 'available', (v.is_active AND v.stock_on_hand > v.reserved_quantity)
               ) ORDER BY v.colour, v.size) FILTER (WHERE v.id IS NOT NULL), '[]'::jsonb) AS variants
          FROM catalog_products p
@@ -64,10 +76,10 @@ export async function catalogRoutes(app: FastifyInstance): Promise<void> {
     const slug = slugSchema.safeParse(request.params.slug);
     if (!slug.success) return reply.code(400).send({ error: "INVALID_PRODUCT_SLUG" });
     const result = await db.query(
-      `SELECT p.id, p.name, p.slug, p.description, p.category, p.price_minor,
+      `SELECT p.id, p.name, p.slug, p.description, p.specifications, p.category, p.price_minor,
               p.currency, p.image_url, p.image_urls, p.updated_at, ${catalogPhotos},
               COALESCE(jsonb_agg(jsonb_build_object(
-                'id', v.id, 'sku', v.sku, 'colour', v.colour, 'size', v.size,
+                'id', v.id, 'sku', v.sku, 'colour', v.colour, 'size', v.size, 'price_minor', v.price_minor,
                 'available', (v.is_active AND v.stock_on_hand > v.reserved_quantity)
               ) ORDER BY v.colour, v.size) FILTER (WHERE v.id IS NOT NULL), '[]'::jsonb) AS variants
          FROM catalog_products p
@@ -86,8 +98,8 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
     const admin = await requireAdmin(request, reply);
     if (!admin) return;
     const result = await db.query(
-      `SELECT p.id AS product_id, p.name, p.slug, p.description, p.category, p.price_minor, p.currency, p.image_url, p.image_urls, p.is_active AS product_active,
-              ${catalogPhotos}, v.id AS variant_id, v.sku, v.colour, v.size, v.stock_on_hand, v.reserved_quantity,
+      `SELECT p.id AS product_id, p.name, p.slug, p.description, p.specifications, p.category, p.price_minor, p.currency, p.image_url, p.image_urls, p.is_active AS product_active,
+              ${catalogPhotos}, v.id AS variant_id, v.price_minor AS variant_price_minor, v.cost_minor, v.sku, v.colour, v.size, v.stock_on_hand, v.reserved_quantity,
               (v.stock_on_hand - v.reserved_quantity) AS available_quantity,
               v.low_stock_threshold, v.is_active AS variant_active,
               (v.stock_on_hand - v.reserved_quantity) <= v.low_stock_threshold AS low_stock
@@ -104,21 +116,21 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
     if (!parsed.success) return reply.code(400).send({ error: "INVALID_PRODUCT", message: "Check the product details, SKUs and stock quantities." });
     const p = parsed.data;
     const colours = new Set(p.variants.map(variant => variant.colour));
-    if (p.photos.some(photo => (photo.colour && !colours.has(photo.colour)) ||
+    if (p.photos.some(photo => photo.variantId || (photo.colour && !colours.has(photo.colour)) ||
       !matchesCatalogImage(Buffer.from(photo.data, "base64"), photo.mime))) {
       return reply.code(400).send({ message: "Use a supported image and select a colour included in the generated variants." });
     }
     try {
       const result = await db.query(
         `WITH new_product AS (
-          INSERT INTO catalog_products (name, slug, description, category, price_minor, currency, image_url, image_urls, is_active)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+          INSERT INTO catalog_products (name, slug, description, category, price_minor, currency, image_url, image_urls, is_active, specifications)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$12::jsonb)
           RETURNING id, name, slug, category, price_minor, currency, is_active
         ), new_variants AS (
-          INSERT INTO product_variants (product_id, sku, colour, size, stock_on_hand, low_stock_threshold)
-          SELECT p.id, v.sku, v.colour, v.size, v."stockOnHand", v."lowStockThreshold"
+          INSERT INTO product_variants (product_id, sku, colour, size, stock_on_hand, low_stock_threshold, price_minor, cost_minor)
+          SELECT p.id, v.sku, v.colour, v.size, v."stockOnHand", v."lowStockThreshold", v."priceMinor", v."costMinor"
           FROM new_product p CROSS JOIN jsonb_to_recordset($10::jsonb)
-            AS v(sku text, colour text, size text, "stockOnHand" integer, "lowStockThreshold" integer)
+            AS v(sku text, colour text, size text, "stockOnHand" integer, "lowStockThreshold" integer, "priceMinor" bigint, "costMinor" bigint)
           RETURNING id
         )
         , new_photos AS (
@@ -130,7 +142,7 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
         )
         SELECT p.*, (SELECT count(*)::int FROM new_variants) AS variant_count,
           (SELECT count(*)::int FROM new_photos) AS photo_count FROM new_product p`,
-        [p.name,p.slug,p.description,p.category,p.priceMinor,p.currency.toUpperCase(),p.imageUrls[0] ?? p.imageUrl ?? null,p.imageUrls,p.isActive,JSON.stringify(p.variants),JSON.stringify(p.photos)],
+        [p.name,p.slug,p.description,p.category,p.priceMinor,p.currency.toUpperCase(),p.imageUrls[0] ?? p.imageUrl ?? null,p.imageUrls,p.isActive,JSON.stringify(p.variants),JSON.stringify(p.photos),JSON.stringify(p.specifications??{})],
       );
       return reply.code(201).send({ product: result.rows[0] });
     } catch (error) {
@@ -153,10 +165,10 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
       const result = await db.query(
         `UPDATE catalog_products
             SET name=$1, slug=$2, description=$3, category=$4, price_minor=$5,
-                currency=$6, image_url=$7, image_urls=$8, is_active=$9, updated_at=now()
+                currency=$6, image_url=$7, image_urls=$8, is_active=$9, specifications=COALESCE($11::jsonb,specifications), updated_at=now()
           WHERE id=$10
           RETURNING id, name, slug, description, category, price_minor, currency, image_url, image_urls, is_active`,
-        [p.name,p.slug,p.description,p.category,p.priceMinor,p.currency.toUpperCase(),p.imageUrls[0] ?? p.imageUrl ?? null,p.imageUrls,p.isActive,id.data],
+        [p.name,p.slug,p.description,p.category,p.priceMinor,p.currency.toUpperCase(),p.imageUrls[0] ?? p.imageUrl ?? null,p.imageUrls,p.isActive,id.data,p.specifications?JSON.stringify(p.specifications):null],
       );
       if (!result.rowCount) return reply.code(404).send({ error: "PRODUCT_NOT_FOUND" });
       return { product: result.rows[0] };
@@ -205,18 +217,30 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
       size: z.enum(["S", "M", "L", "XL"]),
       lowStockThreshold: z.number().int().min(0).max(100_000),
       isActive: z.boolean(),
-    }).safeParse(request.body);
+      priceMinor: variantMoney.optional(),
+      costMinor: variantMoney.optional(),
+      stockOnHand: z.number().int().min(0).max(1_000_000).optional(),
+      expectedStockOnHand: z.number().int().min(0).max(1_000_000).optional(),
+    }).refine(value=>value.stockOnHand===undefined||value.expectedStockOnHand!==undefined).safeParse(request.body);
     if (!id.success || !parsed.success) return reply.code(400).send({ error: "INVALID_VARIANT", details: parsed.success ? undefined : parsed.error.flatten() });
     const v = parsed.data;
     try {
       const result = await db.query(
         `UPDATE product_variants
-            SET sku=$1, colour=$2, size=$3, low_stock_threshold=$4, is_active=$5, updated_at=now()
-          WHERE id=$6
+            SET sku=$1, colour=$2, size=$3, low_stock_threshold=$4, is_active=$5,
+                price_minor=CASE WHEN $7 THEN $8::bigint ELSE price_minor END,
+                cost_minor=CASE WHEN $9 THEN $10::bigint ELSE cost_minor END,
+                stock_on_hand=COALESCE($11::int,stock_on_hand), updated_at=now()
+          WHERE id=$6 AND ($11::int IS NULL OR ($11::int>=reserved_quantity AND stock_on_hand=$12))
+            AND (reserved_quantity=0 OR (colour=$2 AND size=$3))
           RETURNING id, product_id, sku, colour, size, stock_on_hand, reserved_quantity, low_stock_threshold, is_active`,
-        [v.sku,v.colour,v.size,v.lowStockThreshold,v.isActive,id.data],
+        [v.sku,v.colour,v.size,v.lowStockThreshold,v.isActive,id.data,v.priceMinor!==undefined,v.priceMinor??null,v.costMinor!==undefined,v.costMinor??null,v.stockOnHand??null,v.expectedStockOnHand??null],
       );
-      if (!result.rowCount) return reply.code(404).send({ error: "VARIANT_NOT_FOUND" });
+      if (!result.rowCount) {
+        const exists = await db.query("SELECT 1 FROM product_variants WHERE id=$1", [id.data]);
+        if (!exists.rowCount) return reply.code(404).send({ error: "VARIANT_NOT_FOUND" });
+        return reply.code(409).send({ message: "Stock changed or units are reserved. Refresh inventory before saving. Colour and size cannot change while units are reserved." });
+      }
       return { variant: result.rows[0] };
     } catch (error) {
       if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {

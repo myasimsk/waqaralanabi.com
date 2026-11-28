@@ -8,6 +8,7 @@ const photoIdSchema = productIdSchema.extend({ photoId: z.string().uuid() });
 export const catalogPhotoSchema = z.object({
   mime: z.enum(["image/jpeg","image/png","image/webp"]),
   data: z.base64().min(24).max(1_398_104),
+  variantId: z.string().uuid().nullable().optional(),
   colour: z.string().trim().min(1).max(80).nullable().optional(),
   alt: z.string().trim().min(2).max(160),
 });
@@ -27,7 +28,7 @@ export async function catalogPhotoRoutes(app: FastifyInstance) {
        WHERE f.id=$1 AND p.is_active`, [id.data],
     );
     if (!photo) return reply.code(404).send({ message: "Photo not found." });
-    return reply.type(photo.mime_type).header("X-Content-Type-Options","nosniff").send(photo.photo_bytes);
+    return reply.type(photo.mime_type).header("Cache-Control","no-store").header("X-Content-Type-Options","nosniff").send(photo.photo_bytes);
   });
 
   app.post("/admin/inventory/products/:productId/photos", {
@@ -50,7 +51,16 @@ export async function catalogPhotoRoutes(app: FastifyInstance) {
         await client.query("ROLLBACK");
         return reply.code(404).send({ message: "Product not found." });
       }
-      const colour = input.data.colour ?? null;
+      const variantId = input.data.variantId ?? null;
+      let colour = input.data.colour ?? null;
+      if (variantId) {
+        const variant = await client.query<{colour:string}>("SELECT colour FROM product_variants WHERE product_id=$1 AND id=$2", [id.data.productId,variantId]);
+        if (!variant.rowCount) {
+          await client.query("ROLLBACK");
+          return reply.code(400).send({ message: "Choose a variant belonging to this product." });
+        }
+        colour = variant.rows[0]!.colour;
+      }
       if (colour) {
         const variant = await client.query("SELECT 1 FROM product_variants WHERE product_id=$1 AND colour=$2 LIMIT 1", [id.data.productId, colour]);
         if (!variant.rowCount) {
@@ -59,9 +69,9 @@ export async function catalogPhotoRoutes(app: FastifyInstance) {
         }
       }
       const result = await client.query(
-        `INSERT INTO catalog_photos (product_id,mime_type,photo_bytes,alt_text,colour)
-         SELECT $1,$2,$3,$4,$5 WHERE (SELECT count(*) FROM catalog_photos WHERE product_id=$1)<6
-         RETURNING id,alt_text,colour`, [id.data.productId,input.data.mime,bytes,input.data.alt,colour],
+        `INSERT INTO catalog_photos (product_id,mime_type,photo_bytes,alt_text,colour,variant_id)
+         SELECT $1,$2,$3,$4,$5,$6 WHERE (SELECT count(*) FROM catalog_photos WHERE product_id=$1)<6
+         RETURNING id,alt_text,colour`, [id.data.productId,input.data.mime,bytes,input.data.alt,colour,variantId],
       );
       await client.query("COMMIT");
       if (!result.rowCount) return reply.code(409).send({ message: "This product already has six uploaded preview photos." });
@@ -72,6 +82,52 @@ export async function catalogPhotoRoutes(app: FastifyInstance) {
     } finally {
       client.release();
     }
+  });
+
+  app.patch("/admin/inventory/products/:productId/photos", async (request, reply) => {
+    const admin = await requireAdmin(request, reply);
+    if (!admin) return;
+    if (!["owner","manager"].includes(admin.role)) return reply.code(403).send({ message: "Only owners and managers can edit photos." });
+    const id = productIdSchema.safeParse(request.params);
+    const input = z.object({ ids: z.array(z.string().uuid()).min(1).max(6) }).safeParse(request.body);
+    if (!id.success||!input.success||new Set(input.data.ids).size!==input.data.ids.length) {
+      return reply.code(400).send({ message: "Provide the complete photo order." });
+    }
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT id FROM catalog_products WHERE id=$1 FOR UPDATE",[id.data.productId]);
+      const found = await client.query<{id:string}>("SELECT id FROM catalog_photos WHERE product_id=$1 FOR UPDATE",[id.data.productId]);
+      if(found.rows.length!==input.data.ids.length||found.rows.some(photo=>!input.data.ids.includes(photo.id))){
+        await client.query("ROLLBACK");
+        return reply.code(409).send({message:"Photos changed. Reload inventory before reordering."});
+      }
+      await client.query(`UPDATE catalog_photos f SET display_position=ordering.position
+        FROM unnest($2::uuid[]) WITH ORDINALITY AS ordering(id,position)
+        WHERE f.product_id=$1 AND f.id=ordering.id`, [id.data.productId,input.data.ids]);
+      await client.query("COMMIT");
+      return { saved:true };
+    }catch(error){
+      await client.query("ROLLBACK").catch(()=>undefined);
+      throw error;
+    }finally{client.release();}
+  });
+
+  app.put("/admin/inventory/products/:productId/photos/:photoId", {bodyLimit:1_410_000}, async (request, reply) => {
+    const admin = await requireAdmin(request, reply);
+    if (!admin) return;
+    if (!["owner","manager"].includes(admin.role)) return reply.code(403).send({ message: "Only owners and managers can replace photos." });
+    const id = photoIdSchema.safeParse(request.params);
+    const input = catalogPhotoSchema.pick({mime:true,data:true,alt:true}).safeParse(request.body);
+    if (!id.success||!input.success) return reply.code(400).send({message:"Choose a supported photo and enter a description."});
+    const bytes=Buffer.from(input.data.data,"base64");
+    if(!matchesCatalogImage(bytes,input.data.mime))return reply.code(400).send({message:"The file is not a supported image."});
+    const result=await db.query(
+      "UPDATE catalog_photos SET mime_type=$3,photo_bytes=$4,alt_text=$5 WHERE product_id=$1 AND id=$2 RETURNING id",
+      [id.data.productId,id.data.photoId,input.data.mime,bytes,input.data.alt],
+    );
+    if(!result.rowCount)return reply.code(404).send({message:"Photo not found."});
+    return {saved:true};
   });
 
   app.delete("/admin/inventory/products/:productId/photos/:photoId", async (request, reply) => {

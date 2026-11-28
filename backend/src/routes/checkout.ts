@@ -104,7 +104,7 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
         reserved_quantity:number; price_minor:string; currency:string; product_name:string; product_active:boolean; variant_active:boolean;
       }>(
         `SELECT v.id,v.product_id,v.sku,v.colour,v.size,v.stock_on_hand,v.reserved_quantity,
-                p.price_minor::text,p.currency,p.name AS product_name,p.is_active AS product_active,
+                COALESCE(v.price_minor,p.price_minor)::text AS price_minor,p.currency,p.name AS product_name,p.is_active AS product_active,
                 v.is_active AS variant_active
            FROM product_variants v JOIN catalog_products p ON p.id=v.product_id
           WHERE v.id=ANY($1::uuid[]) ORDER BY v.id FOR UPDATE OF v`,

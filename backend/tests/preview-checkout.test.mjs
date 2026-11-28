@@ -132,7 +132,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
         { colour: "Cream", mime: "image/png", alt: "Synthetic Cream photograph", data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4+uo6AAWOArd71ftiAAAAAElFTkSuQmCC" },
       ];
       const newProduct = {
-        name: "Synthetic variant test", slug: "synthetic-variant-test", category: "Unisex", priceMinor: 12000, photos: draftImages,
+        name: "Synthetic variant test", slug: "synthetic-variant-test", category: "Unisex", priceMinor: 12000, photos: draftImages, specifications: {fabric:"Cotton",gsm:240,sizeGuide:"L: chest 110 cm"},
         variants: ["Black","Burgundy","Cream"].flatMap((colour) => ["S","M","L","XL"].map((size) => ({
           colour, size, sku: "TEST-" + colour + "-" + size, stockOnHand: 9,
         }))),
@@ -149,6 +149,37 @@ test("preview checkout advertises test mode and rejects real contact and payment
       })).statusCode, 200);
       const publishedProduct = (await app.inject("/catalog/" + newProduct.slug)).json().product;
       assert.equal(publishedProduct.variants.length, 12);
+      assert.equal(publishedProduct.specifications.gsm,240);
+      const burgundyL=publishedProduct.variants.find(row=>row.colour==="Burgundy"&&row.size==="L");
+      const variantUrl="/admin/inventory/variants/"+burgundyL.id;
+      const variantUpdate={sku:burgundyL.sku,colour:burgundyL.colour,size:burgundyL.size,lowStockThreshold:3,
+        isActive:true,priceMinor:14500,costMinor:6500,stockOnHand:9,expectedStockOnHand:9};
+      const editVariant=payload=>app.inject({method:"PATCH",url:variantUrl,cookies:adminCookies,payload});
+      assert.equal((await editVariant({...variantUpdate,expectedStockOnHand:8})).statusCode,409);
+      assert.equal((await editVariant(variantUpdate)).statusCode,200);
+      const mediaPath="/admin/inventory/products/"+publishedProduct.id+"/photos";
+      const variantPhoto=await app.inject({method:"POST",url:mediaPath,cookies:adminCookies,
+        payload:{...draftImages[1],variantId:burgundyL.id}});
+      assert.equal(variantPhoto.statusCode,201,variantPhoto.body);
+      const ids=[variantPhoto.json().photo.id,...publishedProduct.uploaded_photos.map(row=>row.id)];
+      await app.inject({method:"PATCH",url:mediaPath,cookies:adminCookies,payload:{ids}}).then(result=>assert.equal(result.statusCode,200,result.body));
+      const edited=(await app.inject("/catalog/"+newProduct.slug)).json().product;
+      assert.equal(edited.uploaded_photos[0].variant_id,burgundyL.id);
+      const replaced=await app.inject({method:"PUT",url:mediaPath+"/"+ids[0],cookies:adminCookies,payload:{...draftImages[2],alt:"Replacement QA image"}});
+      assert.equal(replaced.statusCode,200,replaced.body);
+      assert.equal((await app.inject("/catalog/photos/"+ids[0])).rawPayload.toString("base64"),draftImages[2].data);
+      assert.equal(Number(edited.variants.find(row=>row.id===burgundyL.id).price_minor),14500);
+      assert.equal("cost_minor" in edited.variants[0],false);
+      const pricedOrder=await app.inject({method:"POST",url:"/checkout/orders",payload:{
+        ...fixture,email:"variant-price@example.test",idempotencyKey:randomUUID(),items:[{variantId:burgundyL.id,quantity:1}],
+      }});
+      assert.equal(pricedOrder.statusCode,201,pricedOrder.body);
+      assert.equal((await editVariant({...variantUpdate,stockOnHand:0})).statusCode,409);
+      assert.equal((await editVariant({...variantUpdate,colour:"Other"})).statusCode,409);
+      assert.equal((await editVariant({...variantUpdate,priceMinor:18500})).statusCode,200);
+      const savedLine=await db.query("SELECT unit_price_minor, color_snapshot, size_snapshot FROM order_items WHERE variant_id=$1",[burgundyL.id]);
+      assert.deepEqual(savedLine.rows[0],{unit_price_minor:"14500",color_snapshot:"Burgundy",size_snapshot:"L"});
+
       assert.deepEqual(publishedProduct.uploaded_photos.map(({ colour }) => colour), draftImages.map(({ colour }) => colour));
       for (let index = 0; index < draftImages.length; index++) {
         const response = await app.inject("/catalog/photos/" + publishedProduct.uploaded_photos[index].id);
@@ -260,7 +291,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(publicPhoto.headers["content-type"], "image/png");
       assert.equal(publicPhoto.rawPayload.toString("base64"), image);
       const productWithPhoto = (await app.inject("/catalog/" + photoProduct.slug)).json().product;
-      assert.deepEqual(productWithPhoto.uploaded_photos, [{ id: photoId, alt_text: photo.alt, colour: photo.colour }]);
+      assert.deepEqual(productWithPhoto.uploaded_photos, [{ id: photoId, alt_text: photo.alt, colour: photo.colour, variant_id: null }]);
       assert.equal((await app.inject({ method: "DELETE", url: photoPath + "/" + photoId, cookies: adminCookies })).statusCode, 200);
       assert.equal((await app.inject(publicPhotoUrl)).statusCode, 404);
       const proofPayload = { fileName: "test-receipt.png", mimeType: "image/png", dataBase64: image };

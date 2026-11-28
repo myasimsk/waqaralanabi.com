@@ -191,7 +191,7 @@ export async function customerReturnRoutes(app: FastifyInstance) {
       let replacement: Replacement[] = [];
       if (input.kind === "exchange") {
         const catalogue = await client.query<Omit<Replacement, "quantity">>(
-          `SELECT v.id, v.product_id, p.name, v.sku, v.colour, v.size, p.price_minor,
+          `SELECT v.id, v.product_id, p.name, v.sku, v.colour, v.size, COALESCE(v.price_minor,p.price_minor) AS price_minor,
              v.stock_on_hand-v.reserved_quantity AS available
            FROM product_variants v JOIN catalog_products p ON p.id=v.product_id
            WHERE v.id=ANY($1::uuid[]) AND p.is_active AND v.is_active AND p.currency='PKR'`,

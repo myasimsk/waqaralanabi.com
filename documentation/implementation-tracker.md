@@ -88,6 +88,15 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 - Hosted verification created a 12-variant draft with distinct Black, Burgundy, and Cream photos, reordered the photo queue, published it, switched colours and used zoom. Synthetic order `WAT-20261128-966CC07E24` recorded Burgundy, L, PKR 1,250. Admin showed one reservation against five units on hand. A subsequent price edit appeared without deployment. The synthetic listing was then unpublished.
 - Still open: production object storage and image derivatives, unified editing of saved media, variant pricing and costs, variant-specific images, product specifications and size guides, advanced zoom gestures, Complete the Look, and repeating the complete hosted scenario across desktop, tablet, and mobile.
 
+## Product editing, specifications and variant media
+
+- Add and Edit Product save fabric composition, GSM, fit, model sizing, care and a text size guide. Product pages display those fields when supplied.
+- Variant editing is linked from Edit Product. Owners can change SKU, price, cost and stock; checkout and exchange quotes apply the variant price with product-price fallback. Costs stay out of public catalogue responses.
+- Variant stock changes compare the previously loaded stock and protect reserved units. A variant with active reservations cannot change colour or size. Checkout continues to snapshot the sold SKU, colour, size and price.
+- Saved photos can be reordered with drag and drop or a move button, replaced in place, and associated with an existing variant. Exact variant photos take precedence over colour galleries.
+- PostgreSQL tests verified reservation guards, historical price snapshots, media replacement and ordering, and catalogue visibility. Chromium checked price and image selection at 320, 768 and 1440 pixels using synthetic fixtures.
+- Remaining: fully unified saved-variant bulk editing, variant image assignment during initial creation, production object storage and image derivatives, advanced zoom gestures, Complete the Look, and comprehensive checkout verification on every hosted viewport.
+
 ## Requirement register
 
 - **R** Act as the dedicated senior software engineering team, UI/UX design team, e-commerce specialist, cybersecurity specialist and quality assurance team for Waqar Al Anabi.

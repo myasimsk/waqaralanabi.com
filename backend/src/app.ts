@@ -32,7 +32,7 @@ export async function buildApp() {
   await app.register(cors, {
     origin: env.STOREFRONT_ORIGIN,
     credentials: true,
-    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   });
   await app.register(rateLimit, { max: 100, timeWindow: "1 minute" });
 

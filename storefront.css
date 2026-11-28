@@ -281,3 +281,5 @@
   .dedicated-product .product-options-content { display: block; }
   .dedicated-product #confirmAddToBag { position: sticky; bottom: 4.5rem; z-index: 2; }
 }
+
+.product-specification p { white-space: pre-wrap; }
