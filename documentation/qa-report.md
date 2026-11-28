@@ -39,7 +39,7 @@ Hosted admin displayed all three orders with SKU `WA-PREVIEW-POLO-2-L`, Burgundy
 ## Recovered checkout registration and dark mode
 
 - A new preview checkout holds a random claim secret in browser memory. The API stores its hash and acknowledges a matching replay without returning the secret. PostgreSQL tests verified that a changed secret produces a conflict without order details, the original order is reused and accounted for once, and the original secret can complete signup and sign-in after replay.
-- The checkout browser regression passed at all nine widths and confirmed that account creation is offered after the recovered response.
+- The checkout browser regression passed at all nine widths and confirmed that account creation is offered after the recovered response. On hosted Chromium with 390 px phone and touch emulation, the test dropped the first successful server response, retried with the same idempotency key, verified that the replay returned no access token, and registered a synthetic account. The original order `WAT-20261128-589F7CA795` appeared in account history with the selected Burgundy L variant and pending payment in the checkout response. The fix is deployed from `9c8a7a8`.
 - Fixed dark-mode contrast for the collection count and footer brand text. The sampled 390 px storefront passed axe in both light and dark modes, and the sampled admin entry view also passed.
 - Email-based password reset still needs official email configuration for a hosted end-to-end run.
 
@@ -53,4 +53,4 @@ Hosted admin displayed all three orders with SKU `WA-PREVIEW-POLO-2-L`, Burgundy
 
 ## WA Circle membership settings
 
-The PostgreSQL suite passed all eight tests with the new migration. It verified owner updates, rejection of customer access, validation of out-of-order thresholds, stale-edit protection and the tier displayed for a synthetic customer after delivery. Frontend scripts passed syntax checks. The hosted interface and live persistence require separate verification. Membership configuration starts empty and does not apply benefits or credit at checkout.
+The PostgreSQL suite passed all eight tests with the new migration. It verified owner updates, rejection of customer access, validation of out-of-order thresholds, stale-edit protection and the tier displayed for a synthetic customer after delivery. Frontend scripts passed syntax checks. On the hosted preview at `60354b4`, the owner saved a synthetic tier, reopened the panel and confirmed it persisted, then restored the original empty configuration. Membership configuration starts empty and does not apply benefits or credit at checkout.
