@@ -5,13 +5,13 @@ import { requireAdmin } from "./admin.js";
 
 const productIdSchema = z.object({ productId: z.string().uuid() });
 const photoIdSchema = productIdSchema.extend({ photoId: z.string().uuid() });
-const photoSchema = z.object({
+export const catalogPhotoSchema = z.object({
   mime: z.enum(["image/jpeg","image/png","image/webp"]),
   data: z.base64().min(24).max(1_398_104),
   colour: z.string().trim().min(1).max(80).nullable().optional(),
   alt: z.string().trim().min(2).max(160),
 });
-function matchesImage(bytes: Buffer, mime: string) {
+export function matchesCatalogImage(bytes: Buffer, mime: string) {
   if (bytes.length < 16 || bytes.length > 1_048_576) return false;
   if (mime === "image/png") return bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
   if (mime === "image/jpeg") return bytes.subarray(0,3).equals(Buffer.from([255,216,255]));
@@ -38,10 +38,10 @@ export async function catalogPhotoRoutes(app: FastifyInstance) {
     if (!admin) return;
     if (!["owner","manager"].includes(admin.role)) return reply.code(403).send({ message: "Only owners and managers can upload photos." });
     const id = productIdSchema.safeParse(request.params);
-    const input = photoSchema.safeParse(request.body);
+    const input = catalogPhotoSchema.safeParse(request.body);
     if (!id.success || !input.success) return reply.code(400).send({ message: "Choose a JPEG, PNG or WebP up to 1 MB and enter an image description." });
     const bytes = Buffer.from(input.data.data,"base64");
-    if (!matchesImage(bytes,input.data.mime)) return reply.code(400).send({ message: "The file is not a supported image." });
+    if (!matchesCatalogImage(bytes,input.data.mime)) return reply.code(400).send({ message: "The file is not a supported image." });
     const client = await db.connect();
     try {
       await client.query("BEGIN");

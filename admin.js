@@ -66,6 +66,82 @@ const variantSelection=()=>JSON.stringify([
   $("#newProductColours").value.trim(),
   Array.from(newProductForm.querySelectorAll("[data-new-size]:checked"),input=>input.value),
 ]);
+const queuedPhotos=[];
+const photoQueue=$("#newProductPhotoQueue");
+const queueFeedback=$("#newProductPhotoFeedback");
+const photoPicker=$("#newProductPhotos");
+const supportedPhotoTypes=["image/jpeg","image/png","image/webp"];
+function renderPhotoQueue(){
+  const colours=[...new Set(Array.from(newVariantRows.rows,row=>row.dataset.colour))];
+  photoQueue.replaceChildren();
+  queuedPhotos.forEach((photo,index)=>{
+    const row=document.createElement("div");
+    row.className="queued-product-photo";
+    row.draggable=true;
+    row.innerHTML='<img alt="" width="80" height="80"><label>Image description<input required minlength="2" maxlength="160"></label>'+
+      '<label>Photo colour<select></select></label><div class="queued-photo-actions">'+
+      '<button type="button" class="row-action" data-move="-1">Move up</button> '+
+      '<button type="button" class="row-action" data-move="1">Move down</button> '+
+      '<button type="button" class="row-action" data-remove>Remove</button></div>';
+    row.querySelector("img").src=photo.url;
+    const alt=row.querySelector("input"), colour=row.querySelector("select");
+    alt.value=photo.alt;
+    alt.oninput=()=>{photo.alt=alt.value;};
+    colour.replaceChildren(new Option("General product photo",""),...colours.map(value=>new Option(value,value)));
+    if(photo.colour&&!colours.includes(photo.colour))colour.add(new Option(photo.colour+" (regenerate or change) ",photo.colour));
+    colour.value=photo.colour;
+    colour.onchange=()=>{photo.colour=colour.value;};
+    function move(to){
+      if(to<0||to>=queuedPhotos.length||to===index)return;
+      queuedPhotos.splice(index,1);
+      queuedPhotos.splice(to,0,photo);
+      renderPhotoQueue();
+      photoQueue.children[to]?.querySelector("[data-move]")?.focus();
+    }
+    row.querySelectorAll("[data-move]").forEach(button=>{
+      const to=index+Number(button.dataset.move);
+      button.disabled=to<0||to>=queuedPhotos.length;
+      button.onclick=()=>move(to);
+    });
+    row.ondragstart=event=>event.dataTransfer.setData("text/plain",String(index));
+    row.ondragover=event=>event.preventDefault();
+    row.ondrop=event=>{
+      event.preventDefault();
+      const source=event.dataTransfer.getData("text/plain");
+      if(!/^\d+$/.test(source)||Number(source)>=queuedPhotos.length)return;
+      const [entry]=queuedPhotos.splice(Number(source),1);
+      queuedPhotos.splice(index,0,entry);
+      renderPhotoQueue();
+    };
+    row.querySelector("[data-remove]").onclick=()=>{
+      URL.revokeObjectURL(photo.url);
+      queuedPhotos.splice(index,1);
+      renderPhotoQueue();
+    };
+    photoQueue.append(row);
+  });
+}
+photoPicker.onchange=()=>{
+  queueFeedback.textContent="";
+  for(const file of photoPicker.files){
+    if(queuedPhotos.length>=6){queueFeedback.textContent="A product can hold up to six photos.";break;}
+    if(!supportedPhotoTypes.includes(file.type)||file.size>1_048_576||file.size<16){
+      queueFeedback.textContent="Choose JPEG, PNG or WebP photos up to 1 MB each.";
+      continue;
+    }
+    queuedPhotos.push({file,url:URL.createObjectURL(file),alt:"",colour:""});
+  }
+  photoPicker.value="";
+  renderPhotoQueue();
+};
+function readCataloguePhoto(file){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result).split(",")[1]);
+    reader.onerror=()=>reject(new Error("The selected file could not be read."));
+    reader.readAsDataURL(file);
+  });
+}
 let generatedSelection="";
 $("#buildProductVariants").addEventListener("click",()=>{
   const [colourEntry,sizes]=JSON.parse(variantSelection());
@@ -94,6 +170,7 @@ $("#buildProductVariants").addEventListener("click",()=>{
       escapeHtml(previous?.stock??stock.value)+'"></td></tr>';
   })).join("");
   generatedSelection=variantSelection();
+  renderPhotoQueue();
   $("#newVariantTable").hidden=false;
   variantBuildFeedback.textContent=colours.length*sizes.length+" variants ready.";
 });
@@ -108,20 +185,30 @@ newProductForm.addEventListener("submit",async event=>{
     colour:row.dataset.colour,size:row.dataset.size,sku:row.querySelector("[data-sku]").value.trim(),
     stockOnHand:Number(row.querySelector("[data-stock]").value),
   }));
+  if(queuedPhotos.some(photo=>photo.colour&&!variants.some(variant=>variant.colour===photo.colour))){
+    queueFeedback.textContent="Assign photos to colours included in the generated variants.";
+    return;
+  }
   button.disabled=true;
   try{
+    const photos=await Promise.all(queuedPhotos.map(async photo=>({
+      mime:photo.file.type,data:await readCataloguePhoto(photo.file),alt:photo.alt.trim(),colour:photo.colour||null,
+    })));
     const {product}=await api("/admin/inventory/products",{method:"POST",body:JSON.stringify({
       name:String(fields.get("name")).trim(),slug:String(fields.get("slug")).trim(),description:String(fields.get("description")||"").trim(),
       category:fields.get("category"),priceMinor:Math.round(Number(fields.get("price"))*100),currency:"PKR",
       imageUrls:String(fields.get("imageUrls")||"").split(/\r?\n/).map(value=>value.trim()).filter(Boolean),
-      isActive:fields.get("isActive")==="on",variants,
+      isActive:fields.get("isActive")==="on",variants,photos,
     })});
+    queuedPhotos.splice(0).forEach(photo=>URL.revokeObjectURL(photo.url));
+    renderPhotoQueue();
+    queueFeedback.textContent="";
     newProductForm.reset();
     newVariantRows.replaceChildren();
     $("#newVariantTable").hidden=true;
     generatedSelection="";
     variantBuildFeedback.textContent="";
-    notice("Product saved with "+product.variant_count+" variants. Add the product photographs below.");
+    notice("Product saved with "+product.variant_count+" variants and "+product.photo_count+" photos.");
     await loadInventory();
     showProductPhotos(product.id);
     $("#productPhotoForm").scrollIntoView({block:"center"});
@@ -418,12 +505,7 @@ photoForm.addEventListener("submit",async event=>{
   }
   button.disabled=true;
   try{
-    const data=await new Promise((resolve,reject)=>{
-      const reader=new FileReader();
-      reader.onload=()=>resolve(String(reader.result).split(",")[1]);
-      reader.onerror=()=>reject(new Error("The selected file could not be read."));
-      reader.readAsDataURL(file);
-    });
+    const data=await readCataloguePhoto(file);
     await api("/admin/inventory/products/"+encodeURIComponent(productId)+"/photos",{method:"POST",
       body:JSON.stringify({mime:file.type,data,alt,colour}),
     });

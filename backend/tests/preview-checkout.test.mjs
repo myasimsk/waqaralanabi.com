@@ -126,8 +126,13 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const adminCookie = signIn.cookies.find((cookie) => cookie.name === "wa_admin_session");
       assert.ok(adminCookie?.httpOnly);
       const adminCookies = { [adminCookie.name]: adminCookie.value };
+      const draftImages = [
+        { colour: "Black", mime: "image/png", alt: "Synthetic Black photograph", data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQEREBAAB8AD2SgCfbAAAAAElFTkSuQmCC" },
+        { colour: "Burgundy", mime: "image/png", alt: "Synthetic Burgundy photograph", data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNI4VIGAAFnAJIiIRouAAAAAElFTkSuQmCC" },
+        { colour: "Cream", mime: "image/png", alt: "Synthetic Cream photograph", data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4+uo6AAWOArd71ftiAAAAAElFTkSuQmCC" },
+      ];
       const newProduct = {
-        name: "Synthetic variant test", slug: "synthetic-variant-test", category: "Unisex", priceMinor: 12000,
+        name: "Synthetic variant test", slug: "synthetic-variant-test", category: "Unisex", priceMinor: 12000, photos: draftImages,
         variants: ["Black","Burgundy","Cream"].flatMap((colour) => ["S","M","L","XL"].map((size) => ({
           colour, size, sku: "TEST-" + colour + "-" + size, stockOnHand: 9,
         }))),
@@ -136,6 +141,22 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const createdProduct = await createProduct(newProduct);
       assert.equal(createdProduct.statusCode, 201, createdProduct.body);
       assert.equal(createdProduct.json().product.variant_count, 12);
+      assert.equal(createdProduct.json().product.photo_count, 3);
+      assert.equal((await app.inject("/catalog/" + newProduct.slug)).statusCode, 404);
+      assert.equal((await app.inject({
+        method: "PATCH", url: "/admin/inventory/products/" + createdProduct.json().product.id + "/status",
+        cookies: adminCookies, payload: { isActive: true },
+      })).statusCode, 200);
+      const publishedProduct = (await app.inject("/catalog/" + newProduct.slug)).json().product;
+      assert.equal(publishedProduct.variants.length, 12);
+      assert.deepEqual(publishedProduct.uploaded_photos.map(({ colour }) => colour), draftImages.map(({ colour }) => colour));
+      for (let index = 0; index < draftImages.length; index++) {
+        const response = await app.inject("/catalog/photos/" + publishedProduct.uploaded_photos[index].id);
+        assert.equal(response.rawPayload.toString("base64"), draftImages[index].data);
+      }
+      assert.equal((await createProduct({ ...newProduct, slug: "invalid-photo-test", photos: [{ ...draftImages[0], colour: "Unknown" }] })).statusCode, 400);
+      await app.inject({ method: "PATCH", url: "/admin/inventory/products/" + publishedProduct.id + "/status",
+        cookies: adminCookies, payload: { isActive: false } });
       const generatedVariants = await db.query("SELECT count(*)::int AS count, sum(stock_on_hand)::int AS stock FROM product_variants WHERE product_id=$1", [createdProduct.json().product.id]);
       assert.deepEqual(generatedVariants.rows[0], { count: 12, stock: 108 });
       assert.equal((await createProduct({ ...newProduct, slug: "duplicate-sku-test" })).statusCode, 409);

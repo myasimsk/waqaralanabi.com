@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { db } from "../db/pool.js";
+import { catalogPhotoSchema, matchesCatalogImage } from "./catalog-photos.js";
 import { requireAdmin } from "./admin.js";
 
 const slugSchema = z.string().trim().min(2).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
@@ -96,12 +97,17 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
     return { inventory: result.rows };
   });
 
-  app.post("/products", async (request, reply) => {
+  app.post("/products", { bodyLimit: 8_600_000 }, async (request, reply) => {
     const admin = await managerOnly(request, reply);
     if (!admin) return;
-    const parsed = productSchema.extend({ variants: z.array(variantSchema).max(80).default([]) }).safeParse(request.body);
+    const parsed = productSchema.extend({ variants: z.array(variantSchema).max(80).default([]), photos: z.array(catalogPhotoSchema).max(6).default([]) }).safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "INVALID_PRODUCT", message: "Check the product details, SKUs and stock quantities." });
     const p = parsed.data;
+    const colours = new Set(p.variants.map(variant => variant.colour));
+    if (p.photos.some(photo => (photo.colour && !colours.has(photo.colour)) ||
+      !matchesCatalogImage(Buffer.from(photo.data, "base64"), photo.mime))) {
+      return reply.code(400).send({ message: "Use a supported image and select a colour included in the generated variants." });
+    }
     try {
       const result = await db.query(
         `WITH new_product AS (
@@ -115,8 +121,16 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
             AS v(sku text, colour text, size text, "stockOnHand" integer, "lowStockThreshold" integer)
           RETURNING id
         )
-        SELECT p.*, (SELECT count(*)::int FROM new_variants) AS variant_count FROM new_product p`,
-        [p.name,p.slug,p.description,p.category,p.priceMinor,p.currency.toUpperCase(),p.imageUrls[0] ?? p.imageUrl ?? null,p.imageUrls,p.isActive,JSON.stringify(p.variants)],
+        , new_photos AS (
+          INSERT INTO catalog_photos (product_id, mime_type, photo_bytes, alt_text, colour, created_at)
+          SELECT p.id, photo.value->>'mime', decode(photo.value->>'data', 'base64'), photo.value->>'alt',
+            photo.value->>'colour', statement_timestamp() + photo.ordinality * interval '1 microsecond'
+          FROM new_product p CROSS JOIN jsonb_array_elements($11::jsonb) WITH ORDINALITY AS photo(value, ordinality)
+          RETURNING id
+        )
+        SELECT p.*, (SELECT count(*)::int FROM new_variants) AS variant_count,
+          (SELECT count(*)::int FROM new_photos) AS photo_count FROM new_product p`,
+        [p.name,p.slug,p.description,p.category,p.priceMinor,p.currency.toUpperCase(),p.imageUrls[0] ?? p.imageUrl ?? null,p.imageUrls,p.isActive,JSON.stringify(p.variants),JSON.stringify(p.photos)],
       );
       return reply.code(201).send({ product: result.rows[0] });
     } catch (error) {

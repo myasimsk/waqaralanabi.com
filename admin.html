@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=product-variants-1">
+<link rel="stylesheet" href="admin.css?v=product-media-draft-1">
 <link rel="stylesheet" href="returns.css?v=dispatch-tracking-1">
 </head>
 <body>
@@ -71,6 +71,13 @@
   <div class="table-wrap">
     <table hidden id="newVariantTable"><thead><tr><th>Colour</th><th>Size</th><th>SKU</th><th>Stock</th></tr></thead><tbody id="newVariantRows"></tbody></table>
   </div>
+</fieldset>
+<fieldset class="inventory-variant-builder">
+  <legend>Product photographs</legend>
+  <label>Add photos <input id="newProductPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+  <p>Up to six photos, 1 MB each. The first photo for each colour appears first in its gallery.</p>
+  <div id="newProductPhotoQueue"></div>
+  <p id="newProductPhotoFeedback" role="status"></p>
 </fieldset>
 <button class="primary-button" type="submit">Save product and variants</button></form>
 <form class="panel inventory-form" id="variantForm"><div class="panel-heading"><div><p class="eyebrow">PRODUCT OPTIONS</p><h3>Add a variant</h3></div></div><div class="form-grid">
@@ -177,6 +184,6 @@
     <p class="login-feedback" id="loginFeedback" aria-live="polite"></p><small class="login-foot">WAQAR AL ANABI · PEOPLE NOT TRENDS</small>
   </form>
 </section>
-<script src="admin.js?v=product-variants-1"></script>
+<script src="admin.js?v=product-media-draft-1"></script>
 </body>
 </html>

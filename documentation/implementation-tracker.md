@@ -80,6 +80,13 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 - Add Product can generate editable SKU and stock rows from selected colours and sizes. A product and its generated variants save atomically, then the same inventory screen opens photo upload for the new product.
 - Isolated PostgreSQL tests verified 12 generated variants, starting stocks, and rollback of product creation on duplicate SKUs. Shared pricing uses the product price. Per-variant pricing, cost, and fully unified media drafting remain open.
 
+## Product draft media and shareable pages
+
+- Add Product accepts up to six local image files before saving. The queue shows previews, allows colour and alt text assignment, and supports drag ordering and accessible move buttons. Each colour displays its first ordered photo as its main photo. Product, variants, and queued media save atomically in the preview database.
+- Published products have shareable storefront pages linked from collection titles and Quick View. The page uses the existing colour selector, zoom viewer, bag, wishlist, and links to relevant catalogue items.
+- PostgreSQL checks verified a private 12-variant draft with three distinct colour images, publish and image readback, and invalid colour rejection. Chromium checks covered page rendering, colour changes, zoom, and bag images at 320, 768, and 1440 pixels using synthetic catalogue responses.
+- Still open: production object storage and image derivatives, unified editing of saved media, variant pricing and costs, variant-specific images, product specifications and size guides, advanced zoom gestures, Complete the Look, and the full hosted purchase scenario.
+
 ## Requirement register
 
 - **R** Act as the dedicated senior software engineering team, UI/UX design team, e-commerce specialist, cybersecurity specialist and quality assurance team for Waqar Al Anabi.
