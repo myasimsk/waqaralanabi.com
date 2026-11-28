@@ -313,12 +313,20 @@ function showProductPhotos(productId) {
   const product=inventoryCache.find(item=>item.product_id===productId);
   if(!product)return;
   photoForm.reset();
+  const colours=[...new Set(inventoryCache.filter(item=>item.product_id===productId&&item.colour).map(item=>item.colour))];
+  photoForm.elements.colour.replaceChildren(new Option("General product photo",""),...colours.map(colour=>new Option(colour,colour)));
   photoForm.dataset.productId=productId;
   photoForm.hidden=false;
   photoFeedback.textContent="";
   const list=$("#uploadedProductPhotos");
   list.innerHTML=(product.uploaded_photos||[]).map(photo=>
-    '<p>'+escapeHtml(photo.alt_text)+' <button class="row-action" type="button" data-remove-photo="'+escapeHtml(photo.id)+'">Remove photo</button></p>').join("")||"<p>No photos uploaded.</p>";
+    '<p>'+escapeHtml(photo.alt_text)+' · '+escapeHtml(photo.colour||'General')+' <button class="row-action" type="button" data-remove-photo="'+escapeHtml(photo.id)+'">Remove photo</button></p>').join("")||"<p>No photos uploaded.</p>";
+  const missing=colours.filter(colour=>!(product.uploaded_photos||[]).some(photo=>photo.colour===colour));
+  if(missing.length){
+    const status=document.createElement("p");
+    status.textContent="Missing colour photos: "+missing.join(", ");
+    list.append(status);
+  }
   list.querySelectorAll("[data-remove-photo]").forEach(button=>button.onclick=async()=>{
     if(!window.confirm("Remove this photo from the product gallery?"))return;
     button.disabled=true;
@@ -335,7 +343,7 @@ function showProductPhotos(productId) {
 photoForm.addEventListener("submit",async event=>{
   event.preventDefault();
   const productId=photoForm.dataset.productId, button=$('button[type="submit"]',photoForm);
-  const file=photoForm.elements.photo.files[0], alt=photoForm.elements.alt.value;
+  const file=photoForm.elements.photo.files[0], alt=photoForm.elements.alt.value, colour=photoForm.elements.colour.value||null;
   if(!file||file.size>1_048_576||!["image/jpeg","image/png","image/webp"].includes(file.type)){
     photoFeedback.textContent="Choose a JPEG, PNG or WebP photo up to 1 MB.";
     return;
@@ -349,7 +357,7 @@ photoForm.addEventListener("submit",async event=>{
       reader.readAsDataURL(file);
     });
     await api("/admin/inventory/products/"+encodeURIComponent(productId)+"/photos",{method:"POST",
-      body:JSON.stringify({mime:file.type,data,alt}),
+      body:JSON.stringify({mime:file.type,data,alt,colour}),
     });
     await loadInventory();
     if(photoForm.dataset.productId===productId&&!photoForm.hidden){

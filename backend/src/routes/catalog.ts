@@ -38,7 +38,7 @@ async function managerOnly(request: Parameters<typeof requireAdmin>[0], reply: P
   return admin;
 }
 
-const catalogPhotos = `COALESCE((SELECT jsonb_agg(jsonb_build_object('id', f.id, 'alt_text', f.alt_text)
+const catalogPhotos = `COALESCE((SELECT jsonb_agg(jsonb_build_object('id', f.id, 'alt_text', f.alt_text, 'colour', f.colour)
   ORDER BY f.created_at,f.id) FROM catalog_photos f WHERE f.product_id=p.id), '[]'::jsonb) AS uploaded_photos`;
 
 export async function catalogRoutes(app: FastifyInstance): Promise<void> {

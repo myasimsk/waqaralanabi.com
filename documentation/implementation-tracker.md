@@ -69,6 +69,12 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 - PostgreSQL-backed checks verified read authorization, totals based on recorded transactions, duplicate submission handling, and expense voids. Hosted admin smoke verified the summary and recording a synthetic expense.
 - This is an operational summary. Cost of goods, invoices, exports, supplier balances and full accounting remain open.
 
+## Colour gallery and zoom increment
+
+- Product photo uploads can be assigned to existing colours. Inventory flags colours without assigned uploads. Scoped photos replace the entire quick-view gallery when colour changes, and the bag uses the matching photo. Missing colours display a notice when scoped photos are in use.
+- Quick view includes a full-screen photo viewer with zoom controls and keyboard navigation. PostgreSQL tests verified colour validation and readback. Browser checks with synthetic catalogue responses verified colour switching, missing images, zoom and bag images at 320, 768 and 1440 pixels.
+- Unified creation, bulk variant editing, variant-level overrides, advanced touch gestures, high-resolution derivatives, and the complete hosted publication-to-checkout scenario remain open.
+
 ## Requirement register
 
 - **R** Act as the dedicated senior software engineering team, UI/UX design team, e-commerce specialist, cybersecurity specialist and quality assurance team for Waqar Al Anabi.
@@ -190,7 +196,7 @@ Include:
 
 - **I** High-quality image gallery.
 - **N** Multiple photographs per product and colour.
-- **N** Image zoom and full-screen viewing.
+- **I** Full-screen zoom is verified in quick view. Dedicated product pages and advanced gestures remain open.
 - **N** Mobile swipe gestures.
 - **I** Product name and price.
 - **I** Colour and size selection.
@@ -1179,7 +1185,7 @@ At minimum, verify:
 - **E** Password recovery in the supported test environment.
 - **I** Product creation.
 - **I** Product editing.
-- **N** Product image upload.
+- **I** Single-file preview photo upload with colour assignment has PostgreSQL coverage. Unified media management and hosted end-to-end coverage remain open.
 - **I** Stock management.
 - **V** Customer order placement.
 - **V** Admin order visibility.

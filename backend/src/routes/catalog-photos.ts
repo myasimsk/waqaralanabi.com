@@ -8,6 +8,7 @@ const photoIdSchema = productIdSchema.extend({ photoId: z.string().uuid() });
 const photoSchema = z.object({
   mime: z.enum(["image/jpeg","image/png","image/webp"]),
   data: z.base64().min(24).max(1_398_104),
+  colour: z.string().trim().min(1).max(80).nullable().optional(),
   alt: z.string().trim().min(2).max(160),
 });
 function matchesImage(bytes: Buffer, mime: string) {
@@ -49,10 +50,18 @@ export async function catalogPhotoRoutes(app: FastifyInstance) {
         await client.query("ROLLBACK");
         return reply.code(404).send({ message: "Product not found." });
       }
+      const colour = input.data.colour ?? null;
+      if (colour) {
+        const variant = await client.query("SELECT 1 FROM product_variants WHERE product_id=$1 AND colour=$2 LIMIT 1", [id.data.productId, colour]);
+        if (!variant.rowCount) {
+          await client.query("ROLLBACK");
+          return reply.code(400).send({ message: "Choose an existing product colour." });
+        }
+      }
       const result = await client.query(
-        `INSERT INTO catalog_photos (product_id,mime_type,photo_bytes,alt_text)
-         SELECT $1,$2,$3,$4 WHERE (SELECT count(*) FROM catalog_photos WHERE product_id=$1)<6
-         RETURNING id,alt_text`, [id.data.productId,input.data.mime,bytes,input.data.alt],
+        `INSERT INTO catalog_photos (product_id,mime_type,photo_bytes,alt_text,colour)
+         SELECT $1,$2,$3,$4,$5 WHERE (SELECT count(*) FROM catalog_photos WHERE product_id=$1)<6
+         RETURNING id,alt_text,colour`, [id.data.productId,input.data.mime,bytes,input.data.alt,colour],
       );
       await client.query("COMMIT");
       if (!result.rowCount) return reply.code(409).send({ message: "This product already has six uploaded preview photos." });

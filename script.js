@@ -113,15 +113,65 @@ function renderProducts(){
 }
 function saveBag(){storage.setItem("wa-preview-bag",JSON.stringify(bag));renderBag()}
 let optionProduct=null,optionColor="",optionSize="M";
+function productGallery(product,colour){
+ const scoped=product.uploadedImages||[];
+ if(!scoped.some(photo=>photo.colour))return editorialReferences(product);
+ return scoped.filter(photo=>photo.colour===colour).map(photo=>photo.url);
+}
+let optionGallery=[], optionImageIndex=0;
+const photoDialog=$("#productPhotoViewer"),viewerImage=$("#productViewerImage");
+function renderOptionGallery(){
+ optionGallery=productGallery(optionProduct,optionColor);
+ optionImageIndex=0;
+ $(".options-visual").innerHTML=optionGallery.length?
+  '<button type="button" class="product-zoom-trigger" aria-label="Open product photo viewer"><img class="options-product-image" id="activeProductImage" alt=""></button>'+
+  '<div class="options-gallery-thumbs">'+optionGallery.map((src,index)=>
+   '<button type="button" class="options-gallery-thumb" data-gallery-index="'+index+'" aria-label="Show image '+(index+1)+'"><img src="'+escapeTestHtml(src)+'" alt="" loading="lazy"></button>').join("")+'</div>'+
+  '<span class="options-image-note">'+(optionProduct.galleryImages?.length?"Product photography":"Editorial references · final photographs pending")+'</span>':
+  '<p class="product-photo-missing" role="status">Photos for '+escapeTestHtml(optionColor)+' are coming soon.</p>';
+ if(optionGallery.length)showOptionImage(0);
+}
+function showOptionImage(index){
+ optionImageIndex=(index+optionGallery.length)%optionGallery.length;
+ const src=optionGallery[optionImageIndex],alt=optionProduct.imageAlt?.[src]||optionProduct.name;
+ const image=$("#activeProductImage");
+ image.src=src;
+ image.alt=alt;
+ $$("[data-gallery-index]").forEach(button=>{
+  const active=Number(button.dataset.galleryIndex)===optionImageIndex;
+  button.classList.toggle("selected",active);
+  button.setAttribute("aria-pressed",String(active));
+ });
+ if(photoDialog.open){
+  viewerImage.src=src;
+  viewerImage.alt=alt;
+  viewerImage.classList.remove("is-magnified");
+  $("#productViewerZoom").setAttribute("aria-pressed","false");
+  $("#productViewerCount").textContent=(optionImageIndex+1)+" / "+optionGallery.length;
+ }
+}
+function toggleViewerZoom(){
+ const zoomed=viewerImage.classList.toggle("is-magnified");
+ $("#productViewerZoom").setAttribute("aria-pressed",String(zoomed));
+}
+$("#productViewerPrev").onclick=()=>showOptionImage(optionImageIndex-1);
+$("#productViewerNext").onclick=()=>showOptionImage(optionImageIndex+1);
+$("#productViewerZoom").onclick=toggleViewerZoom;
+viewerImage.ondblclick=toggleViewerZoom;
+photoDialog.addEventListener("keydown",event=>{
+ if(!["ArrowLeft","ArrowRight"].includes(event.key))return;
+ event.preventDefault();
+ showOptionImage(optionImageIndex+(event.key==="ArrowLeft"?-1:1));
+});
 function openProductOptions(id, initialColor=null){
  const p=products.find(x=>String(x.id)===String(id));if(!p)return;
  optionProduct=p;
  optionColor=p.colors.some(c=>c[0]===initialColor)?initialColor:p.colors[0][0];
  const sizes=p.variants?.length?p.sizes.filter(size=>p.variants.some(variant=>variant.colour===optionColor&&variant.size===size&&variant.available)):p.sizes;
  optionSize=sizes.includes("M")?"M":sizes[0]||"";
- const gallery=editorialReferences(p);
  const details=productDetails[p.id]||{intro:p.description||'A considered piece from the WA collection.',design:'Available in selected colours and sizes.',brand:'People not trends.'};
- $("#productOptionsContent").innerHTML=`<div class="options-visual"><img class="options-product-image" id="activeProductImage" src="${escapeTestHtml(gallery[0])}" alt="${escapeTestHtml(p.imageAlt?.[gallery[0]]||p.name+' — editorial reference')}"><div class="options-gallery-thumbs">${gallery.map((src,i)=>`<button type="button" class="options-gallery-thumb ${i===0?"selected":""}" data-gallery-image="${escapeTestHtml(src)}" aria-label="Show reference image ${i+1}" aria-pressed="${i===0}"><img src="${escapeTestHtml(src)}" alt="" loading="lazy"></button>`).join("")}</div><span class="options-image-note">${p.galleryImages?.length?"PRODUCT PHOTOGRAPHY":"EDITORIAL IMAGE REFERENCES · NOT FINAL PRODUCT PHOTOGRAPHY"}</span></div><div class="options-product-info"><p class="eyebrow">${escapeTestHtml(p.category)}</p><h2 id="productOptionsTitle">${escapeTestHtml(p.name)}</h2><p class="options-price">${money(p.price)}</p><p class="options-description">${escapeTestHtml(details.intro)}</p><div class="options-detail-block"><span>DESIGN NOTES</span><p>${escapeTestHtml(details.design)}</p></div><div class="options-detail-block"><span>THE WA DETAIL</span><p>${escapeTestHtml(details.brand)}</p></div><fieldset class="option-field"><legend>Colour: <strong id="selectedColour">${escapeTestHtml(optionColor)}</strong></legend><div class="option-swatches">${p.colors.map((c,i)=>`<button type="button" class="option-swatch ${c[0]===optionColor?"selected":""}" data-option-color="${escapeTestHtml(c[0])}" aria-label="${escapeTestHtml(c[0])}" aria-pressed="${c[0]===optionColor}" title="${escapeTestHtml(c[0])}" style="--swatch:${c[1]}"></button>`).join("")}</div></fieldset><fieldset class="option-field"><legend>Size</legend><div class="option-sizes">${p.sizes.map((s,i)=>{const available=!p.variants?.length||p.variants.some(v=>v.colour===optionColor&&v.size===s&&v.available);return `<button type="button" class="option-size ${s===optionSize?"selected":""}" data-option-size="${escapeTestHtml(s)}" aria-pressed="${s===optionSize}" ${available?"":"disabled"}>${escapeTestHtml(s)}</button>`}).join("")}</div></fieldset><button type="button" class="button button-burgundy options-add-button" id="confirmAddToBag">Add to bag <span>↗</span></button><details class="options-size-guide"><summary>Size guide & fit</summary><p>Available sizes: S, M, L and XL. The measurement chart for this piece will be added before the store opens. Contact us for fit guidance.</p><a href="mailto:info@waqaralanabi.com?subject=Size%20and%20Fit">Ask us about your size ↗</a></details><p class="options-size-note">Preview collection — final retail prices and stock will be confirmed before ordering opens.</p></div>`;
+ $("#productOptionsContent").innerHTML=`<div class="options-visual"></div><div class="options-product-info"><p class="eyebrow">${escapeTestHtml(p.category)}</p><h2 id="productOptionsTitle">${escapeTestHtml(p.name)}</h2><p class="options-price">${money(p.price)}</p><p class="options-description">${escapeTestHtml(details.intro)}</p><div class="options-detail-block"><span>DESIGN NOTES</span><p>${escapeTestHtml(details.design)}</p></div><div class="options-detail-block"><span>THE WA DETAIL</span><p>${escapeTestHtml(details.brand)}</p></div><fieldset class="option-field"><legend>Colour: <strong id="selectedColour">${escapeTestHtml(optionColor)}</strong></legend><div class="option-swatches">${p.colors.map((c,i)=>`<button type="button" class="option-swatch ${c[0]===optionColor?"selected":""}" data-option-color="${escapeTestHtml(c[0])}" aria-label="${escapeTestHtml(c[0])}" aria-pressed="${c[0]===optionColor}" title="${escapeTestHtml(c[0])}" style="--swatch:${c[1]}"></button>`).join("")}</div></fieldset><fieldset class="option-field"><legend>Size</legend><div class="option-sizes">${p.sizes.map((s,i)=>{const available=!p.variants?.length||p.variants.some(v=>v.colour===optionColor&&v.size===s&&v.available);return `<button type="button" class="option-size ${s===optionSize?"selected":""}" data-option-size="${escapeTestHtml(s)}" aria-pressed="${s===optionSize}" ${available?"":"disabled"}>${escapeTestHtml(s)}</button>`}).join("")}</div></fieldset><button type="button" class="button button-burgundy options-add-button" id="confirmAddToBag">Add to bag <span>↗</span></button><details class="options-size-guide"><summary>Size guide & fit</summary><p>Available sizes: S, M, L and XL. The measurement chart for this piece will be added before the store opens. Contact us for fit guidance.</p><a href="mailto:info@waqaralanabi.com?subject=Size%20and%20Fit">Ask us about your size ↗</a></details><p class="options-size-note">Preview collection — final retail prices and stock will be confirmed before ordering opens.</p></div>`;
+ renderOptionGallery();
  if(WA_DATABASE_PREVIEW){
   const save=document.createElement("button");
   save.className="options-wishlist";
@@ -148,9 +198,15 @@ function closeProductOptions(){$("#productOptionsModal").classList.remove("open"
 $("#productOptionsClose").addEventListener("click",closeProductOptions);
 $("#productOptionsBackdrop").addEventListener("click",closeProductOptions);
 $("#productOptionsContent").addEventListener("click",e=>{
- const galleryBtn=e.target.closest("[data-gallery-image]");if(galleryBtn){const image=$("#activeProductImage");image.src=galleryBtn.dataset.galleryImage;image.alt=optionProduct?.imageAlt?.[galleryBtn.dataset.galleryImage]||optionProduct?.name||"";$$("[data-gallery-image]").forEach(b=>{const active=b===galleryBtn;b.classList.toggle("selected",active);b.setAttribute("aria-pressed",String(active))});return}
+ const galleryBtn=e.target.closest("[data-gallery-index]");
+ if(galleryBtn){showOptionImage(Number(galleryBtn.dataset.galleryIndex));return;}
+ if(e.target.closest(".product-zoom-trigger")){
+  photoDialog.showModal();
+  showOptionImage(optionImageIndex);
+  return;
+ }
  const colorBtn=e.target.closest("[data-option-color]");
- if(colorBtn&&optionProduct){optionColor=colorBtn.dataset.optionColor;$$("[data-option-color]").forEach(b=>{const active=b===colorBtn;b.classList.toggle("selected",active);b.setAttribute("aria-pressed",String(active))});$("#selectedColour").textContent=optionColor;$$("#productOptionsContent [data-option-size]").forEach(sizeButton=>{const available=!optionProduct.variants?.length||optionProduct.variants.some(v=>v.colour===optionColor&&v.size===sizeButton.dataset.optionSize&&v.available);sizeButton.disabled=!available;if(!available&&sizeButton.dataset.optionSize===optionSize){const first=optionProduct.sizes.find(size=>!optionProduct.variants?.length||optionProduct.variants.some(v=>v.colour===optionColor&&v.size===size&&v.available));if(first)optionSize=first;}});const activeSize=$$("#productOptionsContent [data-option-size]").find(b=>b.dataset.optionSize===optionSize&&!b.disabled);$$("#productOptionsContent [data-option-size]").forEach(b=>{const active=b===activeSize;b.classList.toggle("selected",active);b.setAttribute("aria-pressed",String(active));});return}
+ if(colorBtn&&optionProduct){optionColor=colorBtn.dataset.optionColor;renderOptionGallery();$$("[data-option-color]").forEach(b=>{const active=b===colorBtn;b.classList.toggle("selected",active);b.setAttribute("aria-pressed",String(active))});$("#selectedColour").textContent=optionColor;$$("#productOptionsContent [data-option-size]").forEach(sizeButton=>{const available=!optionProduct.variants?.length||optionProduct.variants.some(v=>v.colour===optionColor&&v.size===sizeButton.dataset.optionSize&&v.available);sizeButton.disabled=!available;if(!available&&sizeButton.dataset.optionSize===optionSize){const first=optionProduct.sizes.find(size=>!optionProduct.variants?.length||optionProduct.variants.some(v=>v.colour===optionColor&&v.size===size&&v.available));if(first)optionSize=first;}});const activeSize=$$("#productOptionsContent [data-option-size]").find(b=>b.dataset.optionSize===optionSize&&!b.disabled);$$("#productOptionsContent [data-option-size]").forEach(b=>{const active=b===activeSize;b.classList.toggle("selected",active);b.setAttribute("aria-pressed",String(active));});return}
  const sizeBtn=e.target.closest("[data-option-size]");
  if(sizeBtn){optionSize=sizeBtn.dataset.optionSize;$$("[data-option-size]").forEach(b=>{const active=b===sizeBtn;b.classList.toggle("selected",active);b.setAttribute("aria-pressed",String(active))});return}
  if(e.target.closest("#confirmAddToBag")&&optionProduct){
@@ -159,8 +215,8 @@ $("#productOptionsContent").addEventListener("click",e=>{
   closeProductOptions();saveBag();toast(p.name+" added to your bag");openBag();
  }
 });
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeCheckoutPreview();closeProductOptions();closeBag()}});
-function renderBag(){const count=bag.reduce((n,x)=>n+x.qty,0);const subtotal=bag.reduce((n,x)=>n+(products.find(p=>String(p.id)===String(x.id))?.price||0)*x.qty,0);$("#bagCount").textContent=count;$("#drawerCount").textContent="("+count+")";$("#subtotal").textContent=money(subtotal);const checkout=$("#checkoutButton");if(checkout)checkout.disabled=count===0;$("#bagItems").innerHTML=bag.length?bag.map((x,i)=>{const p=products.find(p=>String(p.id)===String(x.id));if(!p)return '';return `<div class="bag-line"><img src="${escapeTestHtml(p.image)}" alt=""><div><h3>${escapeTestHtml(p.name)}</h3><p>${escapeTestHtml(x.color)} · Size ${escapeTestHtml(x.size)}</p><p>${money(p.price)}</p><div class="qty-controls"><button data-qty="${i}" data-delta="-1" aria-label="Decrease quantity">−</button><span>${x.qty}</span><button data-qty="${i}" data-delta="1" aria-label="Increase quantity">+</button></div></div><button class="remove-item" data-remove="${i}" aria-label="Remove item">×</button></div>`}).join(""):'<div class="empty-bag">Your bag is waiting for something special.</div>';$$("[data-qty]").forEach(b=>b.onclick=()=>{const i=+b.dataset.qty;bag[i].qty+=+b.dataset.delta;if(bag[i].qty<1)bag.splice(i,1);saveBag()});$$("[data-remove]").forEach(b=>b.onclick=()=>{bag.splice(+b.dataset.remove,1);saveBag()})}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!photoDialog.open){closeCheckoutPreview();closeProductOptions();closeBag()}});
+function renderBag(){const count=bag.reduce((n,x)=>n+x.qty,0);const subtotal=bag.reduce((n,x)=>n+(products.find(p=>String(p.id)===String(x.id))?.price||0)*x.qty,0);$("#bagCount").textContent=count;$("#drawerCount").textContent="("+count+")";$("#subtotal").textContent=money(subtotal);const checkout=$("#checkoutButton");if(checkout)checkout.disabled=count===0;$("#bagItems").innerHTML=bag.length?bag.map((x,i)=>{const p=products.find(p=>String(p.id)===String(x.id));if(!p)return '';return `<div class="bag-line">${productGallery(p,x.color)[0]?'<img src="'+escapeTestHtml(productGallery(p,x.color)[0])+'" alt="">':'<span class="bag-photo-missing" aria-hidden="true"></span>'}<div><h3>${escapeTestHtml(p.name)}</h3><p>${escapeTestHtml(x.color)} · Size ${escapeTestHtml(x.size)}</p><p>${money(p.price)}</p><div class="qty-controls"><button data-qty="${i}" data-delta="-1" aria-label="Decrease quantity">−</button><span>${x.qty}</span><button data-qty="${i}" data-delta="1" aria-label="Increase quantity">+</button></div></div><button class="remove-item" data-remove="${i}" aria-label="Remove item">×</button></div>`}).join(""):'<div class="empty-bag">Your bag is waiting for something special.</div>';$$("[data-qty]").forEach(b=>b.onclick=()=>{const i=+b.dataset.qty;bag[i].qty+=+b.dataset.delta;if(bag[i].qty<1)bag.splice(i,1);saveBag()});$$("[data-remove]").forEach(b=>b.onclick=()=>{bag.splice(+b.dataset.remove,1);saveBag()})}
 /* Customer checkout: server-authoritative prices and stock; PKR / Pakistan only. */
 let previewCheckoutAttempt=null;
 function createCheckoutKey(){
@@ -457,10 +513,10 @@ function applyPendingCatalogue(){
   const reference=products.find(p=>p.name.toLowerCase()===String(item.name).toLowerCase());
   const externalImages=(Array.isArray(item.image_urls)&&item.image_urls.length?item.image_urls:[item.image_url])
    .filter(url=>typeof url==="string"&&/^https:\/\//i.test(url));
-  const uploadedImages=(item.uploaded_photos||[]).map(photo=>[WA_API_BASE+"/catalog/photos/"+encodeURIComponent(photo.id),photo.alt_text]);
-  const galleryImages=[...uploadedImages.map(([url])=>url),...externalImages];
+  const uploadedImages=(item.uploaded_photos||[]).map(photo=>({url:WA_API_BASE+"/catalog/photos/"+encodeURIComponent(photo.id),alt:photo.alt_text,colour:photo.colour}));
+  const galleryImages=[...uploadedImages.map(photo=>photo.url),...externalImages];
   const image=galleryImages[0]||reference?.image||"https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=900&q=82";
-  return {id:String(item.id),name:item.name,category:item.category,price:Number(item.price_minor)/100,description:item.description||"",image,galleryImages,imageAlt:Object.fromEntries(uploadedImages),badge:"WA EDIT",colors:(colours.length?colours:["Black"]).map(name=>[name,colourHex[name]||"#B8A99A"]),sizes:sizes.length?sizes:["S","M","L","XL"],variants};
+  return {id:String(item.id),name:item.name,category:item.category,price:Number(item.price_minor)/100,description:item.description||"",image,galleryImages,uploadedImages,imageAlt:Object.fromEntries(uploadedImages.map(photo=>[photo.url,photo.alt])),badge:"WA EDIT",colors:(colours.length?colours:["Black"]).map(name=>[name,colourHex[name]||"#B8A99A"]),sizes:sizes.length?sizes:["S","M","L","XL"],variants};
  });
  bag=previousBag.flatMap(item=>{
   const previous=previousProducts.find(p=>String(p.id)===String(item.id));

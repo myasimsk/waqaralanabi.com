@@ -210,10 +210,11 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const image = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lLsAAAAASUVORK5CYII=";
       const photoProduct = catalogue.json().products[0];
       const photoPath = "/admin/inventory/products/" + photoProduct.id + "/photos";
-      const photo = { mime: "image/png", data: image, alt: "Synthetic catalogue photo" };
+      const photo = { mime: "image/png", data: image, alt: "Synthetic catalogue photo", colour: photoProduct.variants[0].colour };
       const uploadPhoto = (cookies, payload) => app.inject({ method: "POST", url: photoPath, cookies, payload });
       assert.equal((await uploadPhoto(customerCookies, photo)).statusCode, 401);
       assert.equal((await uploadPhoto(adminCookies, { ...photo, mime: "image/jpeg" })).statusCode, 400);
+      assert.equal((await uploadPhoto(adminCookies, { ...photo, colour: "Missing test colour" })).statusCode, 400);
       const photoUpload = await uploadPhoto(adminCookies, photo);
       assert.equal(photoUpload.statusCode, 201, photoUpload.body);
       const photoId = photoUpload.json().photo.id;
@@ -223,7 +224,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(publicPhoto.headers["content-type"], "image/png");
       assert.equal(publicPhoto.rawPayload.toString("base64"), image);
       const productWithPhoto = (await app.inject("/catalog/" + photoProduct.slug)).json().product;
-      assert.deepEqual(productWithPhoto.uploaded_photos, [{ id: photoId, alt_text: photo.alt }]);
+      assert.deepEqual(productWithPhoto.uploaded_photos, [{ id: photoId, alt_text: photo.alt, colour: photo.colour }]);
       assert.equal((await app.inject({ method: "DELETE", url: photoPath + "/" + photoId, cookies: adminCookies })).statusCode, 200);
       assert.equal((await app.inject(publicPhotoUrl)).statusCode, 404);
       const proofPayload = { fileName: "test-receipt.png", mimeType: "image/png", dataBase64: image };
