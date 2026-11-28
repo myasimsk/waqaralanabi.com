@@ -189,19 +189,67 @@ function showOptionImage(index){
  if(photoDialog.open){
   viewerImage.src=src;
   viewerImage.alt=alt;
-  viewerImage.classList.remove("is-magnified");
-  $("#productViewerZoom").setAttribute("aria-pressed","false");
+  setViewerZoom(1);
   $("#productViewerCount").textContent=(optionImageIndex+1)+" / "+optionGallery.length;
  }
 }
-function toggleViewerZoom(){
- const zoomed=viewerImage.classList.toggle("is-magnified");
- $("#productViewerZoom").setAttribute("aria-pressed",String(zoomed));
+const viewerStage=viewerImage.parentElement;
+let viewerZoom=1;
+function setViewerZoom(scale){
+ viewerZoom=Math.max(1,Math.min(3,scale));
+ viewerImage.classList.toggle("is-magnified",viewerZoom>1);
+ viewerImage.style.setProperty("--viewer-width",(viewerZoom*100)+"%");
+ $("#productViewerZoom").setAttribute("aria-pressed",String(viewerZoom>1));
+ if(viewerZoom===1)viewerStage.scrollTo(0,0);
 }
+function toggleViewerZoom(){setViewerZoom(viewerZoom>1?1:2);}
+const touchDistance=touches=>Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
+let touchGesture=null, lastTap=null;
+viewerStage.addEventListener("touchstart",event=>{
+ const [first]=event.touches;
+ if(event.touches.length===2){
+  touchGesture={pinch:touchDistance(event.touches),zoom:viewerZoom};
+  return;
+ }
+ if(event.touches.length!==1)return;
+ touchGesture={x:first.clientX,y:first.clientY,left:viewerStage.scrollLeft,top:viewerStage.scrollTop};
+},{passive:true});
+viewerStage.addEventListener("touchmove",event=>{
+ if(!touchGesture)return;
+ event.preventDefault();
+ if(event.touches.length===2&&touchGesture.pinch){
+  setViewerZoom(touchGesture.zoom*touchDistance(event.touches)/touchGesture.pinch);
+ }else if(event.touches.length===1&&viewerZoom>1&&touchGesture.x!==undefined){
+  const [touch]=event.touches;
+  viewerStage.scrollLeft=touchGesture.left+touchGesture.x-touch.clientX;
+  viewerStage.scrollTop=touchGesture.top+touchGesture.y-touch.clientY;
+ }
+},{passive:false});
+viewerStage.addEventListener("touchend",event=>{
+ if(event.touches.length)return;
+ const gesture=touchGesture;
+ touchGesture=null;
+ const [touch]=event.changedTouches;
+ if(!gesture||gesture.pinch||!touch){lastTap=null;return;}
+ const dx=touch.clientX-gesture.x,dy=touch.clientY-gesture.y;
+ if(viewerZoom===1&&Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5){
+  showOptionImage(optionImageIndex+(dx<0?1:-1));
+  lastTap=null;
+  return;
+ }
+ if(Math.hypot(dx,dy)>12){lastTap=null;return;}
+ const now=performance.now();
+ if(lastTap&&now-lastTap.time<300&&Math.hypot(touch.clientX-lastTap.x,touch.clientY-lastTap.y)<26){
+  toggleViewerZoom();
+  lastTap=null;
+ }else lastTap={time:now,x:touch.clientX,y:touch.clientY};
+});
+viewerStage.addEventListener("touchcancel",()=>{touchGesture=null;lastTap=null;});
+photoDialog.addEventListener("close",()=>{touchGesture=null;lastTap=null;});
 $("#productViewerPrev").onclick=()=>showOptionImage(optionImageIndex-1);
 $("#productViewerNext").onclick=()=>showOptionImage(optionImageIndex+1);
 $("#productViewerZoom").onclick=toggleViewerZoom;
-viewerImage.ondblclick=toggleViewerZoom;
+viewerImage.ondblclick=event=>{if(!event.sourceCapabilities?.firesTouchEvents)toggleViewerZoom();};
 photoDialog.addEventListener("keydown",event=>{
  if(!["ArrowLeft","ArrowRight"].includes(event.key))return;
  event.preventDefault();
@@ -283,6 +331,13 @@ document.addEventListener("wa-wishlist-product",event=>{
 function closeProductOptions(){if(productPageSlug)return;$("#productOptionsModal").classList.remove("open");$("#productOptionsBackdrop").classList.remove("open");$("#productOptionsModal").setAttribute("aria-hidden","true");if(!$("#bagDrawer").classList.contains("open"))document.body.style.overflow="";optionProduct=null;applyPendingCatalogue()}
 $("#productOptionsClose").addEventListener("click",closeProductOptions);
 $("#productOptionsBackdrop").addEventListener("click",closeProductOptions);
+$("#productOptionsContent").addEventListener("pointermove",event=>{
+ if(event.pointerType!=="mouse")return;
+ const trigger=event.target.closest(".product-zoom-trigger");
+ if(!trigger)return;
+ const bounds=trigger.getBoundingClientRect();
+ trigger.style.setProperty("--zoom-origin",((event.clientX-bounds.left)/bounds.width*100)+"% "+((event.clientY-bounds.top)/bounds.height*100)+"%");
+});
 $("#productOptionsContent").addEventListener("click",e=>{
  const galleryBtn=e.target.closest("[data-gallery-index]");
  if(galleryBtn){showOptionImage(Number(galleryBtn.dataset.galleryIndex));return;}

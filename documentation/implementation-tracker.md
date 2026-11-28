@@ -95,7 +95,9 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 - Variant stock changes compare the previously loaded stock and protect reserved units. A variant with active reservations cannot change colour or size. Checkout continues to snapshot the sold SKU, colour, size and price.
 - Saved photos can be reordered with drag and drop or a move button, replaced in place, and associated with an existing variant. Exact variant photos take precedence over colour galleries.
 - PostgreSQL tests verified reservation guards, historical price snapshots, media replacement and ordering, and catalogue visibility. Chromium checked price and image selection at 320, 768 and 1440 pixels using synthetic fixtures.
-- Remaining: fully unified saved-variant bulk editing, variant image assignment during initial creation, production object storage and image derivatives, advanced zoom gestures, Complete the Look, and comprehensive checkout verification on every hosted viewport.
+- Hosted preview verified a saved variant edit, a Burgundy L-specific photo, a PKR 1,450 synthetic checkout (WAT-20261128-6EFAA33710), the admin order SKU and the increment from one to two reservations. The synthetic listing was then unpublished.
+- Full-screen gallery supports touch pinch, double tap, swipe and panning. Fine-pointer hover offers a magnified view in the gallery. Synthetic Chromium touch-event checks passed at 320, 768 and 1440 pixels. Physical-device touch verification remains open.
+- Remaining: fully unified saved-variant bulk editing, variant image assignment during initial creation, production object storage and image derivatives, Complete the Look, and comprehensive checkout verification on every hosted viewport.
 
 ## Requirement register
 
