@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=circle-rates-2">
+<link rel="stylesheet" href="admin.css?v=expiry-1">
 <link rel="stylesheet" href="returns.css?v=dispatch-tracking-1">
 </head>
 <body>
@@ -136,7 +136,12 @@
       <p class="table-subline">Email delivery and unsubscribe management will be connected before marketing campaigns begin.</p>
     </section>
     <section class="view" id="view-returns">
-      <div class="panel"><h2>Returns &amp; exchanges</h2><p>Preview requests only. Refund completion records a test result.</p><div id="returnRequests" class="return-requests" aria-live="polite"></div></div>
+      <div class="panel"><h2>Returns &amp; exchanges</h2><p>Preview requests only. Refund completion records a test result.</p><form id="replacementExpiryPolicy" class="form-grid" hidden>
+      <label>Reservation window (hours)<input name="hours" type="number" min="1" max="720" required></label>
+      <label><input name="enabled" type="checkbox"> Enable automatic reservation expiry</label>
+      <p class="form-wide">The deadline starts at exchange approval and stops when staff record the original parcel as received. Turning expiry off pauses enforcement. Changing the window affects future approvals only.</p>
+      <button type="submit" class="row-action">Save expiry policy</button><p role="status"></p>
+      </form><div id="returnRequests" class="return-requests" aria-live="polite"></div></div>
     </section>
     <section class="view" id="view-support">
       <div class="panel">
@@ -221,6 +226,6 @@
     <p class="login-feedback" id="loginFeedback" aria-live="polite"></p><small class="login-foot">WAQAR AL ANABI · PEOPLE NOT TRENDS</small>
   </form>
 </section>
-<script src="admin.js?v=wallet-1"></script>
+<script src="admin.js?v=expiry-1"></script>
 </body>
 </html>

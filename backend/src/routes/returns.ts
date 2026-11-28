@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "../db/pool.js";
 import { requireCustomer } from "./account.js";
 import { creditEnabled, lockWallet, recordCredit } from "./store-credit.js";
+import { expireLockedReplacement } from "./replacement-expiry.js";
 import { requireAdmin } from "./admin.js";
 
 const selection = z.object({ id: z.string().uuid(), quantity: z.number().int().min(1).max(10) });
@@ -115,7 +116,7 @@ function decodePhoto(photo: z.infer<typeof photoSchema>) {
 
 const requestsQuery = `
   SELECT r.id, r.kind, r.status, r.reason, r.credit_minor, r.shipping_minor, r.refund_minor, r.store_credit_issued_minor,
-    r.created_at, r.updated_at, r.admin_note, r.received_at, r.inspected_at, r.inspection_passed,
+    r.created_at, r.updated_at, r.replacement_expires_at, r.replacement_expired_at, r.admin_note, r.received_at, r.inspected_at, r.inspection_passed,
     r.refund_authorized_at, r.completed_at, o.order_number, replacement.order_number AS replacement_order_number,
     replacement.total_minor AS replacement_total_minor, replacement.status AS replacement_status, r.replacement_items,
     COALESCE((
@@ -319,6 +320,10 @@ export async function adminReturnRoutes(app: FastifyInstance) {
         await rollback(client);
         return reply.code(404).send({ message: "Request not found." });
       }
+      if (action === "receive" && await expireLockedReplacement(client,record.id)) {
+        await client.query("COMMIT");
+        return reply.code(409).send({ message: "The replacement reservation expired before the parcel was received." });
+      }
       const hasRefund = BigInt(record.refund_minor ?? 0) > 0n;
       const next = record.status === "requested" ? { approve: "approved", decline: "declined" } :
         record.status === "approved" ? { receive: "received" } :
@@ -442,6 +447,9 @@ export async function adminReturnRoutes(app: FastifyInstance) {
           replacement_order_id=COALESCE($4,replacement_order_id), shipping_minor=COALESCE($5,shipping_minor),
           refund_minor=CASE WHEN $7='inspect_fail' THEN NULL WHEN $9::bigint>0 THEN 0 ELSE COALESCE($6,refund_minor) END,
           store_credit_issued_minor=store_credit_issued_minor+$9::bigint,
+          replacement_expires_at=CASE WHEN $4::uuid IS NOT NULL THEN (
+            SELECT clock_timestamp()+make_interval(hours => hours) FROM replacement_expiry_policy WHERE id AND enabled
+          ) ELSE replacement_expires_at END,
           received_at=CASE WHEN $7='receive' THEN now() ELSE received_at END,
           inspected_at=CASE WHEN $7 IN ('inspect_pass','inspect_fail') THEN now() ELSE inspected_at END,
           inspection_passed=CASE WHEN $7='inspect_pass' THEN true WHEN $7='inspect_fail' THEN false ELSE inspection_passed END,

@@ -25,7 +25,7 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 - Preview returns now record parcel receipt and physical inspection separately. Passing inspection can restore the selected quantities to sellable stock once. Failed inspection blocks settlement.
 - The owner authorizes and records simulated refunds in separate actions. Exchange completion requires delivered replacement and recorded payment. Existing completed returns retain their historical state.
 - PostgreSQL-backed integration checks passed for checkout idempotency, stock reservation, bank proof approval, partial return credit, one-time restocking, out-of-order refund rejection, and replacement fulfilment. Eight tests passed in total.
-- Database tests now verify separate claims against a two-unit order line, rejection of over-claims, and failed-inspection cancellation and stock release. Replacement reservation expiry and the process for returning failed-inspection parcels to customers remain open.
+- Database tests now verify separate claims against a two-unit order line, rejection of over-claims, and failed-inspection cancellation and stock release. Replacement reservation expiry is implemented with an owner-controlled preview policy. The process for returning failed-inspection parcels to customers remains open.
 
 ## Customer self-service increment
 
@@ -1303,7 +1303,7 @@ My ideal outcome is that the website is fully prepared and only the following ex
 - **External configuration** Deploy and validate durable production media storage and backups. Confirm the free-tier limits before moving any product media.
 - **External configuration** Confirm courier and supplier data sources before integrating their services. Manual courier and tracking entry is already implemented.
 - **QA** Validate WebKit and Firefox where tooling is available, test real touch devices, and complete keyboard, modal, accessibility and Core Web Vitals coverage.
-- **Implementation** Finish replacement reservation expiry, product editor and bulk inventory workflows, remaining Control Room modules and storefront enhancements before launch sign-off.
+- **Implementation** Approve the replacement expiry policy for rollout. Finish product editor and bulk inventory workflows, remaining Control Room modules and storefront enhancements before launch sign-off.
 
 ## WA Circle store credit
 
@@ -1311,3 +1311,9 @@ My ideal outcome is that the website is fully prepared and only the following ex
 - Customers can view their balance and history, apply credit at preview checkout and see the remaining amount payable. Unpaid cancellation restores the wallet in the same transaction as stock release. Completed returns restore the allocated wallet amount to the original wallet.
 - Owners can separately allow refund or exchange balances to settle as credit. The owner must select that outcome for the individual settlement. Cash refunds and return credit remain distinct in Finance.
 - Issuance and redemption require the preview-only environment switch, which defaults to false. Credits have no expiry under the current policy.
+
+## Exchange replacement reservation expiry
+
+- Owners can set a 1–720 hour reservation window under Returns & exchanges. The draft default is 168 hours, with enforcement disabled. Only approvals while enabled receive a deadline. Pausing enforcement preserves deadlines already assigned. Changing the duration affects future approvals.
+- The required customer action is delivery of the original parcel, evidenced by staff recording receipt. Unreceived requests expire after their deadline. A restart sweep and a once-per-minute worker process due requests while the preview API runs. Late receipt also checks expiry transactionally.
+- An expired replacement is cancelled, its pending simulated payment is closed and its reserved stock is released atomically. The exchange and customer notice show the expiry, and a system audit entry links the replacement. Received, dispatched, completed and paid replacements are protected.

@@ -392,7 +392,30 @@ async function loadOrderDetail(orderNumber) {
     for(const [id,decision] of [["approveTransfer","approve"],["rejectTransfer","reject"]]){const action=$("#"+id);if(action)action.addEventListener("click",async()=>{const reason=window.prompt(decision==="approve"?"Enter the bank transaction reference or verification note:":"Enter the reason for rejecting this receipt:");if(!reason||reason.trim().length<5)return;action.disabled=true;try{await api("/admin/orders/"+encodeURIComponent(orderNumber)+"/bank-transfer-review",{method:"PATCH",body:JSON.stringify({decision,reason:reason.trim()})});notice(decision==="approve"?"Payment approved and inventory committed.":"Receipt rejected. The customer can submit a replacement.");await loadOrders();await loadOrderDetail(orderNumber);}catch(error){notice(error.message);}finally{action.disabled=false;}});}
   } catch(e) { panel.innerHTML='<p class="empty-cell">'+escapeHtml(e.message)+'</p>'; }
 }
+const expiryPolicyForm=$("#replacementExpiryPolicy");
+async function loadExpiryPolicy(){
+  expiryPolicyForm.hidden=true;
+  if(state.admin?.role!=="owner")return;
+  try{
+    const policy=await api("/admin/replacement-expiry");
+    expiryPolicyForm.elements.enabled.checked=policy.enabled;
+    expiryPolicyForm.elements.hours.value=policy.hours;
+    expiryPolicyForm.hidden=false;
+  }catch(error){notice(error.message);}
+}
+expiryPolicyForm.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const {enabled,hours}=expiryPolicyForm.elements;
+  const button=$("button[type=submit]",expiryPolicyForm), result=$("[role=status]",expiryPolicyForm);
+  button.disabled=true;
+  try{
+    await api("/admin/replacement-expiry",{method:"PATCH",body:JSON.stringify({enabled:enabled.checked,hours:hours.valueAsNumber})});
+    result.textContent="Expiry policy saved.";
+  }catch(error){result.textContent=error.message;}
+  finally{button.disabled=false;}
+});
 async function loadReturns(){
+  void loadExpiryPolicy();
   const panel=$("#returnRequests");
   panel.textContent="Loading requests…";
   try{
@@ -417,11 +440,12 @@ async function loadReturns(){
         const label=escapeHtml(photo.name+" · Item "+photo.unit+" · "+(photo.side==="front"?"Front":"Back"));
         return '<a href="'+escapeHtml(url)+'" target="_blank" rel="noopener"><img loading="lazy" src="'+escapeHtml(url)+'" alt="'+label+'"><span>'+label+'</span></a>';
       }).join("");
-      return '<article class="return-request"><h3>'+escapeHtml(exchange?"Exchange":"Refund")+' · '+escapeHtml(item.order_number)+'</h3><p>'+status(item.status)+' · Item credit '+money(item.credit_minor)+'</p><ul>'+products+'</ul><p>'+escapeHtml(item.reason)+'</p>'+
+      return '<article class="return-request"><h3>'+escapeHtml(exchange?"Exchange":"Refund")+' · '+escapeHtml(item.order_number)+'</h3><p>'+status(item.replacement_expired_at?'reservation expired':item.status)+' · Item credit '+money(item.credit_minor)+'</p><ul>'+products+'</ul><p>'+escapeHtml(item.reason)+'</p>'+
         (photos?'<h4>Item photos</h4><div class="return-photo-grid">'+photos+'</div>':'<p>No item photos submitted.</p>')+
         (replacements?'<h4>Replacement items</h4><ul>'+replacements+'</ul>':"")+
         (item.replacement_order_number?'<p>Replacement '+escapeHtml(item.replacement_order_number)+(item.replacement_status==="cancelled"?" · Cancelled. No payment due.":' · '+money(item.replacement_total_minor)+' total including '+money(item.shipping_minor)+' shipping.')+'</p>':"")+
         (Number(item.store_credit_issued_minor)>0?'<p>Issued to WA Circle: '+money(item.store_credit_issued_minor)+'</p>':hasRefund?'<p>Refund amount: '+money(item.refund_minor)+'</p>':"")+
+        (item.status==="approved"&&item.replacement_expires_at?'<p>Record parcel receipt by '+escapeHtml(date(item.replacement_expires_at))+'</p>':"")+
         (item.inspected_at?'<p>Inspection '+(item.inspection_passed?"passed":"failed")+'.</p>':"")+
         (item.refund_authorized_at?'<p>Simulated refund authorized.</p>':"")+
         (item.admin_note?'<p>'+escapeHtml(item.admin_note)+'</p>':"")+

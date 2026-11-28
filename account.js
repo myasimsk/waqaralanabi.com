@@ -292,10 +292,11 @@
           ? '<p>Replacement '+safe(item.replacement_order_number)+(item.replacement_status==="cancelled"?" · Cancelled. No payment due.":' · '+money(item.replacement_total_minor)+' total, including '+money(item.shipping_minor)+' exchange shipping.')+'</p>'
           : "";
         const refund=Number(item.store_credit_issued_minor)>0?'<p>Issued to WA Circle: '+money(item.store_credit_issued_minor)+'</p>':Number(item.refund_minor)>0?'<p>'+ (item.status==="completed"?"Refund recorded: ":"Refund amount: ")+money(item.refund_minor)+'</p>':"";
-        const progress=item.status==="received"?
+        const progress=item.replacement_expired_at?"Replacement reservation expired":item.status==="received"?
           (item.inspection_passed===null?"Awaiting physical inspection":!item.inspection_passed?"Inspection failed":item.refund_authorized_at?"Refund authorized":"Inspection passed"):
           ({requested:"Awaiting review",approved:"Approved · awaiting return parcel",declined:"Declined",completed:"Completed"}[item.status]||item.status);
-        return '<article class="wa-account-order"><b>'+safe(item.kind==="refund"?"Refund":"Exchange")+' · '+safe(item.order_number)+'</b><p>'+products+'</p><p>'+safe(progress)+' · '+money(item.credit_minor)+' item credit</p>'+payment+refund+(item.admin_note?'<p>'+safe(item.admin_note)+'</p>':"")+'</article>';
+        return '<article class="wa-account-order"><b>'+safe(item.kind==="refund"?"Refund":"Exchange")+' · '+safe(item.order_number)+'</b><p>'+products+'</p><p>'+safe(progress)+' · '+money(item.credit_minor)+' item credit</p>'+payment+refund+
+          (item.status==="approved"&&item.replacement_expires_at?'<p>Have the original parcel delivered to WA by '+safe(date(item.replacement_expires_at))+' to keep your replacement reserved.</p>':"")+(item.admin_note?'<p>'+safe(item.admin_note)+'</p>':"")+'</article>';
       }).join("");
       content.innerHTML='<h3>Returns & exchanges</h3><p class="wa-account-muted">Select the items you want to return within 7 days of delivery. Refunds are processed within 7–10 days after WA receives and checks the item.</p>'+
         (orders.length?'<label>Choose an order<select id="waReturnOrder">'+orders.map(order=>'<option value="'+safe(order.id)+'">'+safe(order.order_number)+' · Delivered '+safe(date(order.delivered_at))+'</option>').join("")+'</select></label><div id="waReturnEditor"></div>':'<p>No delivered, paid orders are eligible right now.</p>')+

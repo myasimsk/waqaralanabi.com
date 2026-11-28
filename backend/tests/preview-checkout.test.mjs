@@ -378,7 +378,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const originalVariants = [products[0].variants[1], products[1].variants[0]];
       const mixed = await app.inject({
         method: "POST", url: "/checkout/orders", cookies: customerCookies,
-        payload: { ...payload, idempotencyKey: randomUUID(), items: originalVariants.map((item) => ({ variantId: item.id, quantity: 2 })) },
+        payload: { ...payload, idempotencyKey: randomUUID(), items: originalVariants.map((item) => ({ variantId: item.id, quantity: 3 })) },
       });
       assert.equal(mixed.statusCode, 201);
       const originalNumber = mixed.json().order.orderNumber;
@@ -413,16 +413,18 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal((await createRequest({...request,items:[{id:exchangeItem.id,quantity:1,photos:[]}]})).statusCode,400);
       const exchange = await createRequest(request);
       assert.equal(exchange.statusCode, 201);
-      assert.equal(BigInt(exchange.json().creditMinor), BigInt(exchangeItem.remainingMinor) / 2n);
+      assert.equal(BigInt(exchange.json().creditMinor), BigInt(exchangeItem.remainingMinor) / BigInt(exchangeItem.quantity));
       assert.equal((await createRequest(request)).statusCode, 200);
       const failedRequest = { ...request, requestId: randomUUID() };
       assert.equal((await createRequest(failedRequest)).statusCode, 201);
+      const expiryRequest = { ...request, requestId: randomUUID() };
+      assert.equal((await createRequest(expiryRequest)).statusCode, 201);
       assert.equal((await createRequest({ ...request, requestId: randomUUID() })).statusCode, 409);
 
       const refund = { ...request, requestId: randomUUID(), kind: "refund", items: [{ id: refundItem.id, quantity: 1, photos: [pair] }], replacement: [] };
       const filed = await createRequest(refund);
       assert.equal(filed.statusCode, 201);
-      assert.equal(BigInt(filed.json().creditMinor), BigInt(refundItem.remainingMinor) / 2n);
+      assert.equal(BigInt(filed.json().creditMinor), BigInt(refundItem.remainingMinor) / BigInt(refundItem.quantity));
       const operate = (id, action, shippingMinor, cookies = adminCookies, restock = false) => app.inject({
         method: "PATCH", url: "/admin/returns/" + id, cookies, remoteAddress: "192.0.2.46",
         payload: { action, shippingMinor, restock, note: "Synthetic return review" },
@@ -507,12 +509,66 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const failedHistory = customerReturns.json().requests.find(item => item.id === failedRequest.requestId);
       assert.equal(failedHistory.replacement_status, "cancelled");
       assert.equal(failedHistory.refund_minor, null);
+      const expiryPath = "/admin/replacement-expiry";
+      const expiryPolicy = (method, cookies, payload) => app.inject({
+        method, url:expiryPath, cookies, payload, remoteAddress:"192.0.2.75",
+      });
+      assert.deepEqual((await expiryPolicy("GET", adminCookies)).json(), {enabled:false,hours:168});
+      assert.equal((await expiryPolicy("PATCH", customerCookies, {enabled:true,hours:24})).statusCode, 401);
+      assert.equal((await expiryPolicy("PATCH", adminCookies, {enabled:true,hours:0})).statusCode, 400);
+      assert.equal((await expiryPolicy("PATCH", adminCookies, {enabled:true,hours:24})).statusCode, 200);
+      const expiring = await operate(expiryRequest.requestId, "approve", 25000);
+      assert.equal(expiring.statusCode, 200, expiring.body);
+      const expiringOrder = expiring.json().replacementOrderId;
+      const deadline = await db.query(
+        "SELECT replacement_expires_at>now() AS future FROM order_return_requests WHERE id=$1", [expiryRequest.requestId],
+      );
+      assert.equal(deadline.rows[0].future,true);
+      await db.query("UPDATE order_return_requests SET replacement_expires_at=now()-interval '1 hour' WHERE id=$1", [expiryRequest.requestId]);
+      const { sweepReplacementExpiry } = await import("../src/routes/replacement-expiry.ts");
+      const failures = [];
+      const sweep = () => sweepReplacementExpiry(error=>failures.push(error));
+      const expiryOrder = async () => (await db.query(
+        "SELECT o.status,p.status AS payment_status FROM orders o JOIN payments p ON p.order_id=o.id WHERE o.id=$1", [expiringOrder],
+      )).rows[0];
+      const reserved = async () => (await db.query("SELECT reserved_quantity FROM product_variants WHERE id=$1", [replacementVariant.id])).rows[0].reserved_quantity;
+      const reservedAtApproval = await reserved();
+      await expiryPolicy("PATCH", adminCookies, {enabled:false,hours:24});
+      await sweep();
+      assert.equal((await expiryOrder()).status,"confirmed");
+      await expiryPolicy("PATCH", adminCookies, {enabled:true,hours:24});
+      // A stale eligible request must never touch a dispatched order.
+      await db.query("UPDATE orders SET status='shipped',shipped_at=now() WHERE id=$1",[expiringOrder]);
+      await sweep();
+      assert.equal((await expiryOrder()).status,"shipped");
+      assert.equal(await reserved(),reservedAtApproval);
+      await db.query("UPDATE orders SET status='confirmed',shipped_at=NULL WHERE id=$1",[expiringOrder]);
+      await db.query("UPDATE order_return_requests SET replacement_expires_at=now()-interval '1 hour' WHERE id=ANY($1::uuid[])",[[request.requestId,failedRequest.requestId]]);
+      const expiryRace = await Promise.all([sweep(),sweep(),operate(expiryRequest.requestId,"receive")]);
+      assert.equal(expiryRace[2].statusCode,409);
+      assert.deepEqual(failures,[]);
+      assert.deepEqual(await expiryOrder(),{status:"cancelled",payment_status:"failed"});
+      assert.equal(await reserved(),reservedAtApproval-1);
+      const auditExpiry = await db.query("SELECT count(*)::int AS count FROM admin_audit_logs WHERE action='return.replacement_expired' AND entity_id=$1",[expiryRequest.requestId]);
+      assert.equal(auditExpiry.rows[0].count,1);
+      const protectedReturns = await db.query(
+        "SELECT status,replacement_expired_at FROM order_return_requests WHERE id=ANY($1::uuid[]) ORDER BY status",
+        [[request.requestId,failedRequest.requestId]],
+      );
+      assert.deepEqual(protectedReturns.rows, [
+        {status:"completed",replacement_expired_at:null}, {status:"received",replacement_expired_at:null},
+      ]);
+      const expiryHistory = await app.inject({url:"/account/returns",cookies:customerCookies,remoteAddress:"192.0.2.75"});
+      const expired = expiryHistory.json().requests.find(item=>item.id===expiryRequest.requestId);
+      assert.ok(expired.replacement_expired_at);
+      assert.equal(expired.refund_minor,null);
       const updates = await app.inject({ url: "/account/notifications", cookies: customerCookies });
       assert.equal(updates.statusCode, 200);
       const notifications = updates.json().notifications;
       assert.ok(notifications.some(item => item.category === "orders" && item.summary.includes("Order shipped")));
       assert.ok(notifications.some(item => item.category === "returns" && item.summary.includes("Refund authorized")));
       assert.ok(notifications.some(item => item.category === "returns" && item.summary.includes("Return failed inspection")));
+      assert.equal(notifications.filter(item=>item.summary.includes("Replacement reservation expired")).length,1);
       const replyUpdate = notifications.find(item => item.category === "support");
       assert.ok(replyUpdate);
       assert.equal(replyUpdate.read_at, null);

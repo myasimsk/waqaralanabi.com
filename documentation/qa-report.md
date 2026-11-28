@@ -69,3 +69,7 @@ The PostgreSQL suite passed all eight tests with the new migration. It verified 
 The backend build and all eight PostgreSQL integration tests passed. The wallet scenario covers ownership checks, duplicate adjustments, a rejected negative balance, concurrent spending, checkout replay, customer and admin order records, cancellation reversal, refund-to-credit approval and finance separation, zero remaining payment and restoration on return. Chromium ran checkout regressions at all nine widths with credit enabled and disabled in browser fixtures. Three axe smoke checks passed. The preview environment switch defaults to off. No expiry policy is configured.
 
 Hosted release `aeca5af`: opened an existing synthetic customer in WA Control Room and verified the wallet displayed PKR 0 and the disabled issuance/redemption notice. The refund and exchange settlement switches were unchecked. The full spending and cancellation workflow was exercised against isolated PostgreSQL with simulated credit enabled. Hosted issuance and redemption remain gated pending owner approval.
+
+## Replacement reservation expiry
+
+PostgreSQL integration covers the disabled default, owner settings, invalid windows, deadline assignment, disabled enforcement, dispatched-order protection, a race between simultaneous sweeps and late receipt, single stock release, payment closure, customer history, one notification, and one audit entry. The hosted policy stays disabled pending owner approval.
