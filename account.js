@@ -19,7 +19,7 @@
   }
   const root=document.createElement("div");
   root.id="waAccountRoot";
-  root.innerHTML='<div class="wa-account-backdrop" data-account-close></div><section class="wa-account-panel" role="dialog" aria-modal="true" aria-labelledby="waAccountTitle" aria-hidden="true"><header class="wa-account-head"><div><p class="eyebrow">YOUR WA WORLD</p><h2 id="waAccountTitle">My account</h2></div><div class="wa-account-head-actions"><button type="button" class="wa-account-signout" id="waSignOut" hidden>Sign out</button><button type="button" class="wa-account-close" aria-label="Close account" data-account-close>×</button></div></header><div class="wa-account-preview" id="waAccountNotice">YOUR WA ACCOUNT · SECURE CUSTOMER ACCESS</div><div class="wa-account-layout"><nav class="wa-account-tabs" id="waAccountTabs" aria-label="Account sections" hidden><button type="button" data-tab="profile">Profile</button><button type="button" data-tab="orders">Orders</button><button type="button" data-tab="addresses">Addresses</button><button type="button" data-tab="loyalty">Loyalty</button><button type="button" data-tab="returns" hidden>Returns &amp; exchanges</button></nav><div class="wa-account-content" id="waAccountContent" aria-live="polite"></div></div></section>';
+  root.innerHTML='<div class="wa-account-backdrop" data-account-close></div><section class="wa-account-panel" role="dialog" aria-modal="true" aria-labelledby="waAccountTitle" aria-hidden="true"><header class="wa-account-head"><div><p class="eyebrow">YOUR WA WORLD</p><h2 id="waAccountTitle">My account</h2></div><div class="wa-account-head-actions"><button type="button" class="wa-account-signout" id="waSignOut" hidden>Sign out</button><button type="button" class="wa-account-close" aria-label="Close account" data-account-close>×</button></div></header><div class="wa-account-preview" id="waAccountNotice">YOUR WA ACCOUNT · SECURE CUSTOMER ACCESS</div><div class="wa-account-layout"><nav class="wa-account-tabs" id="waAccountTabs" aria-label="Account sections" hidden><button type="button" data-tab="profile">Profile</button><button type="button" data-tab="orders">Orders</button><button type="button" data-tab="addresses">Addresses</button><button type="button" data-tab="loyalty">Loyalty</button><button type="button" data-tab="returns" hidden>Returns &amp; exchanges</button><button type="button" data-tab="support" hidden>Client Services</button></nav><div class="wa-account-content" id="waAccountContent" aria-live="polite"></div></div></section>';
   document.body.appendChild(root);
   const panel=$(".wa-account-panel",root), content=$("#waAccountContent",root), tabs=$("#waAccountTabs",root);
   function feedback(message,kind="") { const el=$("#waAccountFeedback",content); if(el){el.textContent=message;el.className="wa-account-feedback"+(kind?" "+kind:"");} }
@@ -83,6 +83,7 @@
   function renderAccount() {
     tabs.hidden=false;$("#waSignOut",root).hidden=false;
     $('[data-tab="returns"]',root).hidden=!previewEnabled;
+    $('[data-tab="support"]',root).hidden=!previewEnabled;
     tabs.classList.toggle("has-returns",previewEnabled);
     $("#waAccountTitle",root).textContent=(state.customer.fullName||"Your")+"’s WA Account";
     $("#waAccountNotice",root).textContent="SIGNED IN · YOUR DETAILS ARE PRIVATE TO YOUR ACCOUNT";
@@ -91,6 +92,7 @@
     else if(state.active==="orders") renderOrders();
     else if(state.active==="addresses") renderAddresses();
     else if(state.active==="returns")void renderReturns();
+    else if(state.active==="support")void renderSupport();
     else renderLoyalty();
   }
   function renderProfile() {
@@ -148,6 +150,41 @@
   document.addEventListener("wa-preview-account",event=>{
     previewClaim=event.detail;previewEnabled=true;showPanel();authScreen("preview");
   });
+  async function renderSupport(ticketId) {
+    content.innerHTML='<h3>WA Client Services</h3><p role="status">Loading…</p>';
+    const loading=$('[role="status"]',content);
+    try {
+      const data=await api("/account/support"+(ticketId?"/"+encodeURIComponent(ticketId):""));
+      if(!loading.isConnected)return;
+      if(ticketId){
+        const {ticket,messages}=data;
+        content.innerHTML='<button class="wa-account-primary" type="button" data-ticket-back>All tickets</button><h3>'+safe(ticket.subject)+'</h3><p>'+safe(ticket.status)+'</p>'+
+          messages.map(item=>'<article class="wa-account-order"><b>'+(item.author==="staff"?"WA Client Services":"You")+'</b> · '+safe(date(item.created_at))+'<p class="wa-ticket-message">'+safe(item.body)+'</p></article>').join("")+
+          (ticket.status==="open"?'<form class="wa-account-form"><label>Reply<textarea name="body" minlength="2" maxlength="3000" required></textarea></label><button class="wa-account-primary">Send reply</button></form>':"")+
+          '<p id="waAccountFeedback" role="status"></p>';
+        $('[data-ticket-back]',content).onclick=()=>void renderSupport();
+        if(messages.length){
+          void api("/account/support/"+encodeURIComponent(ticketId)+"/read",{method:"POST",body:JSON.stringify({messageId:messages.at(-1).id})}).catch(()=>{});
+        }
+      }else{
+        content.innerHTML='<h3>WA Client Services</h3><p class="wa-account-muted">Send a question about your order or account. Staff replies appear here.</p>'+
+          data.tickets.map(item=>'<article class="wa-account-order"><b>'+safe(item.subject)+'</b><p>'+safe(item.status)+(item.unread?' · New reply':'')+'</p><button class="wa-account-primary" type="button" data-ticket="'+safe(item.id)+'">Open ticket</button></article>').join("")+
+          '<h4>Start a ticket</h4><form class="wa-account-form"><label>Subject<input name="subject" minlength="5" maxlength="120" required></label><label>Message<textarea name="body" minlength="2" maxlength="3000" required></textarea></label><button class="wa-account-primary">Send to Client Services</button></form><p id="waAccountFeedback" role="status"></p>';
+        content.querySelectorAll("[data-ticket]").forEach(button=>button.onclick=()=>void renderSupport(button.dataset.ticket));
+      }
+      $("form",content)?.addEventListener("submit",event=>{
+        event.preventDefault();
+        const fields=new FormData(event.currentTarget);
+        void run(async()=>{
+          const result=await api("/account/support"+(ticketId?"/"+encodeURIComponent(ticketId)+"/messages":""),{
+            method:"POST",body:JSON.stringify(Object.fromEntries(fields)),
+          });
+          if(state.active==="support"&&state.customer)await renderSupport(ticketId||result.id);
+        });
+      });
+    }catch(error){if(loading.isConnected)loading.textContent=error.message;}
+  }
+
   async function renderReturns(){
     content.innerHTML='<h3>Returns & exchanges</h3><p role="status">Loading eligible orders…</p>';
     try{

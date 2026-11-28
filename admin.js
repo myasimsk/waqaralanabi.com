@@ -23,13 +23,14 @@ function setView(name) {
   state.currentView=name;
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
   document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===name));
-  const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",orders:"Orders",returns:"Returns & exchanges","activity":"Activity log",newsletter:"Newsletter"};
+  const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",orders:"Orders",returns:"Returns & exchanges",support:"Client Services","activity":"Activity log",newsletter:"Newsletter"};
   $("#pageTitle").textContent=titles[name] || "Overview";
   notice("");
   if(name==="inventory") loadInventory();
   if(name==="customers") loadCustomers();
   if(name==="orders") loadOrders();
   if(name==="returns") void loadReturns();
+  if(name==="support") void loadSupportInbox();
   if(name==="activity") loadActivity();
   if(name==="newsletter") loadNewsletter();
 }
@@ -218,6 +219,50 @@ async function loadNewsletter(){
     $("#newsletterNext").disabled=state.newsletterOffset+state.limit>=data.pagination.total;
   } catch(e) { $("#newsletterRows").innerHTML='<tr><td colspan="3" class="empty-cell">'+escapeHtml(e.message)+'</td></tr>'; }
 }
+async function loadSupportInbox(offset=0) {
+  const inbox=$("#supportInbox");
+  inbox.innerHTML='<p role="status">Loading tickets…</p>';
+  const loading=$('[role="status"]',inbox);
+  try {
+    const {tickets,hasMore}=await api("/admin/support?"+new URLSearchParams({status:$("#supportStatus").value,offset}));
+    if(!loading.isConnected||state.currentView!=="support")return;
+    inbox.innerHTML=(tickets.length?tickets.map(ticket=>'<article class="return-request"><b>'+escapeHtml(ticket.subject)+'</b><p>'+escapeHtml(ticket.status)+' · '+escapeHtml(date(ticket.updated_at))+'</p><button class="row-action" data-ticket="'+escapeHtml(ticket.id)+'">Open ticket</button></article>').join(""):"<p>No tickets in this view.</p>")+
+      (offset?'<button class="row-action" data-support-prev>Previous</button> ':"")+
+      (hasMore?'<button class="row-action" data-support-next>Next</button>':"");
+    inbox.querySelectorAll("[data-ticket]").forEach(button=>button.onclick=()=>void openSupportTicket(button.dataset.ticket,offset));
+    $("[data-support-prev]",inbox)?.addEventListener("click",()=>void loadSupportInbox(offset-50));
+    $("[data-support-next]",inbox)?.addEventListener("click",()=>void loadSupportInbox(offset+50));
+  }catch(error){if(loading.isConnected)loading.textContent=error.message;}
+}
+async function openSupportTicket(id,offset) {
+  const inbox=$("#supportInbox");
+  inbox.innerHTML='<p role="status">Loading conversation…</p>';
+  const loading=$('[role="status"]',inbox);
+  const path="/admin/support/"+encodeURIComponent(id);
+  try {
+    const {ticket,messages}=await api(path);
+    if(!loading.isConnected||state.currentView!=="support")return;
+    const open=ticket.status==="open";
+    inbox.innerHTML='<button class="row-action" data-support-back>Back to inbox</button><h3>'+escapeHtml(ticket.subject)+'</h3><p>'+escapeHtml(ticket.full_name)+' · '+escapeHtml(ticket.status)+'</p>'+
+      messages.map(item=>'<article class="return-request"><b>'+(item.author==="staff"?"Staff":"Customer")+'</b> · '+escapeHtml(date(item.created_at))+'<p class="wa-ticket-message">'+escapeHtml(item.body)+'</p></article>').join("")+
+      (open?'<form class="return-request"><label>Reply<textarea name="body" minlength="2" maxlength="3000" required></textarea></label><button class="row-action">Send reply</button></form>':"")+
+      '<button class="row-action" data-support-state>'+(open?"Close ticket":"Reopen ticket")+'</button><p role="status"></p>';
+    $("[data-support-back]",inbox).onclick=()=>void loadSupportInbox(offset);
+    const report=$('[role="status"]',inbox);
+    const action=async (button,endpoint,method,body)=>{
+      button.disabled=true;
+      try{await api(endpoint,{method,body:JSON.stringify(body)});if(report.isConnected&&state.currentView==="support")await openSupportTicket(id,offset);}
+      catch(error){report.textContent=error.message;button.disabled=false;}
+    };
+    $("[data-support-state]",inbox).onclick=event=>void action(event.currentTarget,path,"PATCH",{status:open?"closed":"open"});
+    $("form",inbox)?.addEventListener("submit",event=>{
+      event.preventDefault();
+      void action($("button",event.currentTarget),path+"/messages","POST",Object.fromEntries(new FormData(event.currentTarget)));
+    });
+  }catch(error){if(loading.isConnected)loading.textContent=error.message;}
+}
+$("#supportStatus").addEventListener("change",()=>void loadSupportInbox());
+
 async function loadActivity() {
   $("#activityRows").innerHTML='<tr><td colspan="4" class="empty-cell">Loading activity…</td></tr>';
   try {
@@ -227,6 +272,7 @@ async function loadActivity() {
 }
 async function enterAdmin(admin) {
   state.admin=admin; $("#adminEmail").textContent=admin.email; $("#adminRole").textContent=admin.role.toUpperCase();
+  $('[data-view="support"]').hidden=!["owner","manager","support"].includes(admin.role);
   showLogin(false); setView("overview");
   try { await loadOverview(); } catch(e) { notice(e.message); }
 }

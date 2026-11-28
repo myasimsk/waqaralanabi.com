@@ -114,6 +114,33 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const adminCookie = signIn.cookies.find((cookie) => cookie.name === "wa_admin_session");
       assert.ok(adminCookie?.httpOnly);
       const adminCookies = { [adminCookie.name]: adminCookie.value };
+      const support = (method, url, cookies, payload) => app.inject({ method, url, cookies, payload });
+      const newTicket = { subject: "Synthetic order question", body: "Can you check my order?" };
+      assert.equal((await support("POST", "/account/support", {}, newTicket)).statusCode, 401);
+      const created = await support("POST", "/account/support", customerCookies, newTicket);
+      assert.equal(created.statusCode, 201, created.body);
+      const ticketId = created.json().id;
+      const clientThread = "/account/support/" + ticketId;
+      const adminThread = "/admin/support/" + ticketId;
+      assert.equal((await support("GET", adminThread, customerCookies)).statusCode, 401);
+      const inbox = await support("GET", "/admin/support?status=open", adminCookies);
+      assert.equal(inbox.statusCode, 200, inbox.body);
+      assert.equal(inbox.json().tickets[0].id, ticketId);
+
+      assert.equal((await support("POST", adminThread + "/messages", adminCookies, { body: "We are reviewing the order." })).statusCode, 201);
+      const list = async () => (await support("GET", "/account/support", customerCookies)).json().tickets;
+      assert.equal((await list())[0].unread, true);
+      const thread = await support("GET", clientThread, customerCookies);
+      assert.deepEqual(thread.json().messages.map(({ author }) => author), ["customer", "staff"]);
+      const messageId = thread.json().messages.at(-1).id;
+      assert.equal((await support("POST", clientThread + "/read", customerCookies, { messageId })).statusCode, 200);
+      assert.equal((await list())[0].unread, false);
+      assert.equal((await support("POST", clientThread + "/messages", customerCookies, { body: "Thank you." })).statusCode, 201);
+      assert.equal((await support("PATCH", adminThread, adminCookies, { status: "closed" })).statusCode, 200);
+      assert.equal((await support("POST", clientThread + "/messages", customerCookies, { body: "Extra details." })).statusCode, 404);
+      assert.equal((await support("PATCH", adminThread, adminCookies, { status: "open" })).statusCode, 200);
+      assert.equal((await support("POST", clientThread + "/messages", customerCookies, { body: "One more question." })).statusCode, 201);
+
       const update = (status) => app.inject({
         method: "PATCH", url: "/admin/orders/" + registration.orderNumber + "/status", cookies: adminCookies,
         payload: { status, reason: "Synthetic integration test" },

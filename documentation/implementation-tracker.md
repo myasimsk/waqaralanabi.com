@@ -27,6 +27,12 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 - PostgreSQL-backed integration checks passed for checkout idempotency, stock reservation, bank proof approval, partial return credit, one-time restocking, out-of-order refund rejection, and replacement fulfilment. Eight tests passed in total.
 - Remaining core work includes broader multi-quantity and failed-inspection scenario coverage, replacement reservation expiry, and an approved process for resolving parcels that fail inspection.
 
+## Customer self-service increment
+
+- WA Client Services lets signed-in preview customers open tickets, review replies, send follow-ups, and see unread staff replies. The inbox supports filtering open and closed tickets, paging, replying, closing and reopening.
+- Customer and staff workflows passed PostgreSQL-backed HTTP checks covering sign-in boundaries, persisted messages, unread state and closed-ticket behavior.
+- General notifications, order-linked ticket metadata, attachments, assignments, and customer resolution confirmation are still open. The support inbox currently provides the most recent 100 messages per thread.
+
 ## Requirement register
 
 - **R** Act as the dedicated senior software engineering team, UI/UX design team, e-commerce specialist, cybersecurity specialist and quality assurance team for Waqar Al Anabi.
