@@ -8,7 +8,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXE
 const origin = "http://127.0.0.1:8763";
 const mime = { html:"text/html", js:"application/javascript", css:"text/css" };
 try {
-  for (const view of ["/?store=pk", "/admin.html"]) {
+  for (const [view, theme] of [["/?store=pk","light"], ["/?store=pk","dark"], ["/admin.html","light"]]) {
     const page = await browser.newPage({ viewport:{ width:390, height:900 }, hasTouch:true, isMobile:true });
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());
@@ -20,6 +20,7 @@ try {
           body:await readFile(new URL("../"+name,import.meta.url)) });
       } catch { return route.abort(); }
     });
+    await page.addInitScript(value=>localStorage.setItem("wa-theme",value),theme);
     await page.goto(origin+view);
     await page.addScriptTag({ content:axe });
     const violations = await page.evaluate(async () => {
@@ -27,7 +28,7 @@ try {
       return result.violations.map(item => ({ id:item.id, elements:item.nodes.map(node => node.target) }));
     });
     assert.deepEqual(violations, [], view);
-    console.log(view+" passed the light-mode accessibility smoke scan");
+    console.log(view+" passed the "+theme+" accessibility smoke scan");
     await page.close();
   }
 } finally {

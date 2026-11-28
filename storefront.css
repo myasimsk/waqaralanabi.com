@@ -305,3 +305,8 @@ html:not([data-theme="dark"]) #shop .product-meta :is(.product-category, .produc
   padding: 6px 8px;
   border-radius: 4px;
 }
+
+html[data-theme="dark"] #shop .product-total,
+html[data-theme="dark"] .site-footer .footer-brand-lockup .brand-name {
+  color: #f5f0e6 !important;
+}

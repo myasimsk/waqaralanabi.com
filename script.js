@@ -517,15 +517,18 @@ $("#waCheckoutForm").addEventListener("submit",async event=>{
    const body={fullName:String(data.get("fullName")).trim(),email:String(data.get("email")).trim(),phone:String(data.get("phone")).trim(),addressLine1:String(data.get("addressLine1")).trim(),addressLine2:String(data.get("addressLine2")).trim(),city:String(data.get("city")).trim(),region:String(data.get("region")).trim(),postalCode:String(data.get("postalCode")).trim(),countryCode:"PK",paymentMethod:String(data.get("paymentMethod")),items};
    const fingerprint=JSON.stringify(body);
    if(previewCheckoutAttempt?.fingerprint!==fingerprint){
-    previewCheckoutAttempt={fingerprint,key:createCheckoutKey()};
+    const secret=Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,"0")).join("");
+    previewCheckoutAttempt={fingerprint,key:createCheckoutKey(),secret};
    }
    body.idempotencyKey=previewCheckoutAttempt.key;
+   body.previewClaimSecret=previewCheckoutAttempt.secret;
    const response=await fetch(WA_API_BASE+"/checkout/orders",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)});
    const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.message||payload.error||"We could not place your order. Please check your details and try again.");
    if(!payload.order?.orderNumber?.startsWith("WAT-"))throw new Error("The preview order response was incomplete. Please retry the same checkout.");
    const total=Number(payload.order.totalMinor)/100;
+   const accessToken=payload.previewClaimAccepted===true?previewCheckoutAttempt.secret:payload.accessToken;
    previewCheckoutAttempt=null;
-   const claim=payload.accessToken?{orderNumber:payload.order.orderNumber,email:body.email,accessToken:payload.accessToken}:null;
+   const claim=accessToken?{orderNumber:payload.order.orderNumber,email:body.email,accessToken}:null;
    if(claim)document.dispatchEvent(new CustomEvent("wa-preview-order",{detail:claim}));
    showTestCheckoutResult({orderNumber:payload.order.orderNumber,subtotal:total,paymentMethod:body.paymentMethod},true,claim,receiptFile);
   }

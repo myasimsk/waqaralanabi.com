@@ -28,13 +28,20 @@ Checkout fixes were published in commit `360a8dd`. Contrast fixes and privacy re
 | 768 px | `WAT-20261128-90F502AE85` | Touch emulation. Checkout, account creation and customer order history passed. |
 | 1440 px | `WAT-20261128-C1D9F9C935` | Desktop input. Checkout, account creation and customer order history passed. |
 
-Hosted admin displayed all three orders with SKU `WA-PREVIEW-POLO-2-L`, Burgundy size L, PKR 6,500, and Pending payment. Inventory showed 10 on hand, three reserved and seven available. The 390 px replay returned an order reference but no new guest account-claim token, so mobile registration from that recovered confirmation remains open.
+Hosted admin displayed all three orders with SKU `WA-PREVIEW-POLO-2-L`, Burgundy size L, PKR 6,500, and Pending payment. Inventory showed 10 on hand, three reserved and seven available. The original 390 px checkout exposed a registration gap. The recovered-checkout regression below covers the fix.
 
 ## Accessibility, privacy and performance smoke checks
 
 - Axe detected low-contrast catalogue metadata, newsletter copy, and admin labels, plus an invalid ARIA label on a decorative ticker. Fixed those findings. The 390 px light-mode storefront and admin entry smoke scans returned zero axe violations under the selected WCAG rules. Run `node qa/accessibility-smoke.mjs` with `axe-core` and `playwright-core`, or point `WA_AXE_SCRIPT` at an installed axe script. This does not cover all page states or dark mode.
 - A second synthetic customer was denied access to the first customer's order, saved address and support thread. The same session could not retrieve admin-only payment proofs or return images. The address owner could create, edit and remove their own entry.
 - A hosted HTTP sample returned 200 on the storefront, admin, catalogue and readiness routes. Observed end-to-end times were 5.91–7.73 seconds from the test runner. This includes its proxy and network path and is not a browser rendering or Core Web Vitals benchmark.
+
+## Recovered checkout registration and dark mode
+
+- A new preview checkout holds a random claim secret in browser memory. The API stores its hash and acknowledges a matching replay without returning the secret. PostgreSQL tests verified that a changed secret produces a conflict without order details, the original order is reused and accounted for once, and the original secret can complete signup and sign-in after replay.
+- The checkout browser regression passed at all nine widths and confirmed that account creation is offered after the recovered response.
+- Fixed dark-mode contrast for the collection count and footer brand text. The sampled 390 px storefront passed axe in both light and dark modes, and the sampled admin entry view also passed.
+- Email-based password reset still needs official email configuration for a hosted end-to-end run.
 
 ## Open verification
 

@@ -17,6 +17,7 @@ const checkoutSchema = z.object({
   countryCode: z.literal("PK"),
   paymentMethod: z.enum(["cod","bank_transfer","card"]),
   idempotencyKey: z.string().uuid(),
+  previewClaimSecret: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   items: z.array(z.object({ variantId: z.string().uuid(), quantity: z.number().int().min(1).max(10) })).min(1).max(20),
 }).refine((value) => new Set(value.items.map((item) => item.variantId)).size === value.items.length, {
   message: "Each product variant must appear only once.",
@@ -51,7 +52,9 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
     }
     const parsed = checkoutSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error:"INVALID_CHECKOUT", message:"Check your contact, delivery and product details.", details:parsed.error.flatten() });
-    const input = parsed.data;
+    const { previewClaimSecret, ...input } = parsed.data;
+    const previewClaim = preview ? previewClaimSecret : undefined;
+    reply.header("Cache-Control", "no-store");
     if (preview && (input.paymentMethod === "card" || !/^[^@]+@example\.(?:test|invalid)$/i.test(input.email))) {
       return reply.code(400).send({
         error: "PREVIEW_CHECKOUT_ONLY",
@@ -75,14 +78,14 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const client = await db.connect();
-    const accessToken = randomBytes(32).toString("hex");
-    const requestFingerprint = hash(JSON.stringify(input));
+    const accessToken = previewClaim ?? randomBytes(32).toString("hex");
+    const requestFingerprint = hash(JSON.stringify(previewClaim ? { ...input, previewClaimSecret: previewClaim } : input));
     try {
       await client.query("BEGIN");
       // Serialize requests sharing a key so simultaneous retries resolve to one order.
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [input.idempotencyKey]);
-      const prior = await client.query<{order_number:string;status:string;payment_status:string;total_minor:string;checkout_request_hash:string|null}>(
-        "SELECT order_number,status,payment_status,total_minor::text,checkout_request_hash FROM orders WHERE idempotency_key=$1",
+      const prior = await client.query<{order_number:string;status:string;payment_status:string;total_minor:string;checkout_request_hash:string|null;checkout_token_hash:string|null}>(
+        "SELECT order_number,status,payment_status,total_minor::text,checkout_request_hash,checkout_token_hash FROM orders WHERE idempotency_key=$1",
         [input.idempotencyKey],
       );
       if (prior.rowCount) {
@@ -94,6 +97,7 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
         return reply.code(200).send({
           order:{orderNumber:existing.order_number,status:existing.status,paymentStatus:existing.payment_status,totalMinor:existing.total_minor,currency:"PKR"},
           reused:true,
+          previewClaimAccepted: Boolean(previewClaim && existing.checkout_token_hash === hash(previewClaim)),
           message:"This checkout request was already recorded. Use the original order confirmation.",
         });
       }
@@ -174,7 +178,7 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(201).send({
         testOnly: preview,
         order:{orderNumber:order.order_number,status:order.status,paymentStatus:order.payment_status,totalMinor:order.total_minor,currency:"PKR",paymentMethod:method},
-        accessToken,
+        ...(previewClaim ? { previewClaimAccepted: true } : { accessToken }),
         shipping:{quoteRequired:false,chargeMinor:0,message:preview ? "Test order only. No delivery or payment will occur." : "Free shipping within Pakistan. No delivery fee will be added to this order."},
         payment:{
           status:"pending",
@@ -194,8 +198,8 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
     } catch (error) {
       await client.query("ROLLBACK").catch(()=>undefined);
       if (typeof error==="object" && error!==null && "code" in error && error.code==="23505") {
-        const existing = await db.query<{order_number:string;status:string;payment_status:string;total_minor:string;checkout_request_hash:string|null}>(
-          "SELECT order_number,status,payment_status,total_minor::text,checkout_request_hash FROM orders WHERE idempotency_key=$1",
+        const existing = await db.query<{order_number:string;status:string;payment_status:string;total_minor:string;checkout_request_hash:string|null;checkout_token_hash:string|null}>(
+          "SELECT order_number,status,payment_status,total_minor::text,checkout_request_hash,checkout_token_hash FROM orders WHERE idempotency_key=$1",
           [input.idempotencyKey],
         ).catch(() => ({ rows: [], rowCount: 0 } as any));
         if (existing.rowCount) {
@@ -206,6 +210,7 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
           return reply.code(200).send({
             order:{orderNumber:prior.order_number,status:prior.status,paymentStatus:prior.payment_status,totalMinor:prior.total_minor,currency:"PKR"},
             reused:true,
+            previewClaimAccepted: Boolean(previewClaim && prior.checkout_token_hash === hash(previewClaim)),
             message:"This checkout request was already recorded. Use the original order confirmation.",
           });
         }

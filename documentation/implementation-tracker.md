@@ -110,6 +110,12 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 - Prevented browser-only order creation on the hosted preview during catalogue startup or outages. Added request timeouts, same-details retry guidance and an in-flight submit guard.
 - All eight database tests and the nine-width checkout browser regression passed. Hosted checkout, admin order details and reservations were verified at 390, 768 and 1440 pixels. Added cross-customer privacy assertions and fixed low contrast reported by axe on sampled views. See [QA report](qa-report.md) for coverage and outstanding verification.
 
+## Recovered checkout registration
+
+- Preview checkout can recover the account-claim action after a lost response using the original browser-held secret and idempotency key. The server stores only a hash and never echoes the secret on this flow. Legacy checkout clients retain their existing behaviour.
+- Database and nine-width browser regression passed, including reused order identity, denying a replay with the wrong secret, preview signup and sign-in, and keeping the account creation button on the recovered confirmation.
+- Sampled dark-mode contrast fixed and checked with axe. Physical-device, alternate-engine, broad modal accessibility and hosted password-resets remain open.
+
 ## Requirement register
 
 - **R** Act as the dedicated senior software engineering team, UI/UX design team, e-commerce specialist, cybersecurity specialist and quality assurance team for Waqar Al Anabi.

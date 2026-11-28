@@ -13,7 +13,7 @@ const product = {
   category: "Men", price_minor: "650000",
   variants: [{ id: "variant-one", colour: "Burgundy", size: "M", available: true, price_minor: "625000" }],
 };
-const response = { order: { orderNumber: "WAT-QA-123", totalMinor: 625000 } };
+const response = { previewClaimAccepted:true, order: { orderNumber: "WAT-QA-123", totalMinor: 625000 } };
 const mime = { html: "text/html", js: "application/javascript", css: "text/css" };
 
 try {
@@ -71,6 +71,9 @@ try {
     await page.getByText("WAT-QA-123", { exact: true }).waitFor();
     assert.equal(submissions.length, 2);
     assert.equal(submissions[0].idempotencyKey, submissions[1].idempotencyKey);
+    assert.match(submissions[0].previewClaimSecret, /^[0-9a-f]{64}$/);
+    assert.equal(submissions[0].previewClaimSecret, submissions[1].previewClaimSecret);
+    await page.getByRole("button",{name:"Create preview account",exact:true}).waitFor();
     assert.deepEqual(submissions[1].items, [{ variantId:"variant-one", quantity:1 }]);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     assert.deepEqual(errors, []);

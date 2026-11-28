@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import test from "node:test";
 import pg from "pg";
 
@@ -71,12 +71,22 @@ test("preview checkout advertises test mode and rejects real contact and payment
 
       const variant = catalogue.json().products[0].variants[0];
       const payload = { ...fixture, items: [{ variantId: variant.id, quantity: 1 }] };
-      const order = await app.inject({ method: "POST", url: "/checkout/orders", payload });
+      const previewClaimSecret = randomBytes(32).toString("hex");
+      const recoverablePayload = { ...payload, previewClaimSecret };
+      const order = await app.inject({ method: "POST", url: "/checkout/orders", payload: recoverablePayload });
       assert.equal(order.statusCode, 201);
       assert.equal(order.json().testOnly, true);
       assert.match(order.json().order.orderNumber, /^WAT-/);
-      const retry = await app.inject({ method: "POST", url: "/checkout/orders", payload });
+      assert.equal(order.json().previewClaimAccepted, true);
+      assert.equal(order.json().accessToken, undefined);
+      const invalidRetry = await app.inject({ remoteAddress:"192.0.2.24", method:"POST", url:"/checkout/orders",
+        payload:{...recoverablePayload,previewClaimSecret:randomBytes(32).toString("hex")} });
+      assert.equal(invalidRetry.statusCode,409);
+      assert.equal(invalidRetry.json().order,undefined);
+      const retry = await app.inject({ method: "POST", url: "/checkout/orders", payload: recoverablePayload });
       assert.equal(retry.statusCode, 200);
+      assert.equal(retry.json().previewClaimAccepted,true);
+      assert.equal(retry.json().accessToken,undefined);
       assert.equal(retry.json().order.orderNumber, order.json().order.orderNumber);
 
       const stock = await db.query("SELECT reserved_quantity FROM product_variants WHERE id=$1", [variant.id]);
@@ -85,7 +95,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const customerPassword = randomUUID();
       const registration = {
         email: fixture.email, fullName: fixture.fullName, password: customerPassword,
-        orderNumber: order.json().order.orderNumber, accessToken: order.json().accessToken,
+        orderNumber: retry.json().order.orderNumber, accessToken: previewClaimSecret,
       };
       const register = (payload) => app.inject({ method: "POST", url: "/auth/register/preview", payload });
       assert.equal((await register({ ...registration, accessToken: "0".repeat(64) })).statusCode, 400);
