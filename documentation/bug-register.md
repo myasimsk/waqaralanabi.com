@@ -8,3 +8,8 @@
 | Medium | The support footer opened an unconfigured email destination and exchange copy omitted inspection. | Footer opens WA Client Services. Exchange instructions describe inspection before dispatch. | Hosted authenticated customer walkthrough pending. |
 
 The evidence and original order identifiers for earlier checkout, accessibility and registration fixes are in qa-report.md.
+
+| Severity | Symptom and cause | Resolution | Regression evidence |
+| --- | --- | --- | --- |
+| High | Fractional PKR prices displayed as rounded rupees while checkout used the exact minor-unit price. | Display up to two decimal places consistently across the storefront and checkout. | Nine Chromium widths, including a lost-response retry and a simulated wallet payment. |
+| Medium | Bag controls allowed quantities above the API limit. | Limit new bag entries to ten units per variant and twenty distinct options. Older oversized bags receive an actionable message. | Chromium verified the quantity limit and decreasing the count at 390 px. |

@@ -93,3 +93,11 @@ Render reported a successful rollout. Cloudflare served the updated gallery scri
 | Firefox, 1440 px desktop viewport | WAT-20261128-E28E86A915 | One submission, registration, order history and invoice download passed. |
 
 During deployment, a readiness probe returned 502 before the new instance was live. It returned 200 after deployment. Hosted packing-slip download, failed-inspection dispatch, full cross-browser admin review and physical-device acceptance remain outstanding for this release.
+
+## Recovery and pricing verification, 29 November 2026
+
+The recovered draft photo change (9cf3d1f) deployed on Render. The hosted Control Room loaded four 720-pixel private photos for an unpublished synthetic product and identified its main photo. The owner downloaded the packing slip for WAT-20261128-9AFADA79B9. The order detail showed Burgundy L, the original SKU and PKR 6,500.
+
+A real PostgreSQL 16 logical backup was restored to a new, isolated database. The test compared the original order lines, address snapshot, stock on hand and reserved, payment status and amount, original photo bytes and the disabled expiry policy. All eight existing database integration tests passed. The restore used synthetic data only.
+
+Chromium checkout fixtures at all nine target widths displayed PKR 6,250.49 and submitted exactly 625049 minor units, including after an interrupted response. The simulated wallet fixture also passed. At 390 px the tenth unit disabled the increase button and decreasing quantity enabled it again.

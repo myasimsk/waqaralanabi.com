@@ -72,6 +72,11 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql://wa_test:wa_test@localhost:5432/wa_test
         run: node --import tsx --test tests/*.test.mjs
+      - name: Rehearse restoring synthetic orders, reservations and media
+        env:
+          PGUSER: wa_test
+          PGPASSWORD: wa_test
+        run: bash tests/recovery/rehearse.sh
       - name: Typecheck backend
         run: npm run typecheck
       - name: Build backend

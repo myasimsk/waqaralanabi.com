@@ -1332,3 +1332,7 @@ Owners and managers can record a courier and tracking reference when sending a f
 ## Hosted invoices and private draft thumbnails
 
 Hosted order creation, registration, history and invoice download passed at three widths for 787be58. The 390 px test recovered the original order after a dropped response. See qa-report.md for the order identifiers. The saved-photo editor now shows private thumbnails and labels the first image as the main photo. Database tests verified unpublished photos are unavailable through the public route and require an editor session through the staff route.
+
+## Recovery and checkout display
+
+The recovery rehearsal in backend/tests/recovery creates two temporary local databases, applies migrations and exercises pg_dump and pg_restore. It reconciles historical order data, payment, inventory reservations and media. Provider backup retention and restoration in the future production environment remain open. Checkout displays fractional PKR prices and enforces the API limits on new bag entries. See qa-report.md for hosted private thumbnail and packing-slip verification.

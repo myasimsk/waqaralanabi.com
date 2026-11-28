@@ -40,7 +40,7 @@ function applyTheme(theme){document.documentElement.dataset.theme=theme;storage.
 applyTheme(savedTheme);
 themeToggle.addEventListener("click",()=>applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark"));
 
-const currency=new Intl.NumberFormat("en-PK",{style:"currency",currency:"PKR",maximumFractionDigits:0});
+const currency=new Intl.NumberFormat("en-PK",{style:"currency",currency:"PKR",minimumFractionDigits:0,maximumFractionDigits:2});
 const money=n=>currency.format(n);
 function openCountryGate(){
  setMobileMenu(false);
@@ -360,12 +360,14 @@ $("#productOptionsContent").addEventListener("click",e=>{
  if(sizeBtn){optionSize=sizeBtn.dataset.optionSize;renderOptionGallery();updateOptionPrice();$$("[data-option-size]").forEach(b=>{const active=b===sizeBtn;b.classList.toggle("selected",active);b.setAttribute("aria-pressed",String(active))});return}
  if(e.target.closest("#confirmAddToBag")&&optionProduct){
   const p=optionProduct;if(p.variants?.length){const selected=p.variants.find(v=>v.colour===optionColor&&v.size===optionSize);if(!selected||!selected.available){toast("This colour and size is currently unavailable.");return;}}const found=bag.find(x=>String(x.id)===String(p.id)&&x.size===optionSize&&x.color===optionColor);
+  if(found&&found.qty>=10){toast("You can add up to 10 of the same colour and size.");return;}
+  if(!found&&bag.length>=20){toast("Your bag can hold up to 20 different options per order.");return;}
   if(found)found.qty++;else bag.push({id:p.id,size:optionSize,color:optionColor,qty:1});
   closeProductOptions();saveBag();toast(p.name+" added to your bag");openBag();
  }
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!photoDialog.open){closeCheckoutPreview();closeProductOptions();closeBag()}});
-function renderBag(){const count=bag.reduce((n,x)=>n+x.qty,0);const subtotal=bag.reduce((n,x)=>n+variantPrice(products.find(p=>String(p.id)===String(x.id)),x.color,x.size)*x.qty,0);$("#bagCount").textContent=count;$("#drawerCount").textContent="("+count+")";$("#subtotal").textContent=money(subtotal);const checkout=$("#checkoutButton");if(checkout)checkout.disabled=count===0;$("#bagItems").innerHTML=bag.length?bag.map((x,i)=>{const p=products.find(p=>String(p.id)===String(x.id));if(!p)return '';return `<div class="bag-line">${productGallery(p,x.color,x.size)[0]?'<img src="'+escapeTestHtml(productGallery(p,x.color,x.size)[0])+'" alt="">':'<span class="bag-photo-missing" aria-hidden="true"></span>'}<div><h3>${escapeTestHtml(p.name)}</h3><p>${escapeTestHtml(x.color)} · Size ${escapeTestHtml(x.size)}</p><p>${money(variantPrice(p,x.color,x.size))}</p><div class="qty-controls"><button data-qty="${i}" data-delta="-1" aria-label="Decrease quantity">−</button><span>${x.qty}</span><button data-qty="${i}" data-delta="1" aria-label="Increase quantity">+</button></div></div><button class="remove-item" data-remove="${i}" aria-label="Remove item">×</button></div>`}).join(""):'<div class="empty-bag">Your bag is waiting for something special.</div>';$$("[data-qty]").forEach(b=>b.onclick=()=>{const i=+b.dataset.qty;bag[i].qty+=+b.dataset.delta;if(bag[i].qty<1)bag.splice(i,1);saveBag()});$$("[data-remove]").forEach(b=>b.onclick=()=>{bag.splice(+b.dataset.remove,1);saveBag()})}
+function renderBag(){const count=bag.reduce((n,x)=>n+x.qty,0);const subtotal=bag.reduce((n,x)=>n+variantPrice(products.find(p=>String(p.id)===String(x.id)),x.color,x.size)*x.qty,0);$("#bagCount").textContent=count;$("#drawerCount").textContent="("+count+")";$("#subtotal").textContent=money(subtotal);const checkout=$("#checkoutButton");if(checkout)checkout.disabled=count===0;$("#bagItems").innerHTML=bag.length?bag.map((x,i)=>{const p=products.find(p=>String(p.id)===String(x.id));if(!p)return '';return `<div class="bag-line">${productGallery(p,x.color,x.size)[0]?'<img src="'+escapeTestHtml(productGallery(p,x.color,x.size)[0])+'" alt="">':'<span class="bag-photo-missing" aria-hidden="true"></span>'}<div><h3>${escapeTestHtml(p.name)}</h3><p>${escapeTestHtml(x.color)} · Size ${escapeTestHtml(x.size)}</p><p>${money(variantPrice(p,x.color,x.size))}</p><div class="qty-controls"><button data-qty="${i}" data-delta="-1" aria-label="Decrease quantity">−</button><span>${x.qty}</span><button data-qty="${i}" data-delta="1" ${x.qty>=10?"disabled":""} aria-label="Increase quantity">+</button></div></div><button class="remove-item" data-remove="${i}" aria-label="Remove item">×</button></div>`}).join(""):'<div class="empty-bag">Your bag is waiting for something special.</div>';$$("[data-qty]").forEach(b=>b.onclick=()=>{const i=+b.dataset.qty;bag[i].qty+=+b.dataset.delta;if(bag[i].qty<1)bag.splice(i,1);saveBag()});$$("[data-remove]").forEach(b=>b.onclick=()=>{bag.splice(+b.dataset.remove,1);saveBag()})}
 /* Customer checkout: server-authoritative prices and stock; PKR / Pakistan only. */
 let previewCheckoutAttempt=null;
 function createCheckoutKey(){
@@ -527,6 +529,7 @@ $("#waCheckoutForm").addEventListener("submit",async event=>{
   const receiptFile=bankTransfer?$("#waCheckoutReceiptFile").files?.[0]:null;
   if(receiptFile)validateTransferReceipt(receiptFile);
   if(!WA_DATABASE_PREVIEW)throw new Error("Checkout is unavailable. Your bag is saved. Reconnect and try again.");
+  if(bag.some(item=>item.qty>10)||bag.length>20)throw new Error("Please review your bag. Each order allows up to 20 options and 10 units per option.");
   const items=checkoutVariantItems();
   const body={fullName:String(data.get("fullName")).trim(),email:String(data.get("email")).trim(),phone:String(data.get("phone")).trim(),addressLine1:String(data.get("addressLine1")).trim(),addressLine2:String(data.get("addressLine2")).trim(),city:String(data.get("city")).trim(),region:String(data.get("region")).trim(),postalCode:String(data.get("postalCode")).trim(),countryCode:"PK",paymentMethod:String(data.get("paymentMethod")),items};
   body.expectedSubtotalMinor=Math.round(currentBagSubtotal()*100);

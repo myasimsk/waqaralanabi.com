@@ -13,11 +13,11 @@ const origin = process.env.WA_QA_ORIGIN || "https://waqar-al-anabi-preview.pages
 const product = {
   id: "synthetic-tee", slug: "synthetic-tee", name: "Signature Polo Shirt",
   category: "Men", price_minor: "650000",
-  variants: [{ id: "variant-one", colour: "Burgundy", size: "M", available: true, price_minor: "625000" }],
+  variants: [{ id: "variant-one", colour: "Burgundy", size: "M", available: true, price_minor: "625049" }],
 };
 const walletTest = process.env.WA_TEST_STORE_CREDIT === "1";
-const response = { previewClaimAccepted:true, order: { orderNumber:"WAT-QA-123", subtotalMinor:625000,
-  totalMinor:walletTest?615000:625000, storeCreditMinor:walletTest?10000:0 } };
+const response = { previewClaimAccepted:true, order: { orderNumber:"WAT-QA-123", subtotalMinor:625049,
+  totalMinor:walletTest?615049:625049, storeCreditMinor:walletTest?10000:0 } };
 const mime = { html: "text/html", js: "application/javascript", css: "text/css" };
 
 try {
@@ -56,6 +56,14 @@ try {
     await page.goto(origin + "/?store=pk", { waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: "View Signature Polo Shirt in Burgundy" }).press("Enter");
     await page.locator("#confirmAddToBag").press("Enter");
+    if(width===390){
+      const increase=page.getByRole("button",{name:"Increase quantity"});
+      const decrease=page.getByRole("button",{name:"Decrease quantity"});
+      for(let quantity=1;quantity<10;quantity++)await increase.press("Enter");
+      assert.equal(await increase.isDisabled(),true);
+      for(let quantity=10;quantity>1;quantity--)await decrease.press("Enter");
+      assert.equal(await increase.isEnabled(),true);
+    }
     await page.locator("#checkoutButton").press("Enter");
     await page.getByText("Connecting to preview checkout…", { exact: true }).waitFor();
     assert.equal(await page.locator("#checkoutPreviewModal").getAttribute("aria-hidden"), "true");
@@ -66,6 +74,7 @@ try {
     await page.locator("#checkoutButton").press("Enter");
     const form = page.locator("#waCheckoutForm");
     await form.waitFor({ state: "visible" });
+    assert.match(await page.locator("#checkoutPreviewSubtotal").innerText(), /6,250\.49/);
     if (walletTest) await page.getByRole("checkbox", { name:/Use simulated store credit/ }).check();
     else assert.equal(await page.getByRole("checkbox", { name:/Use simulated store credit/ }).count(), 0);
     await page.locator("#waPlaceOrder").press("Enter");
@@ -79,6 +88,7 @@ try {
     await page.locator("#waPlaceOrder").press("Enter");
     await page.getByText("WAT-QA-123", { exact: true }).waitFor();
     assert.equal(submissions.length, 2);
+    assert.equal(submissions[1].expectedSubtotalMinor,625049);
     assert.equal(submissions[0].idempotencyKey, submissions[1].idempotencyKey);
     if(walletTest){
       assert.equal(submissions[0].expectedStoreCreditMinor,10000);

@@ -14,3 +14,5 @@ The preview can be used for supervised synthetic acceptance testing. Public laun
 | Optional post-launch enhancement | Campaign segmentation and automated supplier workflows | Reassess once manual operating procedures are accepted. |
 
 The implementation tracker lists partial modules and outstanding engineering work. Those items still require implementation or verification.
+
+The local PostgreSQL restore rehearsal passed on 29 November. The outstanding recovery gate is verification of the hosting provider’s actual backup, retention and restore process for the intended production environment.
