@@ -18,7 +18,7 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 - Prior synthetic scenarios covered admin and customer access, checkout, fulfilment, bank proof review, one-item returns, both private photographs and a higher-priced replacement. Refunds remain simulated.
 - Source includes account addresses, order statuses, preview loyalty points, inventory, product editing, newsletter opt-in and audit logs. Product image fields accept URLs.
 - Phase 1 adds transactional migration recording for persistent preview databases and an indexing exclusion for Pages. The HTTP integration test now applies the full migration sequence.
-- Prioritise physical return inspection and refund authorization, website support, customer notifications, and admin media upload. Close Phase 1 with isolated migration verification and a fresh preview smoke test.
+- Prioritise physical return inspection and refund authorization, website support, customer notifications, and admin media upload. Isolated tests passed for fresh, concurrent and existing preview initialization. The live Pages indexing header and API readiness were rechecked.
 
 ## Requirement register
 
@@ -116,8 +116,8 @@ Include:
 - **V** Men, Women and Unisex categories.
 - **N** Product subcategories.
 - **N** Dedicated collection pages.
-- **I** Search and filtering.
-- **I** Filters by size, colour, category, availability and price.
+- **I** Search and filtering. Tokenized search across name, category, description and colour and combined variant filters passed Chromium checks at 320, 768 and 1440 pixels.
+- **I** Filters by size, colour, category, availability and price. Category and combined in-stock size/colour filters are implemented. Standalone availability and price filters remain open.
 - **N** Sorting by newest, price and popularity.
 - **I** Clear active filter indicators.
 - **I** Quick product previews.

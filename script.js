@@ -54,8 +54,35 @@ function openCountryGate(){
 }
 renderProducts();renderBag();
 $("#countrySwitch").addEventListener("click",()=>location.assign("./"));
+function catalogueSearchText(value){
+ return value.toLowerCase().normalize("NFKD").replace(/\p{M}/gu,"").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+}
+function updateCatalogueOptions(){
+ for(const [id,values,label] of [
+  ["collectionSize",products.flatMap(product=>product.sizes),"Any size"],
+  ["collectionColour",products.flatMap(product=>product.colors.map(([name])=>name)).sort(),"Any colour"],
+ ]){
+  const select=document.getElementById(id);
+  const selected=select.value;
+  const options=[...new Set(values)];
+  if(select.options.length===options.length+1&&options.every((value,index)=>select.options[index+1].value===value))continue;
+  select.replaceChildren(new Option(label,""),...options.map(value=>new Option(value,value)));
+  if(options.includes(selected))select.value=selected;
+ }
+}
 function renderProducts(){
- let list=products.filter(p=>(activeFilter==="All"||p.category===activeFilter)&&(p.name.toLowerCase().includes(query.toLowerCase())||p.category.toLowerCase().includes(query.toLowerCase())));
+ updateCatalogueOptions();
+ const size=$("#collectionSize").value;
+ const colour=$("#collectionColour").value;
+ const terms=catalogueSearchText(query).split(" ").filter(Boolean);
+ const list=products.filter(product=>{
+  if(activeFilter!=="All"&&product.category!==activeFilter)return false;
+  const searchable=catalogueSearchText([product.name,product.category,product.description,...product.colors.map(([name])=>name)].join(" "));
+  if(!terms.every(term=>searchable.includes(term)))return false;
+  if(!size&&!colour)return true;
+  if(product.variants)return product.variants.some(variant=>variant.available&&(!size||variant.size===size)&&(!colour||variant.colour===colour));
+  return (!size||product.sizes.includes(size))&&(!colour||product.colors.some(([name])=>name===colour));
+ });
  const sort=$("#sortSelect").value;
  if(sort==="low")list.sort((a,b)=>a.price-b.price);
  if(sort==="high")list.sort((a,b)=>b.price-a.price);
@@ -75,8 +102,10 @@ function renderProducts(){
    </div>
    <div class="product-sizes">${escapeTestHtml(p.sizes.join(" · "))}</div>
   </div>
- </article>`).join("")||'<div class="shop-empty"><p>No pieces match your filters.</p><button type="button" id="clearCollection">Clear filters</button></div>';
- $("#clearCollection")?.addEventListener("click",()=>{setCollectionSearch("");setCollectionFilter("All");$("#collectionSearch").focus();});
+ </article>`).join("")||(products.length
+  ? '<div class="shop-empty"><p>No pieces match your filters.</p><button type="button" id="clearCollection">Clear filters</button></div>'
+  : '<div class="shop-empty"><p>There are no pieces available to browse right now.</p></div>');
+ $("#clearCollection")?.addEventListener("click",()=>{resetVariantFilters();setCollectionSearch("");setCollectionFilter("All");$("#collectionSearch").focus();});
  $$("#productGrid [data-add]").forEach(button=>{
   button.closest(".product-image-wrap").addEventListener("click",()=>openProductOptions(button.dataset.add));
  });
@@ -298,18 +327,25 @@ $("#filters").addEventListener("click",event=>{
  const button=event.target.closest("[data-filter]");
  if(button)setCollectionFilter(button.dataset.filter);
 });
+function resetVariantFilters(){
+ $("#collectionSize").value="";
+ $("#collectionColour").value="";
+}
 $$("a[data-filter]").forEach(link=>link.addEventListener("click",()=>{
+ resetVariantFilters();
  setCollectionSearch("");
  setCollectionFilter(link.dataset.filter);
  setMobileMenu(false);
 }));
 $$("[data-look]").forEach(button=>button.addEventListener("click",()=>{
+ resetVariantFilters();
  setCollectionFilter("All");
  setCollectionSearch(button.dataset.look);
  $("#shop").scrollIntoView();
 }));
 $("#collectionSearch").addEventListener("input",event=>setCollectionSearch(event.target.value));
-$("#sortSelect").onchange=renderProducts;$("#bagOpen").onclick=openBag;$("#bagContinue").onclick=closeBag;$("#bagClose").onclick=closeBag;$("#drawerBackdrop").onclick=closeBag;$("#checkoutButton").onclick=openCheckoutPreview;$("#checkoutPreviewClose").onclick=closeCheckoutPreview;$("#checkoutPreviewBackdrop").onclick=closeCheckoutPreview;$("#menuToggle").onclick=()=>{
+$$("#collectionSize, #collectionColour, #sortSelect").forEach(select=>select.addEventListener("change",renderProducts));
+$("#bagOpen").onclick=openBag;$("#bagContinue").onclick=closeBag;$("#bagClose").onclick=closeBag;$("#drawerBackdrop").onclick=closeBag;$("#checkoutButton").onclick=openCheckoutPreview;$("#checkoutPreviewClose").onclick=closeCheckoutPreview;$("#checkoutPreviewBackdrop").onclick=closeCheckoutPreview;$("#menuToggle").onclick=()=>{
  $("#searchBar").classList.remove("open");
  setMobileMenu(!$("#mobileMenu").classList.contains("open"));
 };
@@ -369,7 +405,7 @@ async function connectLiveCatalogue(){
   const response=await fetch(WA_API_BASE+"/catalog",{headers:{"Accept":"application/json"}});
   if(!response.ok)throw new Error("Catalogue API returned "+response.status);
   const payload=await response.json();
-  if(!Array.isArray(payload.products)||payload.products.length===0){console.info("WA catalogue is empty; keeping editorial preview products.");return;}
+  if(!Array.isArray(payload.products))throw new Error("Catalogue API returned an invalid product list.");
   pendingCatalogue=payload.products;
   applyPendingCatalogue();
  }catch(error){console.warn("WA live catalogue unavailable; using preview catalogue.",error);}
