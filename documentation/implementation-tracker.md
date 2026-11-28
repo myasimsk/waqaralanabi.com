@@ -85,7 +85,8 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 - Add Product accepts up to six local image files before saving. The queue shows previews, allows colour and alt text assignment, and supports drag ordering and accessible move buttons. Each colour displays its first ordered photo as its main photo. Product, variants, and queued media save atomically in the preview database.
 - Published products have shareable storefront pages linked from collection titles and Quick View. The page uses the existing colour selector, zoom viewer, bag, wishlist, and links to relevant catalogue items.
 - PostgreSQL checks verified a private 12-variant draft with three distinct colour images, publish and image readback, and invalid colour rejection. Chromium checks covered page rendering, colour changes, zoom, and bag images at 320, 768, and 1440 pixels using synthetic catalogue responses.
-- Still open: production object storage and image derivatives, unified editing of saved media, variant pricing and costs, variant-specific images, product specifications and size guides, advanced zoom gestures, Complete the Look, and the full hosted purchase scenario.
+- Hosted verification created a 12-variant draft with distinct Black, Burgundy, and Cream photos, reordered the photo queue, published it, switched colours and used zoom. Synthetic order `WAT-20261128-966CC07E24` recorded Burgundy, L, PKR 1,250. Admin showed one reservation against five units on hand. A subsequent price edit appeared without deployment. The synthetic listing was then unpublished.
+- Still open: production object storage and image derivatives, unified editing of saved media, variant pricing and costs, variant-specific images, product specifications and size guides, advanced zoom gestures, Complete the Look, and repeating the complete hosted scenario across desktop, tablet, and mobile.
 
 ## Requirement register
 
