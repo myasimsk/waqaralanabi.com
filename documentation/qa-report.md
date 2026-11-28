@@ -54,3 +54,9 @@ Hosted admin displayed all three orders with SKU `WA-PREVIEW-POLO-2-L`, Burgundy
 ## WA Circle membership settings
 
 The PostgreSQL suite passed all eight tests with the new migration. It verified owner updates, rejection of customer access, validation of out-of-order thresholds, stale-edit protection and the tier displayed for a synthetic customer after delivery. Frontend scripts passed syntax checks. On the hosted preview at `60354b4`, the owner saved a synthetic tier, reopened the panel and confirmed it persisted, then restored the original empty configuration. Membership configuration starts empty and does not apply benefits or credit at checkout.
+
+## Draft rewards and failed replacement inspection
+
+- The owner can save draft earning and redemption rates. Draft saves cannot enable earning, and the previous fixed synthetic earning rate is disabled. Points already recorded remain visible.
+- Replacement orders require a passed physical inspection before preparation or shipment. Failed inspection cancels an unshipped replacement, releases inventory and closes the pending simulated payment atomically. Failed requests cannot authorize a refund, and the decision is audited and appears in customer notifications.
+- The PostgreSQL regression covers partial claims against multiple purchased units, over-claim prevention, inspection gating, failed inspection, duplicate requests, stock release, the payment transition and notification.

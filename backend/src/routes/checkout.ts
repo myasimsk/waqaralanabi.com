@@ -370,6 +370,11 @@ export async function orderAdminRoutes(app: FastifyInstance): Promise<void> {
     const client=await db.connect();
     try{
       await client.query("BEGIN");
+      const exchange = env.PREVIEW_CHECKOUT_ENABLED
+        ? (await client.query<{ id: string; status: string; inspection_passed: boolean | null }>(
+          `SELECT r.id,r.status,r.inspection_passed FROM order_return_requests r
+           JOIN orders o ON o.id=r.replacement_order_id WHERE o.order_number=$1 FOR UPDATE OF r`, [number],
+        )).rows[0] : undefined;
       const result=await client.query<{id:string;status:string;payment_status:string;payment_method:string;customer_id:string|null;total_minor:string}>(
         "SELECT id,status,payment_status,payment_method,customer_id,total_minor::text FROM orders WHERE order_number=$1 FOR UPDATE",[number]);
       const order=result.rows[0];
@@ -384,21 +389,19 @@ export async function orderAdminRoutes(app: FastifyInstance): Promise<void> {
       if(next==="cancelled" && order.payment_status!=="pending"){
         await client.query("ROLLBACK");return reply.code(409).send({error:"REFUND_REQUIRED",message:"This order has a recorded payment. Use the refund process before cancelling it."});
       }
-      if (next === "cancelled" && env.PREVIEW_CHECKOUT_ENABLED) {
-        const linked = await client.query<{ id: string; status: string }>(
-          "SELECT id,status FROM order_return_requests WHERE replacement_order_id=$1 FOR UPDATE", [order.id],
-        );
-        const exchange = linked.rows[0];
-        if (exchange && exchange.status !== "approved") {
+      if (exchange && (next === "processing" || next === "shipped") && exchange.inspection_passed !== true) {
+        await client.query("ROLLBACK");
+        return reply.code(409).send({ error: "EXCHANGE_INSPECTION_REQUIRED", message: "Pass the original item's physical inspection before preparing or dispatching the replacement." });
+      }
+      if (exchange && next === "cancelled") {
+        if (exchange.status !== "approved") {
           await client.query("ROLLBACK");
           return reply.code(409).send({ error: "EXCHANGE_ALREADY_RECEIVED", message: "Review the linked exchange before cancelling the replacement." });
         }
-        if (exchange) {
-          await client.query(
-            "UPDATE order_return_requests SET status='declined', refund_minor=NULL, admin_note=$2, updated_at=now() WHERE id=$1",
-            [exchange.id, parsed.data.reason],
-          );
-        }
+        await client.query(
+          "UPDATE order_return_requests SET status='declined', refund_minor=NULL, admin_note=$2, updated_at=now() WHERE id=$1",
+          [exchange.id, parsed.data.reason],
+        );
       }
       if(next==="cancelled"){
         await client.query(
@@ -447,9 +450,12 @@ export async function orderAdminRoutes(app: FastifyInstance): Promise<void> {
         await client.query("UPDATE orders SET payment_status='paid' WHERE id=$1", [order.id]);
       }
 
-      // Preview rule: one point per PKR 100 of a completed synthetic order.
-      const points = previewDelivery ? Math.floor(Number(order.total_minor) / 10_000) : 0;
-      if (points > 0 && order.customer_id) {
+      const earning = previewDelivery && order.customer_id
+        ? (await client.query<{ earn_spend_minor: number }>(
+          "SELECT earn_spend_minor FROM circle_membership_settings WHERE id AND earning_enabled FOR SHARE",
+        )).rows[0] : undefined;
+      const points = earning ? BigInt(order.total_minor) / BigInt(earning.earn_spend_minor) : 0n;
+      if (points > 0n && order.customer_id) {
         const account = await client.query<{ id: string }>(
           `INSERT INTO loyalty_accounts (customer_id, points_balance, lifetime_earned)
            VALUES ($1, $2, $2)
@@ -457,12 +463,12 @@ export async function orderAdminRoutes(app: FastifyInstance): Promise<void> {
              SET points_balance=loyalty_accounts.points_balance + $2,
                  lifetime_earned=loyalty_accounts.lifetime_earned + $2, updated_at=now()
            RETURNING id`,
-          [order.customer_id, points],
+          [order.customer_id, points.toString()],
         );
         await client.query(
           `INSERT INTO loyalty_transactions (loyalty_account_id, order_id, type, status, points, reason, created_by_admin_id)
            VALUES ($1, $2, 'earn', 'available', $3, 'Preview order delivery', $4)`,
-          [account.rows[0]!.id, order.id, points, admin.id],
+          [account.rows[0]!.id, order.id, points.toString(), admin.id],
         );
       }
       await client.query(

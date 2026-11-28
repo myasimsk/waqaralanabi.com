@@ -1295,3 +1295,12 @@ My ideal outcome is that the website is fully prepared and only the following ex
 - **R** Do not merely explain how these features could be developed. Perform the development, implementation, integration, testing and deployment using the available authorised tools.
 - **N** Take ownership of the project, work systematically and prioritise quality, reliability, security and user experience over rushing to completion.
 - **N** Begin with the current implementation audit and proceed with execution.
+
+## Launch Blockers
+
+- **Approval** WA Circle financial rules remain disabled. The owner must approve earning and redemption rates, credit rules and fraud controls before they can be activated. Store-credit wallets, credit redemption and refund-to-credit settlement still need implementation and checkout verification.
+- **External configuration** Set up official email and verify account verification and password recovery end to end. Card payments require the approved gateway and sandbox-to-production verification.
+- **External configuration** Deploy and validate durable production media storage and backups. Confirm the free-tier limits before moving any product media.
+- **External configuration** Confirm courier and supplier data sources before integrating their services. Manual courier and tracking entry is already implemented.
+- **QA** Validate WebKit and Firefox where tooling is available, test real touch devices, and complete keyboard, modal, accessibility and Core Web Vitals coverage.
+- **Implementation** Finish replacement reservation expiry, product editor and bulk inventory workflows, remaining Control Room modules and storefront enhancements before launch sign-off.

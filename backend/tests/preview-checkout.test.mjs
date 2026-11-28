@@ -145,13 +145,17 @@ test("preview checkout advertises test mode and rejects real contact and payment
         { name: "Synthetic Member", minimumPoints: 0, benefits: "Member updates" },
         { name: "Synthetic Plus", minimumPoints: 100000, benefits: "Early access" },
       ];
-      const tierSettings = { revision: initialCircle.revision, tiers };
+      const tierSettings = { revision: initialCircle.revision, tiers, earnSpendMinor: 10000, redeemValueMinor: 100 };
+      assert.equal(initialCircle.earningEnabled, false);
       assert.equal((await circleSettings("PATCH", adminCookies, {
         ...tierSettings, tiers: tiers.toReversed(),
       })).statusCode, 400);
       const savedTierSettings = await circleSettings("PATCH", adminCookies, tierSettings);
       assert.equal(savedTierSettings.statusCode, 200, savedTierSettings.body);
       assert.deepEqual(savedTierSettings.json().tiers, tiers);
+      assert.equal(savedTierSettings.json().earnSpendMinor, 10000);
+      assert.equal(savedTierSettings.json().redeemValueMinor, 100);
+      assert.equal(savedTierSettings.json().earningEnabled, false);
       assert.equal((await circleSettings("PATCH", adminCookies, tierSettings)).statusCode, 409);
 
       const draftImages = [
@@ -305,7 +309,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const loyalty = await app.inject({ url: "/account/loyalty", cookies: customerCookies });
       assert.deepEqual(loyalty.json().loyalty.membership, { current: tiers[0], next: tiers[1] });
       assert.equal(loyalty.statusCode, 200);
-      assert.equal(Number(loyalty.json().loyalty.balance), Math.floor(Number(order.json().order.totalMinor) / 10_000));
+      assert.equal(Number(loyalty.json().loyalty.balance), 0);
       const payment = await db.query("SELECT payment_status FROM orders WHERE order_number=$1", [registration.orderNumber]);
       assert.equal(payment.rows[0].payment_status, "paid");
 
@@ -373,7 +377,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const originalVariants = [products[0].variants[1], products[1].variants[0]];
       const mixed = await app.inject({
         method: "POST", url: "/checkout/orders", cookies: customerCookies,
-        payload: { ...payload, idempotencyKey: randomUUID(), items: originalVariants.map((item) => ({ variantId: item.id, quantity: 1 })) },
+        payload: { ...payload, idempotencyKey: randomUUID(), items: originalVariants.map((item) => ({ variantId: item.id, quantity: 2 })) },
       });
       assert.equal(mixed.statusCode, 201);
       const originalNumber = mixed.json().order.orderNumber;
@@ -408,16 +412,18 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal((await createRequest({...request,items:[{id:exchangeItem.id,quantity:1,photos:[]}]})).statusCode,400);
       const exchange = await createRequest(request);
       assert.equal(exchange.statusCode, 201);
-      assert.equal(exchange.json().creditMinor, exchangeItem.remainingMinor);
+      assert.equal(BigInt(exchange.json().creditMinor), BigInt(exchangeItem.remainingMinor) / 2n);
       assert.equal((await createRequest(request)).statusCode, 200);
+      const failedRequest = { ...request, requestId: randomUUID() };
+      assert.equal((await createRequest(failedRequest)).statusCode, 201);
       assert.equal((await createRequest({ ...request, requestId: randomUUID() })).statusCode, 409);
 
       const refund = { ...request, requestId: randomUUID(), kind: "refund", items: [{ id: refundItem.id, quantity: 1, photos: [pair] }], replacement: [] };
       const filed = await createRequest(refund);
       assert.equal(filed.statusCode, 201);
-      assert.equal(filed.json().creditMinor, refundItem.remainingMinor);
+      assert.equal(BigInt(filed.json().creditMinor), BigInt(refundItem.remainingMinor) / 2n);
       const operate = (id, action, shippingMinor, cookies = adminCookies, restock = false) => app.inject({
-        method: "PATCH", url: "/admin/returns/" + id, cookies,
+        method: "PATCH", url: "/admin/returns/" + id, cookies, remoteAddress: "192.0.2.46",
         payload: { action, shippingMinor, restock, note: "Synthetic return review" },
       });
       assert.equal((await operate(refund.requestId, "approve", undefined, customerCookies)).statusCode, 401);
@@ -434,7 +440,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(replacementOrder.statusCode, 200);
       assert.equal((await operate(request.requestId, "approve", 25000)).statusCode, 409);
       const replacementPrice = Number(products.at(-1).price_minor);
-      const originalCredit = Number(exchangeItem.remainingMinor);
+      const originalCredit = Number(exchange.json().creditMinor);
       const totals = await db.query("SELECT subtotal_minor, discount_minor, shipping_minor, total_minor FROM orders WHERE id=$1", [replacementOrder.json().replacementOrderId]);
       assert.deepEqual(totals.rows[0], {
         subtotal_minor: String(replacementPrice), discount_minor: String(Math.min(replacementPrice, originalCredit)),
@@ -474,11 +480,32 @@ test("preview checkout advertises test mode and rejects real contact and payment
       }
       assert.equal((await operate(request.requestId, "complete")).statusCode, 200);
       assert.equal((await operate(request.requestId, "complete")).statusCode, 409);
+      const failedApproval = await operate(failedRequest.requestId, "approve", 0);
+      assert.equal(failedApproval.statusCode, 200, failedApproval.body);
+      const failedReplacementId = failedApproval.json().replacementOrderId;
+      const failedNumber = (await db.query("SELECT order_number FROM orders WHERE id=$1", [failedReplacementId])).rows[0].order_number;
+      const premature = await app.inject({
+        method: "PATCH", url: "/admin/orders/" + failedNumber + "/status", cookies: adminCookies,
+        remoteAddress: "192.0.2.46", payload: { status: "processing", reason: "Synthetic early dispatch test" },
+      });
+      assert.equal(premature.json().error, "EXCHANGE_INSPECTION_REQUIRED");
+      assert.equal((await operate(failedRequest.requestId, "receive")).statusCode, 200);
+      const reservedBeforeFailure = (await db.query("SELECT reserved_quantity FROM product_variants WHERE id=$1", [replacementVariant.id])).rows[0].reserved_quantity;
+      assert.equal((await operate(failedRequest.requestId, "inspect_fail")).statusCode, 200);
+      assert.equal((await operate(failedRequest.requestId, "inspect_fail")).statusCode, 409);
+      assert.equal((await operate(failedRequest.requestId, "authorize_refund")).statusCode, 409);
+      const closedReplacement = await db.query(
+        "SELECT o.status,p.status AS payment_status FROM orders o JOIN payments p ON p.order_id=o.id WHERE o.id=$1",
+        [failedReplacementId],
+      );
+      assert.deepEqual(closedReplacement.rows[0], { status: "cancelled", payment_status: "failed" });
+      assert.equal((await db.query("SELECT reserved_quantity FROM product_variants WHERE id=$1", [replacementVariant.id])).rows[0].reserved_quantity, reservedBeforeFailure - 1);
       const updates = await app.inject({ url: "/account/notifications", cookies: customerCookies });
       assert.equal(updates.statusCode, 200);
       const notifications = updates.json().notifications;
       assert.ok(notifications.some(item => item.category === "orders" && item.summary.includes("Order shipped")));
       assert.ok(notifications.some(item => item.category === "returns" && item.summary.includes("Refund authorized")));
+      assert.ok(notifications.some(item => item.category === "returns" && item.summary.includes("Return failed inspection")));
       const replyUpdate = notifications.find(item => item.category === "support");
       assert.ok(replyUpdate);
       assert.equal(replyUpdate.read_at, null);
@@ -499,12 +526,12 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(statement.statusCode, 200, statement.body);
       assert.equal(statement.json().summary.expenses, "12500");
       assert.ok(BigInt(statement.json().summary.paid) > 0n);
-      assert.ok(BigInt(statement.json().summary.refunded) >= BigInt(refundItem.remainingMinor));
+      assert.ok(BigInt(statement.json().summary.refunded) >= BigInt(filed.json().creditMinor));
       assert.equal(statement.json().expenses.length, 1);
       assert.equal((await finance("PATCH", expensePath + "/" + demoExpense.id, adminCookies, { reason: "Synthetic correction" })).statusCode, 200);
       assert.equal((await finance("GET", period, adminCookies)).json().summary.expenses, "0");
       const refundDetails = await db.query("SELECT status, refund_minor FROM order_return_requests WHERE id=$1", [refund.requestId]);
-      assert.deepEqual(refundDetails.rows[0], { status: "completed", refund_minor: refundItem.remainingMinor });
+      assert.deepEqual(refundDetails.rows[0], { status: "completed", refund_minor: filed.json().creditMinor });
     }
   } finally {
     await app.close();

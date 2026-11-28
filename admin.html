@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=circle-tiers-1">
+<link rel="stylesheet" href="admin.css?v=circle-rates-1">
 <link rel="stylesheet" href="returns.css?v=dispatch-tracking-1">
 </head>
 <body>
@@ -150,6 +150,12 @@
         <h2>WA Circle membership</h2>
         <p>Set tiers using lifetime points. Benefit descriptions appear in customer accounts.</p>
         <form id="circleSettings" class="inventory-form" hidden>
+          <fieldset class="circle-tier-fields form-grid">
+            <legend>Draft points rates</legend>
+            <label>Spend for 1 point (PKR)<input name="earnSpend" type="number" min="0.01" max="10000000" step="0.01"></label>
+            <label>Value of 1 point (PKR)<input name="redeemValue" type="number" min="0.01" max="10000000" step="0.01"></label>
+            <p class="form-wide">Saving a draft does not activate these rates.</p>
+          </fieldset>
           <div id="circleTierRows"></div>
           <button type="button" id="circleAddTier" class="row-action">Add a tier</button>
           <button type="submit" class="primary-button">Save membership tiers</button>
@@ -209,6 +215,6 @@
     <p class="login-feedback" id="loginFeedback" aria-live="polite"></p><small class="login-foot">WAQAR AL ANABI · PEOPLE NOT TRENDS</small>
   </form>
 </section>
-<script src="admin.js?v=circle-tiers-1"></script>
+<script src="admin.js?v=circle-rates-1"></script>
 </body>
 </html>

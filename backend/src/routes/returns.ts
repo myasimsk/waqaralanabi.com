@@ -335,6 +335,34 @@ export async function adminReturnRoutes(app: FastifyInstance) {
           return reply.code(409).send({ message: "Mark the replacement delivered and confirm its payment before completing this exchange." });
         }
       }
+      if (action === "inspect_fail" && record.replacement_order_id) {
+        const cancelled = await client.query(
+          `UPDATE orders SET status='cancelled', payment_status='failed', updated_at=now()
+           WHERE id=$1 AND status IN ('confirmed','processing') AND payment_status='pending'`,
+          [record.replacement_order_id],
+        );
+        if (cancelled.rowCount !== 1) {
+          await rollback(client);
+          return reply.code(409).send({ message: "This replacement has already moved beyond reservation. Review the replacement order before failing inspection." });
+        }
+        const released = await client.query(
+          `WITH quantities AS (
+             SELECT variant_id, sum(quantity)::int AS quantity FROM order_items WHERE order_id=$1 GROUP BY variant_id
+           ), updated AS (
+             UPDATE product_variants v SET reserved_quantity=v.reserved_quantity-q.quantity, updated_at=now()
+             FROM quantities q WHERE v.id=q.variant_id AND v.reserved_quantity>=q.quantity RETURNING v.id
+           )
+           SELECT (SELECT count(*) FROM updated)=(SELECT count(*) FROM quantities)
+             AND EXISTS (SELECT 1 FROM quantities) AS complete`, [record.replacement_order_id],
+        );
+        const payment = await client.query(
+          "UPDATE payments SET status='failed' WHERE order_id=$1 AND status='pending'", [record.replacement_order_id],
+        );
+        if (!released.rows[0]?.complete || payment.rowCount !== 1) {
+          await rollback(client);
+          return reply.code(409).send({ message: "The replacement reservation or simulated payment could not be closed safely. Review the order before retrying." });
+        }
+      }
       if (restock) {
         const inventory = await client.query<{ variant_id: string | null; quantity: string }>(
           `SELECT i.variant_id, sum(l.quantity)::text AS quantity
@@ -374,7 +402,7 @@ export async function adminReturnRoutes(app: FastifyInstance) {
       await client.query(
         `UPDATE order_return_requests SET status=$2, admin_note=$3,
           replacement_order_id=COALESCE($4,replacement_order_id), shipping_minor=COALESCE($5,shipping_minor),
-          refund_minor=COALESCE($6,refund_minor),
+          refund_minor=CASE WHEN $7='inspect_fail' THEN NULL ELSE COALESCE($6,refund_minor) END,
           received_at=CASE WHEN $7='receive' THEN now() ELSE received_at END,
           inspected_at=CASE WHEN $7 IN ('inspect_pass','inspect_fail') THEN now() ELSE inspected_at END,
           inspection_passed=CASE WHEN $7='inspect_pass' THEN true WHEN $7='inspect_fail' THEN false ELSE inspection_passed END,
@@ -387,7 +415,7 @@ export async function adminReturnRoutes(app: FastifyInstance) {
       );
       await client.query(
         "INSERT INTO admin_audit_logs (admin_user_id,action,entity_type,entity_id,reason,metadata) VALUES ($1,$2,'order_return_request',$3,$4,$5)",
-        [admin.id, "return." + action, record.id, note, JSON.stringify({ status, restocked: restock })],
+        [admin.id, "return." + action, record.id, note, JSON.stringify({ status, restocked: restock, cancelledReplacementId: action === "inspect_fail" ? record.replacement_order_id : null })],
       );
       await client.query("COMMIT");
       return { status, replacementOrderId: replacement?.orderId ?? record.replacement_order_id, testOnly: true };

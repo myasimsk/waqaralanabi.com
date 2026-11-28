@@ -498,6 +498,8 @@ async function loadCircleSettings(){
     circleRows.replaceChildren();
     circleAdd.disabled=false;
     settings.tiers.forEach(addCircleTier);
+    circleForm.elements.earnSpend.value=settings.earnSpendMinor==null?"":settings.earnSpendMinor/100;
+    circleForm.elements.redeemValue.value=settings.redeemValueMinor==null?"":settings.redeemValueMinor/100;
     circleForm.dataset.revision=settings.revision;
     circleForm.hidden=false;
     circleFeedback.textContent="";
@@ -516,9 +518,11 @@ circleForm.addEventListener("submit",async event=>{
   try{
     const updated=await api("/admin/circle",{method:"PATCH",body:JSON.stringify({
       tiers,revision:Number(circleForm.dataset.revision),
+      earnSpendMinor:circleForm.elements.earnSpend.value===""?null:Math.round(circleForm.elements.earnSpend.valueAsNumber*100),
+      redeemValueMinor:circleForm.elements.redeemValue.value===""?null:Math.round(circleForm.elements.redeemValue.valueAsNumber*100),
     })});
     circleForm.dataset.revision=updated.revision;
-    circleFeedback.textContent="Membership tiers saved.";
+    circleFeedback.textContent="WA Circle settings saved.";
   }catch(error){circleFeedback.textContent=error.message;}
   finally{button.disabled=false;}
 });
