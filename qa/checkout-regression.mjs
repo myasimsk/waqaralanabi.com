@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 
-const { chromium } = await import(process.env.WA_PLAYWRIGHT_MODULE || "playwright-core");
-const browser = await chromium.launch({
+const playwright = await import(process.env.WA_PLAYWRIGHT_MODULE || "playwright-core");
+const engine = process.env.WA_BROWSER || "chromium";
+assert.ok(["chromium", "firefox", "webkit"].includes(engine), "Unsupported WA_BROWSER");
+const browser = await playwright[engine].launch(engine === "chromium" ? {
   executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
   args: ["--no-sandbox"],
-});
+} : {});
 const origin = "https://waqar-al-anabi-preview.pages.dev";
 const product = {
   id: "synthetic-tee", slug: "synthetic-tee", name: "Signature Polo Shirt",
@@ -18,7 +20,7 @@ const mime = { html: "text/html", js: "application/javascript", css: "text/css" 
 
 try {
   for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920]) {
-    const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width <= 1024, isMobile: width <= 430 });
+    const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width <= 1024, isMobile: engine !== "firefox" && width <= 430 });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     let release;
@@ -77,7 +79,7 @@ try {
     assert.deepEqual(submissions[1].items, [{ variantId:"variant-one", quantity:1 }]);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     assert.deepEqual(errors, []);
-    console.log(`${width}px: cold start, required fields, lost response and same-key retry passed`);
+    console.log(`${engine} ${width}px: cold start, required fields, lost response and same-key retry passed`);
     await page.close();
   }
 } finally {

@@ -384,7 +384,7 @@ async function loadReturns(){
       return '<article class="return-request"><h3>'+escapeHtml(exchange?"Exchange":"Refund")+' · '+escapeHtml(item.order_number)+'</h3><p>'+status(item.status)+' · Item credit '+money(item.credit_minor)+'</p><ul>'+products+'</ul><p>'+escapeHtml(item.reason)+'</p>'+
         (photos?'<h4>Item photos</h4><div class="return-photo-grid">'+photos+'</div>':'<p>No item photos submitted.</p>')+
         (replacements?'<h4>Replacement items</h4><ul>'+replacements+'</ul>':"")+
-        (item.replacement_order_number?'<p>Replacement '+escapeHtml(item.replacement_order_number)+' · '+money(item.replacement_total_minor)+' due including '+money(item.shipping_minor)+' shipping.</p>':"")+
+        (item.replacement_order_number?'<p>Replacement '+escapeHtml(item.replacement_order_number)+(item.replacement_status==="cancelled"?" · Cancelled. No payment due.":' · '+money(item.replacement_total_minor)+' total including '+money(item.shipping_minor)+' shipping.')+'</p>':"")+
         (hasRefund?'<p>Refund amount: '+money(item.refund_minor)+'</p>':"")+
         (item.inspected_at?'<p>Inspection '+(item.inspection_passed?"passed":"failed")+'.</p>':"")+
         (item.refund_authorized_at?'<p>Simulated refund authorized.</p>':"")+

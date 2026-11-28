@@ -25,7 +25,7 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 - Preview returns now record parcel receipt and physical inspection separately. Passing inspection can restore the selected quantities to sellable stock once. Failed inspection blocks settlement.
 - The owner authorizes and records simulated refunds in separate actions. Exchange completion requires delivered replacement and recorded payment. Existing completed returns retain their historical state.
 - PostgreSQL-backed integration checks passed for checkout idempotency, stock reservation, bank proof approval, partial return credit, one-time restocking, out-of-order refund rejection, and replacement fulfilment. Eight tests passed in total.
-- Remaining core work includes broader multi-quantity and failed-inspection scenario coverage, replacement reservation expiry, and an approved process for resolving parcels that fail inspection.
+- Database tests now verify separate claims against a two-unit order line, rejection of over-claims, and failed-inspection cancellation and stock release. Replacement reservation expiry and the process for returning failed-inspection parcels to customers remain open.
 
 ## Customer self-service increment
 
@@ -43,7 +43,7 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 
 - The preview wishlist persists per customer. Saved pieces retain current price and stock availability, can be removed, and reopen the existing product options. Duplicate saves are safe.
 - PostgreSQL-backed checks verified authenticated writes, concurrent duplicate saves, availability, listing, and removal. The wishlist browser flow also passed at 320, 768, and 1440 pixels.
-- Loyalty benefits, membership tiers and store credit remain open. No reward or credit terms are assumed.
+- Membership tiers and descriptive benefits are configurable. Draft earning and redemption rates can be stored, with financial benefits disabled. Store-credit wallets and applying benefits remain open.
 
 ## Storefront copy editor increment
 

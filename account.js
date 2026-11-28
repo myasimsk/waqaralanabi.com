@@ -272,7 +272,7 @@
       const requestDetails=requests.map(item=>{
         const products=item.items.map(line=>safe(line.name)+" × "+safe(line.quantity)).join(", ");
         const payment=item.replacement_order_number
-          ? '<p>Replacement '+safe(item.replacement_order_number)+' · '+money(item.replacement_total_minor)+' due, including '+money(item.shipping_minor)+' exchange shipping.</p>'
+          ? '<p>Replacement '+safe(item.replacement_order_number)+(item.replacement_status==="cancelled"?" · Cancelled. No payment due.":' · '+money(item.replacement_total_minor)+' total, including '+money(item.shipping_minor)+' exchange shipping.')+'</p>'
           : "";
         const refund=Number(item.refund_minor)>0?'<p>'+ (item.status==="completed"?"Refund recorded: ":"Refund amount: ")+money(item.refund_minor)+'</p>':"";
         const progress=item.status==="received"?

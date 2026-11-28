@@ -111,7 +111,7 @@ const requestsQuery = `
   SELECT r.id, r.kind, r.status, r.reason, r.credit_minor, r.shipping_minor, r.refund_minor,
     r.created_at, r.updated_at, r.admin_note, r.received_at, r.inspected_at, r.inspection_passed,
     r.refund_authorized_at, r.completed_at, o.order_number, replacement.order_number AS replacement_order_number,
-    replacement.total_minor AS replacement_total_minor, r.replacement_items,
+    replacement.total_minor AS replacement_total_minor, replacement.status AS replacement_status, r.replacement_items,
     COALESCE((
       SELECT jsonb_agg(jsonb_build_object('name', i.product_name_snapshot, 'size', i.size_snapshot,
         'colour', i.color_snapshot, 'quantity', l.quantity, 'creditMinor', l.credit_minor::text))
