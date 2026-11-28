@@ -336,6 +336,19 @@ test("preview checkout advertises test mode and rejects real contact and payment
       }
       assert.equal((await operate(request.requestId, "complete")).statusCode, 200);
       assert.equal((await operate(request.requestId, "complete")).statusCode, 409);
+      const updates = await app.inject({ url: "/account/notifications", cookies: customerCookies });
+      assert.equal(updates.statusCode, 200);
+      const notifications = updates.json().notifications;
+      assert.ok(notifications.some(item => item.category === "orders" && item.summary.includes("Order shipped")));
+      assert.ok(notifications.some(item => item.category === "returns" && item.summary.includes("Refund authorized")));
+      const replyUpdate = notifications.find(item => item.category === "support");
+      assert.ok(replyUpdate);
+      assert.equal(replyUpdate.read_at, null);
+      const updateUrl = "/account/notifications/" + replyUpdate.id;
+      assert.equal((await app.inject({ method: "PATCH", url: updateUrl })).statusCode, 401);
+      const marked = await app.inject({ method: "PATCH", url: updateUrl, cookies: customerCookies });
+      assert.equal(marked.statusCode, 200);
+      assert.ok(marked.json().read_at);
       const refundDetails = await db.query("SELECT status, refund_minor FROM order_return_requests WHERE id=$1", [refund.requestId]);
       assert.deepEqual(refundDetails.rows[0], { status: "completed", refund_minor: refundItem.remainingMinor });
     }

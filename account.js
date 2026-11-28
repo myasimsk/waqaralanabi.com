@@ -19,7 +19,7 @@
   }
   const root=document.createElement("div");
   root.id="waAccountRoot";
-  root.innerHTML='<div class="wa-account-backdrop" data-account-close></div><section class="wa-account-panel" role="dialog" aria-modal="true" aria-labelledby="waAccountTitle" aria-hidden="true"><header class="wa-account-head"><div><p class="eyebrow">YOUR WA WORLD</p><h2 id="waAccountTitle">My account</h2></div><div class="wa-account-head-actions"><button type="button" class="wa-account-signout" id="waSignOut" hidden>Sign out</button><button type="button" class="wa-account-close" aria-label="Close account" data-account-close>×</button></div></header><div class="wa-account-preview" id="waAccountNotice">YOUR WA ACCOUNT · SECURE CUSTOMER ACCESS</div><div class="wa-account-layout"><nav class="wa-account-tabs" id="waAccountTabs" aria-label="Account sections" hidden><button type="button" data-tab="profile">Profile</button><button type="button" data-tab="orders">Orders</button><button type="button" data-tab="addresses">Addresses</button><button type="button" data-tab="loyalty">Loyalty</button><button type="button" data-tab="returns" hidden>Returns &amp; exchanges</button><button type="button" data-tab="support" hidden>Client Services</button><button type="button" data-tab="wishlist" hidden>Wishlist</button></nav><div class="wa-account-content" id="waAccountContent" aria-live="polite"></div></div></section>';
+  root.innerHTML='<div class="wa-account-backdrop" data-account-close></div><section class="wa-account-panel" role="dialog" aria-modal="true" aria-labelledby="waAccountTitle" aria-hidden="true"><header class="wa-account-head"><div><p class="eyebrow">YOUR WA WORLD</p><h2 id="waAccountTitle">My account</h2></div><div class="wa-account-head-actions"><button type="button" class="wa-account-signout" id="waSignOut" hidden>Sign out</button><button type="button" class="wa-account-close" aria-label="Close account" data-account-close>×</button></div></header><div class="wa-account-preview" id="waAccountNotice">YOUR WA ACCOUNT · SECURE CUSTOMER ACCESS</div><div class="wa-account-layout"><nav class="wa-account-tabs" id="waAccountTabs" aria-label="Account sections" hidden><button type="button" data-tab="profile">Profile</button><button type="button" data-tab="orders">Orders</button><button type="button" data-tab="addresses">Addresses</button><button type="button" data-tab="loyalty">Loyalty</button><button type="button" data-tab="returns" hidden>Returns &amp; exchanges</button><button type="button" data-tab="support" hidden>Client Services</button><button type="button" data-tab="wishlist" hidden>Wishlist</button><button type="button" data-tab="updates" hidden>Updates</button></nav><div class="wa-account-content" id="waAccountContent" aria-live="polite"></div></div></section>';
   document.body.appendChild(root);
   const panel=$(".wa-account-panel",root), content=$("#waAccountContent",root), tabs=$("#waAccountTabs",root);
   function feedback(message,kind="") { const el=$("#waAccountFeedback",content); if(el){el.textContent=message;el.className="wa-account-feedback"+(kind?" "+kind:"");} }
@@ -85,6 +85,7 @@
     $('[data-tab="returns"]',root).hidden=!previewEnabled;
     $('[data-tab="support"]',root).hidden=!previewEnabled;
     $('[data-tab="wishlist"]',root).hidden=!previewEnabled;
+    $('[data-tab="updates"]',root).hidden=!previewEnabled;
     tabs.classList.toggle("has-returns",previewEnabled);
     $("#waAccountTitle",root).textContent=(state.customer.fullName||"Your")+"’s WA Account";
     $("#waAccountNotice",root).textContent="SIGNED IN · YOUR DETAILS ARE PRIVATE TO YOUR ACCOUNT";
@@ -95,6 +96,7 @@
     else if(state.active==="returns")void renderReturns();
     else if(state.active==="support")void renderSupport();
     else if(state.active==="wishlist")void renderWishlist();
+    else if(state.active==="updates")void renderUpdates();
     else renderLoyalty();
   }
   function renderProfile() {
@@ -160,6 +162,31 @@
   document.addEventListener("wa-preview-account",event=>{
     previewClaim=event.detail;previewEnabled=true;showPanel();authScreen("preview");
   });
+  async function renderUpdates() {
+    content.innerHTML='<h3>Account updates</h3><p role="status">Loading updates…</p>';
+    const loading=$('[role="status"]',content);
+    try{
+      const {notifications}=await api("/account/notifications");
+      if(!loading.isConnected)return;
+      content.innerHTML='<h3>Account updates</h3>'+
+        (notifications.length?notifications.map(update=>'<article class="wa-account-order"><b>'+safe(update.summary)+'</b><p>'+
+          (update.read_at?"":"New · ")+safe(date(update.created_at))+'</p>'+
+          '<button class="wa-account-primary" type="button" data-update-target="'+safe(update.category)+'" data-update-id="'+safe(update.id)+'">View '+safe(update.category)+'</button></article>').join(""):
+          '<p>Your order, return, and support updates will appear here.</p>')+'<p id="waAccountFeedback" role="status"></p>';
+      content.querySelectorAll("[data-update-id]").forEach(button=>button.onclick=()=>void run(async()=>{
+        await api("/account/notifications/"+encodeURIComponent(button.dataset.updateId),{method:"PATCH"});
+        if(button.dataset.updateTarget==="orders"&&state.active==="updates"){
+          const {orders}=await api("/account/orders?limit=50&offset=0");
+          if(state.customer)state.orders=orders;
+        }
+        if(state.active==="updates"&&state.customer){
+          const tab=Array.from(tabs.querySelectorAll("[data-tab]")).find(item=>item.dataset.tab===button.dataset.updateTarget);
+          tab?.click();
+        }
+      }));
+    }catch(error){if(loading.isConnected)loading.textContent=error.message;}
+  }
+
   async function renderWishlist() {
     content.innerHTML='<h3>Your wishlist</h3><p role="status">Loading saved pieces…</p>';
     const loading=$('[role="status"]',content);
