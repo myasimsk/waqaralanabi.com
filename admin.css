@@ -16,3 +16,5 @@
 .inventory-metrics .metric-card strong{font-variant-numeric:tabular-nums}
 @media(max-width:1050px){.inventory-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.inventory-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.nav-item[hidden] { display: none; }

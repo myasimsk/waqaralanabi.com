@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=commerce-scorecard-1">
+<link rel="stylesheet" href="admin.css?v=finance-1">
 <link rel="stylesheet" href="returns.css?v=dispatch-tracking-1">
 </head>
 <body>
@@ -24,6 +24,7 @@
       <button class="nav-item" data-view="returns"><span aria-hidden="true">↶</span>Returns &amp; exchanges</button>
       <button class="nav-item" data-view="support"><span aria-hidden="true">✉</span>Client Services</button>
       <button class="nav-item" data-view="content" hidden><span aria-hidden="true">✎</span>Storefront copy</button>
+      <button class="nav-item" data-view="finance" hidden><span aria-hidden="true">₨</span>Finance</button>
       <button class="nav-item" data-view="activity"><span>◷</span>Activity log</button>
       <button class="nav-item" data-view="newsletter"><span>✉</span>Newsletter</button>
     </nav>
@@ -121,6 +122,28 @@
         <p id="copyFeedback" role="status"></p>
       </div>
     </section>
+    <section class="view" id="view-finance">
+      <div class="panel">
+        <h2>Preview finance</h2>
+        <p>Use synthetic expenses. Figures reflect simulated payments, completed refunds, and recorded expenses in PKR.</p>
+        <form id="financeFilter" class="form-grid">
+          <label>From<input type="date" name="from" required></label><label>To<input type="date" name="to" required></label>
+          <button class="row-action" type="submit">Apply dates</button>
+        </form>
+        <div id="financeResults" aria-live="polite"></div>
+      </div>
+      <form id="expenseForm" class="panel inventory-form">
+        <h3>Record an expense</h3>
+        <div class="form-grid">
+          <label>Description<input name="description" minlength="3" maxlength="160" required></label>
+          <label>Category<select name="category"><option value="shipping">Shipping</option><option value="marketing">Marketing</option><option value="supplies">Supplies</option><option value="operations">Operations</option><option value="other">Other</option></select></label>
+          <label>Date<input type="date" name="date" required></label>
+          <label>Amount (PKR)<input type="number" name="amount" min="0.01" max="100000000" step="0.01" required></label>
+        </div>
+        <button type="submit" class="primary-button">Record expense</button>
+        <p id="expenseFeedback" role="status"></p>
+      </form>
+    </section>
     <section class="view" id="view-activity">
       <div class="section-intro"><div><p class="eyebrow">ACCOUNTABILITY</p><h2>Activity log</h2><p>Review administrative actions recorded by the system.</p></div></div>
       <div class="panel"><div class="table-wrap"><table><thead><tr><th>TIME</th><th>ADMIN</th><th>ACTION</th><th>REASON</th></tr></thead><tbody id="activityRows"><tr><td colspan="4" class="empty-cell">Loading activity…</td></tr></tbody></table></div></div>
@@ -137,6 +160,6 @@
     <p class="login-feedback" id="loginFeedback" aria-live="polite"></p><small class="login-foot">WAQAR AL ANABI · PEOPLE NOT TRENDS</small>
   </form>
 </section>
-<script src="admin.js?v=catalog-photos-1"></script>
+<script src="admin.js?v=finance-1"></script>
 </body>
 </html>

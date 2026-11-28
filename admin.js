@@ -23,7 +23,7 @@ function setView(name) {
   state.currentView=name;
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
   document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===name));
-  const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",orders:"Orders",returns:"Returns & exchanges",support:"Client Services",content:"Storefront copy","activity":"Activity log",newsletter:"Newsletter"};
+  const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",orders:"Orders",returns:"Returns & exchanges",support:"Client Services",content:"Storefront copy",finance:"Finance","activity":"Activity log",newsletter:"Newsletter"};
   $("#pageTitle").textContent=titles[name] || "Overview";
   notice("");
   if(name==="inventory") loadInventory();
@@ -32,6 +32,7 @@ function setView(name) {
   if(name==="returns") void loadReturns();
   if(name==="support") void loadSupportInbox();
   if(name==="content") void loadStorefrontEditor();
+  if(name==="finance") void loadFinance();
   if(name==="activity") loadActivity();
   if(name==="newsletter") loadNewsletter();
 }
@@ -360,6 +361,68 @@ photoForm.addEventListener("submit",async event=>{
 });
 $("#cancelProductEdit").addEventListener("click",()=>{photoForm.hidden=true;});
 
+const financeFilter=$("#financeFilter"), expenseForm=$("#expenseForm");
+function initializeFinanceDates(){
+  const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Karachi",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+  if(!financeFilter.elements.from.value)financeFilter.elements.from.value=today.slice(0,8)+"01";
+  if(!financeFilter.elements.to.value)financeFilter.elements.to.value=today;
+  if(!expenseForm.elements.date.value)expenseForm.elements.date.value=today;
+}
+async function loadFinance(offset=0){
+  initializeFinanceDates();
+  const area=$("#financeResults");
+  area.innerHTML='<p role="status">Loading finance records…</p>';
+  const loading=$('[role="status"]',area);
+  try{
+    const params=new URLSearchParams(new FormData(financeFilter));
+    params.set("offset",String(offset));
+    const {summary,expenses,hasMore}=await api("/admin/finance?"+params);
+    if(!loading.isConnected||state.currentView!=="finance")return;
+    area.innerHTML='<div class="detail-grid">'+
+      [["Payments recorded",summary.paid],["Completed refunds",summary.refunded],["Recorded expenses",summary.expenses]].map(([label,value])=>
+        '<div class="detail-item"><small>'+label+'</small><b>'+money(value)+'</b></div>').join("")+'</div>'+
+      (expenses.length?'<div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th>Status</th></tr></thead><tbody>'+
+        expenses.map(row=>'<tr><td>'+escapeHtml(row.expense_date)+'</td><td>'+escapeHtml(row.description)+'</td><td>'+escapeHtml(row.category)+'</td><td>'+money(row.amount_minor)+'</td><td>'+
+          (row.voided_at?'Voided · '+escapeHtml(row.void_reason):
+            state.admin.role==="owner"?'<button class="row-action" data-void-expense="'+escapeHtml(row.id)+'">Void</button>':"Recorded")+
+          '</td></tr>').join("")+'</tbody></table></div>':'<p>No expenses in this date range.</p>')+
+      (offset?'<button class="row-action" data-finance-prev>Previous</button> ':"")+
+      (hasMore?'<button class="row-action" data-finance-next>Next</button>':"");
+    $("[data-finance-prev]",area)?.addEventListener("click",()=>void loadFinance(offset-50));
+    $("[data-finance-next]",area)?.addEventListener("click",()=>void loadFinance(offset+50));
+    area.querySelectorAll("[data-void-expense]").forEach(button=>button.onclick=async()=>{
+      const reason=window.prompt("Why are you voiding this expense?");
+      if(!reason)return;
+      button.disabled=true;
+      try{
+        await api("/admin/finance/expenses/"+encodeURIComponent(button.dataset.voidExpense),{method:"PATCH",body:JSON.stringify({reason})});
+        await loadFinance(offset);
+      }catch(error){notice(error.message);button.disabled=false;}
+    });
+  }catch(error){if(loading.isConnected)loading.textContent=error.message;}
+}
+financeFilter.addEventListener("submit",event=>{event.preventDefault();void loadFinance();});
+let pendingExpense;
+expenseForm.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const button=$("button",expenseForm), feedback=$("#expenseFeedback"), fields=new FormData(expenseForm);
+  const data={description:fields.get("description"),category:fields.get("category"),date:fields.get("date"),
+    amountMinor:Math.round(Number(fields.get("amount"))*100)};
+  const fingerprint=JSON.stringify(data);
+  if(pendingExpense?.fingerprint!==fingerprint)pendingExpense={fingerprint,id:crypto.randomUUID()};
+  button.disabled=true;
+  try{
+    await api("/admin/finance/expenses",{method:"POST",body:JSON.stringify({...data,id:pendingExpense.id})});
+    pendingExpense=null;
+    expenseForm.reset();
+    financeFilter.elements.from.value=data.date.slice(0,8)+"01";
+    financeFilter.elements.to.value=data.date;
+    feedback.textContent="Expense recorded.";
+    await loadFinance();
+  }catch(error){feedback.textContent=error.message;}
+  finally{button.disabled=false;}
+});
+
 async function loadActivity() {
   $("#activityRows").innerHTML='<tr><td colspan="4" class="empty-cell">Loading activity…</td></tr>';
   try {
@@ -371,6 +434,7 @@ async function enterAdmin(admin) {
   state.admin=admin; $("#adminEmail").textContent=admin.email; $("#adminRole").textContent=admin.role.toUpperCase();
   $('[data-view="support"]').hidden=!["owner","manager","support"].includes(admin.role);
   $('[data-view="content"]').hidden=!["owner","manager"].includes(admin.role);
+  $('[data-view="finance"]').hidden=!["owner","manager"].includes(admin.role);
   showLogin(false); setView("overview");
   try { await loadOverview(); } catch(e) { notice(e.message); }
 }

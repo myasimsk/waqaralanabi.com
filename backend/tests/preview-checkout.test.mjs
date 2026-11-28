@@ -367,6 +367,22 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const marked = await app.inject({ method: "PATCH", url: updateUrl, cookies: customerCookies });
       assert.equal(marked.statusCode, 200);
       assert.ok(marked.json().read_at);
+      const finance = (method, url, cookies, payload) => app.inject({ method, url, cookies, payload });
+      const period = "/admin/finance?from=2000-01-01&to=2099-12-31";
+      const expensePath = "/admin/finance/expenses";
+      const demoExpense = { id: randomUUID(), date: "2026-11-28", description: "Synthetic courier expense", category: "shipping", amountMinor: 12500 };
+      assert.equal((await finance("GET", period, customerCookies)).statusCode, 401);
+      assert.equal((await finance("POST", expensePath, adminCookies, demoExpense)).statusCode, 201);
+      assert.equal((await finance("POST", expensePath, adminCookies, demoExpense)).statusCode, 200);
+      assert.equal((await finance("POST", expensePath, adminCookies, { ...demoExpense, amountMinor: 13000 })).statusCode, 409);
+      const statement = await finance("GET", period, adminCookies);
+      assert.equal(statement.statusCode, 200, statement.body);
+      assert.equal(statement.json().summary.expenses, "12500");
+      assert.ok(BigInt(statement.json().summary.paid) > 0n);
+      assert.ok(BigInt(statement.json().summary.refunded) >= BigInt(refundItem.remainingMinor));
+      assert.equal(statement.json().expenses.length, 1);
+      assert.equal((await finance("PATCH", expensePath + "/" + demoExpense.id, adminCookies, { reason: "Synthetic correction" })).statusCode, 200);
+      assert.equal((await finance("GET", period, adminCookies)).json().summary.expenses, "0");
       const refundDetails = await db.query("SELECT status, refund_minor FROM order_return_requests WHERE id=$1", [refund.requestId]);
       assert.deepEqual(refundDetails.rows[0], { status: "completed", refund_minor: refundItem.remainingMinor });
     }

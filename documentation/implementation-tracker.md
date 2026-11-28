@@ -63,6 +63,12 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 - PostgreSQL-backed checks covered upload permissions, file signature mismatch, catalogue metadata, exact image readback and deletion.
 - Production object storage, image derivatives, reordering and bulk uploads remain open. Preview uploads use PostgreSQL and should use synthetic images only.
 
+## Preview finance increment
+
+- Owner and manager roles can review simulated payments and completed refunds, filter by Pakistan dates, and record categorized PKR expenses. Owners can void an expense with an audit reason.
+- PostgreSQL-backed checks verified read authorization, totals based on recorded transactions, duplicate submission handling, and expense voids.
+- This is an operational summary. Cost of goods, invoices, exports, supplier balances and full accounting remain open.
+
 ## Requirement register
 
 - **R** Act as the dedicated senior software engineering team, UI/UX design team, e-commerce specialist, cybersecurity specialist and quality assurance team for Waqar Al Anabi.
