@@ -99,20 +99,29 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
   app.post("/products", async (request, reply) => {
     const admin = await managerOnly(request, reply);
     if (!admin) return;
-    const parsed = productSchema.safeParse(request.body);
-    if (!parsed.success) return reply.code(400).send({ error: "INVALID_PRODUCT", details: parsed.error.flatten() });
+    const parsed = productSchema.extend({ variants: z.array(variantSchema).max(80).default([]) }).safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "INVALID_PRODUCT", message: "Check the product details, SKUs and stock quantities." });
     const p = parsed.data;
     try {
       const result = await db.query(
-        `INSERT INTO catalog_products (name, slug, description, category, price_minor, currency, image_url, image_urls, is_active)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-         RETURNING id, name, slug, category, price_minor, currency, is_active`,
-        [p.name,p.slug,p.description,p.category,p.priceMinor,p.currency.toUpperCase(),p.imageUrls[0] ?? p.imageUrl ?? null,p.imageUrls,p.isActive],
+        `WITH new_product AS (
+          INSERT INTO catalog_products (name, slug, description, category, price_minor, currency, image_url, image_urls, is_active)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+          RETURNING id, name, slug, category, price_minor, currency, is_active
+        ), new_variants AS (
+          INSERT INTO product_variants (product_id, sku, colour, size, stock_on_hand, low_stock_threshold)
+          SELECT p.id, v.sku, v.colour, v.size, v."stockOnHand", v."lowStockThreshold"
+          FROM new_product p CROSS JOIN jsonb_to_recordset($10::jsonb)
+            AS v(sku text, colour text, size text, "stockOnHand" integer, "lowStockThreshold" integer)
+          RETURNING id
+        )
+        SELECT p.*, (SELECT count(*)::int FROM new_variants) AS variant_count FROM new_product p`,
+        [p.name,p.slug,p.description,p.category,p.priceMinor,p.currency.toUpperCase(),p.imageUrls[0] ?? p.imageUrl ?? null,p.imageUrls,p.isActive,JSON.stringify(p.variants)],
       );
       return reply.code(201).send({ product: result.rows[0] });
     } catch (error) {
       if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
-        return reply.code(409).send({ error: "PRODUCT_SLUG_EXISTS", message: "A product with this slug already exists." });
+        return reply.code(409).send({ error: "DUPLICATE_PRODUCT_OR_VARIANT", message: "The product slug, a SKU, or a colour and size pair is already in use." });
       }
       throw error;
     }

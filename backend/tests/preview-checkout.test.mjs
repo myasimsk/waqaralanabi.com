@@ -126,6 +126,21 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const adminCookie = signIn.cookies.find((cookie) => cookie.name === "wa_admin_session");
       assert.ok(adminCookie?.httpOnly);
       const adminCookies = { [adminCookie.name]: adminCookie.value };
+      const newProduct = {
+        name: "Synthetic variant test", slug: "synthetic-variant-test", category: "Unisex", priceMinor: 12000,
+        variants: ["Black","Burgundy","Cream"].flatMap((colour) => ["S","M","L","XL"].map((size) => ({
+          colour, size, sku: "TEST-" + colour + "-" + size, stockOnHand: 9,
+        }))),
+      };
+      const createProduct = (payload) => app.inject({ method: "POST", url: "/admin/inventory/products", cookies: adminCookies, payload });
+      const createdProduct = await createProduct(newProduct);
+      assert.equal(createdProduct.statusCode, 201, createdProduct.body);
+      assert.equal(createdProduct.json().product.variant_count, 12);
+      const generatedVariants = await db.query("SELECT count(*)::int AS count, sum(stock_on_hand)::int AS stock FROM product_variants WHERE product_id=$1", [createdProduct.json().product.id]);
+      assert.deepEqual(generatedVariants.rows[0], { count: 12, stock: 108 });
+      assert.equal((await createProduct({ ...newProduct, slug: "duplicate-sku-test" })).statusCode, 409);
+      assert.equal((await db.query("SELECT id FROM catalog_products WHERE slug='duplicate-sku-test'")).rowCount, 0);
+
       const copy = (await app.inject("/storefront/content")).json().content;
       assert.equal(copy.firstLine, "Not made");
       const updateCopy = (cookies, payload) => app.inject({

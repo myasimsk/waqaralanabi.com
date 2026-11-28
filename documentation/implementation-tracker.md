@@ -73,7 +73,12 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 
 - Product photo uploads can be assigned to existing colours. Inventory flags colours without assigned uploads. Scoped photos replace the entire quick-view gallery when colour changes, and the bag uses the matching photo. Missing colours display a notice when scoped photos are in use.
 - Quick view includes a full-screen photo viewer with zoom controls and keyboard navigation. PostgreSQL tests verified colour validation and readback. Browser checks with synthetic catalogue responses verified colour switching, missing images, zoom and bag images at 320, 768 and 1440 pixels.
-- Unified creation, bulk variant editing, variant-level overrides, advanced touch gestures, high-resolution derivatives, and the complete hosted publication-to-checkout scenario remain open.
+- Unified media creation, bulk editing of existing variants, variant-level overrides, advanced touch gestures, high-resolution derivatives, and the complete hosted publication-to-checkout scenario remain open.
+
+## Product and variant creation increment
+
+- Add Product can generate editable SKU and stock rows from selected colours and sizes. A product and its generated variants save atomically, then the same inventory screen opens photo upload for the new product.
+- Isolated PostgreSQL tests verified 12 generated variants, starting stocks, and rollback of product creation on duplicate SKUs. Shared pricing uses the product price. Per-variant pricing, cost, and fully unified media drafting remain open.
 
 ## Requirement register
 
