@@ -43,7 +43,7 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 
 - The preview wishlist persists per customer. Saved pieces retain current price and stock availability, can be removed, and reopen the existing product options. Duplicate saves are safe.
 - PostgreSQL-backed checks verified authenticated writes, concurrent duplicate saves, availability, listing, and removal. The wishlist browser flow also passed at 320, 768, and 1440 pixels.
-- Membership tiers and descriptive benefits are configurable. Draft earning and redemption rates can be stored, with financial benefits disabled. Store-credit wallets and applying benefits remain open.
+- Membership tiers and descriptive benefits are configurable. Draft earning and redemption rates can be stored, with financial benefits disabled. Store-credit wallets, redemption and return settlement are implemented for simulation. Applying points-based benefits remains open.
 
 ## Storefront copy editor increment
 
@@ -1298,9 +1298,16 @@ My ideal outcome is that the website is fully prepared and only the following ex
 
 ## Launch Blockers
 
-- **Approval** WA Circle financial rules remain disabled. The owner must approve earning and redemption rates, credit rules and fraud controls before they can be activated. Store-credit wallets, credit redemption and refund-to-credit settlement still need implementation and checkout verification.
+- **Approval** WA Circle financial rules remain disabled. The owner must approve earning and redemption rates, credit rules and fraud controls before they can be activated. Wallet issuance and redemption are implemented and verified in isolated simulation. Hosted credit activation still requires explicit owner approval. No expiry policy is configured.
 - **External configuration** Set up official email and verify account verification and password recovery end to end. Card payments require the approved gateway and sandbox-to-production verification.
 - **External configuration** Deploy and validate durable production media storage and backups. Confirm the free-tier limits before moving any product media.
 - **External configuration** Confirm courier and supplier data sources before integrating their services. Manual courier and tracking entry is already implemented.
 - **QA** Validate WebKit and Firefox where tooling is available, test real touch devices, and complete keyboard, modal, accessibility and Core Web Vitals coverage.
 - **Implementation** Finish replacement reservation expiry, product editor and bulk inventory workflows, remaining Control Room modules and storefront enhancements before launch sign-off.
+
+## WA Circle store credit
+
+- Migration 025 adds a PKR wallet and transaction ledger. Wallet locks and idempotency constraints protect issuance, redemption, settlement and reversal. Owners manage credits from the customer record.
+- Customers can view their balance and history, apply credit at preview checkout and see the remaining amount payable. Unpaid cancellation restores the wallet in the same transaction as stock release. Completed returns restore the allocated wallet amount to the original wallet.
+- Owners can separately allow refund or exchange balances to settle as credit. The owner must select that outcome for the individual settlement. Cash refunds and return credit remain distinct in Finance.
+- Issuance and redemption require the preview-only environment switch, which defaults to false. Credits have no expiry under the current policy.

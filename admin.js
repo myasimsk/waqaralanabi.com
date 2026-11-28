@@ -273,12 +273,47 @@ async function loadCustomers() {
     $("#customerRows").querySelectorAll("[data-customer]").forEach(b=>b.addEventListener("click",()=>loadCustomerDetail(b.dataset.customer)));
   } catch(e) { $("#customerRows").innerHTML='<tr><td colspan="7" class="empty-cell">'+escapeHtml(e.message)+'</td></tr>'; }
 }
+async function loadCustomerWallet(panel,id,offset=0) {
+  panel.textContent="Loading store-credit wallet…";
+  const path="/admin/customers/"+encodeURIComponent(id)+"/store-credit";
+  try {
+    const wallet=await api(path+"?offset="+offset);
+    if(!panel.isConnected)return;
+    panel.innerHTML='<h3>Store credit</h3><p>Available: <b>'+money(wallet.balanceMinor)+'</b></p>'+
+      (wallet.entries.length?'<ul>'+wallet.entries.map(entry=>'<li>'+escapeHtml(entry.kind+' · '+entry.source)+' · '+money(entry.deltaMinor)+' · '+escapeHtml(date(entry.created_at))+(entry.order_number?' · '+escapeHtml(entry.order_number):'')+'<br>'+escapeHtml(entry.reason)+'</li>').join("")+'</ul>':'<p>No wallet transactions on this page.</p>')+
+      (offset?'<button type="button" class="row-action" data-credit-previous>Previous</button>':'')+
+      (wallet.hasMore?'<button type="button" class="row-action" data-credit-next>Next</button>':'')+
+      (wallet.enabled?'<form class="form-grid"><label>Action<select name="action"><option value="issue">Issue promotional credit</option><option value="add">Increase balance</option><option value="subtract">Reduce balance</option></select></label><label>Amount (PKR)<input type="number" name="amount" min="0.01" max="20000000" step="0.01" required></label><label>Reason<input name="reason" minlength="5" maxlength="500" required></label><button class="row-action" type="submit">Record adjustment</button><p role="status"></p></form>':'<p>Simulated credit issuance and redemption are disabled.</p>');
+    $("[data-credit-previous]",panel)?.addEventListener("click",()=>void loadCustomerWallet(panel,id,offset-50));
+    $("[data-credit-next]",panel)?.addEventListener("click",()=>void loadCustomerWallet(panel,id,offset+50));
+    let attempt;
+    $("form",panel)?.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const form=event.currentTarget, fields=new FormData(form), button=$("button[type=submit]",form), report=$("[role=status]",form);
+      const data={action:fields.get("action"),amountMinor:Math.round(Number(fields.get("amount"))*100),reason:String(fields.get("reason")).trim()};
+      const fingerprint=JSON.stringify(data);
+      if(!attempt||attempt.fingerprint!==fingerprint)attempt={fingerprint,id:crypto.randomUUID()};
+      button.disabled=true;
+      try {
+        await api(path,{method:"POST",body:JSON.stringify({...data,operationId:attempt.id})});
+        notice("Store-credit adjustment recorded.");
+        await loadCustomerWallet(panel,id);
+      }catch(error){report.textContent=error.message;button.disabled=false;}
+    });
+  }catch(error){panel.textContent=error.message;}
+}
 async function loadCustomerDetail(id) {
   const panel=$("#customerDetail"); panel.hidden=false; panel.innerHTML='<p class="empty-cell">Loading customer record…</p>';
   try {
     const data=await api("/admin/customers/"+encodeURIComponent(id));
     const c=data.customer;
     panel.innerHTML='<div class="detail-head"><div><p class="eyebrow">CUSTOMER RECORD</p><h3>'+escapeHtml(c.full_name)+'</h3><p>'+escapeHtml(c.email)+'</p></div><button class="detail-close" id="closeCustomerDetail">Close ×</button></div><div class="detail-grid"><div class="detail-item"><small>ACCOUNT STATUS</small><b>'+status(c.status)+'</b></div><div class="detail-item"><small>PHONE</small><b>'+escapeHtml(c.phone || "Not provided")+'</b></div><div class="detail-item"><small>MEMBER SINCE</small><b>'+escapeHtml(date(c.created_at))+'</b></div><div class="detail-item"><small>ORDERS</small><b>'+number(data.orders.length)+'</b></div><div class="detail-item"><small>LOYALTY BALANCE</small><b>'+number(data.loyalty && data.loyalty.points_balance)+' points</b></div><div class="detail-item"><small>EMAIL VERIFIED</small><b>'+escapeHtml(c.email_verified_at?"Yes":"No")+'</b></div></div><h3 style="margin:22px 0 10px">Recent orders</h3><div class="table-wrap"><table><thead><tr><th>ORDER</th><th>DATE</th><th>STATUS</th><th>TOTAL</th></tr></thead><tbody>'+(data.orders.length?data.orders.map(o=>'<tr><td>'+escapeHtml(o.order_number)+'</td><td>'+escapeHtml(date(o.placed_at))+'</td><td>'+status(o.status)+'</td><td>'+money(o.total_minor,o.currency)+'</td></tr>').join(""):'<tr><td colspan="4" class="empty-cell">No orders linked to this account.</td></tr>')+'</tbody></table></div>';
+    if(state.admin?.role==="owner"){
+      const wallet=document.createElement("section");
+      wallet.className="return-request";
+      panel.append(wallet);
+      void loadCustomerWallet(wallet,id);
+    }
     $("#closeCustomerDetail").addEventListener("click",()=>panel.hidden=true);
   } catch(e) { panel.innerHTML='<p class="empty-cell">'+escapeHtml(e.message)+'</p>'; }
 }
@@ -311,7 +346,7 @@ async function loadOrderDetail(orderNumber) {
         receiptActions+='<button class="row-action" id="approveTransfer" type="button">Approve payment</button><button class="row-action" id="rejectTransfer" type="button">Reject proof</button>';
       }
     }
-    panel.innerHTML='<div class="detail-head"><div><p class="eyebrow">ORDER DETAILS</p><h3>'+escapeHtml(o.order_number)+'</h3><p>'+escapeHtml(o.customer_name || o.customer_email || "Guest")+'</p></div><button class="detail-close" id="closeOrderDetail">Close ×</button></div><div class="detail-grid"><div class="detail-item"><small>ORDER STATUS</small><b>'+status(o.status)+'</b></div><div class="detail-item"><small>PAYMENT STATUS</small><b>'+status(o.payment_status)+'</b></div><div class="detail-item"><small>ORDER TOTAL</small><b>'+money(o.total_minor,o.currency)+'</b></div><div class="detail-item"><small>PAYMENT METHOD</small><b>'+escapeHtml(o.payment_method||"Not recorded")+'</b></div><div class="detail-item"><small>DELIVERY CHARGE</small><b>'+(o.shipping_quote_required?"To be confirmed":money(o.shipping_minor,o.currency))+'</b></div><div class="detail-item"><small>PLACED</small><b>'+escapeHtml(date(o.placed_at))+'</b></div></div><div class="order-payment-actions">'+receiptActions+'</div><div class="order-payment-actions"><p class="table-subline">'+(o.order_number.startsWith("WAT-")?"Simulated fulfilment · no shipment or payment collection":"Order fulfilment")+'</p>'+(o.status==="pending_payment"?'<button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="confirmed"?'<button class="row-action" data-order-status="processing" type="button">Mark processing</button><button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="processing"?'<button class="row-action" data-order-status="shipped" type="button">Mark shipped</button><button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="shipped"?'<button class="row-action" data-order-status="delivered" type="button">Mark delivered</button>':'<span class="table-subline">No further fulfilment actions.</span>')+'</div><h3 style="margin:22px 0 10px">Items</h3><div class="table-wrap"><table><thead><tr><th>PRODUCT</th><th>SKU</th><th>SIZE</th><th>COLOUR</th><th>QTY</th><th>LINE TOTAL</th></tr></thead><tbody>'+(data.items.length?data.items.map(i=>'<tr><td>'+escapeHtml(i.product_name_snapshot)+'</td><td>'+escapeHtml(i.sku_snapshot || "—")+'</td><td>'+escapeHtml(i.size_snapshot || "—")+'</td><td>'+escapeHtml(i.color_snapshot || "—")+'</td><td>'+number(i.quantity)+'</td><td>'+money(i.line_total_minor,o.currency)+'</td></tr>').join(""):'<tr><td colspan="6" class="empty-cell">No line items recorded.</td></tr>')+'</tbody></table></div>';
+    panel.innerHTML='<div class="detail-head"><div><p class="eyebrow">ORDER DETAILS</p><h3>'+escapeHtml(o.order_number)+'</h3><p>'+escapeHtml(o.customer_name || o.customer_email || "Guest")+'</p></div><button class="detail-close" id="closeOrderDetail">Close ×</button></div><div class="detail-grid"><div class="detail-item"><small>ORDER STATUS</small><b>'+status(o.status)+'</b></div><div class="detail-item"><small>PAYMENT STATUS</small><b>'+status(o.payment_status)+'</b></div><div class="detail-item"><small>AMOUNT PAYABLE</small><b>'+money(o.total_minor,o.currency)+'</b></div>'+(Number(o.store_credit_minor)>0?'<div class="detail-item"><small>STORE CREDIT APPLIED</small><b>'+money(o.store_credit_minor,o.currency)+'</b></div>':"")+'<div class="detail-item"><small>PAYMENT METHOD</small><b>'+escapeHtml(o.payment_method||"Not recorded")+'</b></div><div class="detail-item"><small>DELIVERY CHARGE</small><b>'+(o.shipping_quote_required?"To be confirmed":money(o.shipping_minor,o.currency))+'</b></div><div class="detail-item"><small>PLACED</small><b>'+escapeHtml(date(o.placed_at))+'</b></div></div><div class="order-payment-actions">'+receiptActions+'</div><div class="order-payment-actions"><p class="table-subline">'+(o.order_number.startsWith("WAT-")?"Simulated fulfilment · no shipment or payment collection":"Order fulfilment")+'</p>'+(o.status==="pending_payment"?'<button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="confirmed"?'<button class="row-action" data-order-status="processing" type="button">Mark processing</button><button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="processing"?'<button class="row-action" data-order-status="shipped" type="button">Mark shipped</button><button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="shipped"?'<button class="row-action" data-order-status="delivered" type="button">Mark delivered</button>':'<span class="table-subline">No further fulfilment actions.</span>')+'</div><h3 style="margin:22px 0 10px">Items</h3><div class="table-wrap"><table><thead><tr><th>PRODUCT</th><th>SKU</th><th>SIZE</th><th>COLOUR</th><th>QTY</th><th>LINE TOTAL</th></tr></thead><tbody>'+(data.items.length?data.items.map(i=>'<tr><td>'+escapeHtml(i.product_name_snapshot)+'</td><td>'+escapeHtml(i.sku_snapshot || "—")+'</td><td>'+escapeHtml(i.size_snapshot || "—")+'</td><td>'+escapeHtml(i.color_snapshot || "—")+'</td><td>'+number(i.quantity)+'</td><td>'+money(i.line_total_minor,o.currency)+'</td></tr>').join(""):'<tr><td colspan="6" class="empty-cell">No line items recorded.</td></tr>')+'</tbody></table></div>';
     if(o.status==="processing"){
       const dispatch=panel.querySelector('[data-order-status="shipped"]');
       if(dispatch){
@@ -361,12 +396,13 @@ async function loadReturns(){
   const panel=$("#returnRequests");
   panel.textContent="Loading requests…";
   try{
-    const {requests}=await api("/admin/returns");
+    const {requests,creditSettlement}=await api("/admin/returns");
     panel.innerHTML=requests.length?requests.map(item=>{
       const exchange=item.kind==="exchange";
       const editable=["owner","manager"].includes(state.admin?.role);
       const hasRefund=Number(item.refund_minor)>0;
       const owner=state.admin?.role==="owner";
+      const canSettleCredit=owner&&hasRefund&&(exchange?creditSettlement?.exchange_to_credit:creditSettlement?.refund_to_credit);
       const available={
         requested:["approve","decline"],approved:["receive"],
         received:item.inspection_passed===null?["inspect_pass","inspect_fail"]:
@@ -385,13 +421,14 @@ async function loadReturns(){
         (photos?'<h4>Item photos</h4><div class="return-photo-grid">'+photos+'</div>':'<p>No item photos submitted.</p>')+
         (replacements?'<h4>Replacement items</h4><ul>'+replacements+'</ul>':"")+
         (item.replacement_order_number?'<p>Replacement '+escapeHtml(item.replacement_order_number)+(item.replacement_status==="cancelled"?" · Cancelled. No payment due.":' · '+money(item.replacement_total_minor)+' total including '+money(item.shipping_minor)+' shipping.')+'</p>':"")+
-        (hasRefund?'<p>Refund amount: '+money(item.refund_minor)+'</p>':"")+
+        (Number(item.store_credit_issued_minor)>0?'<p>Issued to WA Circle: '+money(item.store_credit_issued_minor)+'</p>':hasRefund?'<p>Refund amount: '+money(item.refund_minor)+'</p>':"")+
         (item.inspected_at?'<p>Inspection '+(item.inspection_passed?"passed":"failed")+'.</p>':"")+
         (item.refund_authorized_at?'<p>Simulated refund authorized.</p>':"")+
         (item.admin_note?'<p>'+escapeHtml(item.admin_note)+'</p>':"")+
         (editable&&available.length?'<form data-return-review="'+escapeHtml(item.id)+'"><label>Action<select name="action">'+available.map(action=>'<option value="'+action+'">'+escapeHtml(labels[action])+'</option>').join("")+'</select></label>'+
           (exchange&&item.status==="requested"?'<label data-return-shipping>Exchange shipping charge (PKR)<input name="shipping" type="number" min="0" max="10000" step="0.01" required></label>':"")+
           (available.includes("inspect_pass")?'<label data-return-restock><input type="checkbox" name="restock"> Return all inspected items to sellable stock</label>':"")+
+          (canSettleCredit&&available.includes("complete")?'<label><input type="checkbox" name="settleAsCredit"> Settle as store credit with customer consent</label>':"")+
           '<label>Note for customer<input name="note" minlength="5" maxlength="500" required></label><button class="row-action" type="submit">Save review</button><p role="status"></p></form>':"")+'</article>';
     }).join(""):"<p>No return or exchange requests yet.</p>";
     panel.querySelectorAll("[data-return-review]").forEach(form=>{
@@ -408,7 +445,7 @@ async function loadReturns(){
         button.disabled=true;
         try{
           await api("/admin/returns/"+encodeURIComponent(form.dataset.returnReview),{method:"PATCH",body:JSON.stringify({
-            action:fields.get("action"),note:fields.get("note"),restock:fields.has("restock"),
+            action:fields.get("action"),note:fields.get("note"),restock:fields.has("restock"),settleAsCredit:fields.has("settleAsCredit"),
             shippingMinor:fields.has("shipping")?Math.round(Number(fields.get("shipping"))*100):undefined
           })});
           await loadReturns();
@@ -498,6 +535,8 @@ async function loadCircleSettings(){
     circleRows.replaceChildren();
     circleAdd.disabled=false;
     settings.tiers.forEach(addCircleTier);
+    circleForm.elements.refundToCredit.checked=settings.refundToCredit===true;
+    circleForm.elements.exchangeToCredit.checked=settings.exchangeToCredit===true;
     circleForm.elements.earnSpend.value=settings.earnSpendMinor==null?"":settings.earnSpendMinor/100;
     circleForm.elements.redeemValue.value=settings.redeemValueMinor==null?"":settings.redeemValueMinor/100;
     circleForm.dataset.revision=settings.revision;
@@ -518,6 +557,8 @@ circleForm.addEventListener("submit",async event=>{
   try{
     const updated=await api("/admin/circle",{method:"PATCH",body:JSON.stringify({
       tiers,revision:Number(circleForm.dataset.revision),
+      refundToCredit:circleForm.elements.refundToCredit.checked,
+      exchangeToCredit:circleForm.elements.exchangeToCredit.checked,
       earnSpendMinor:circleForm.elements.earnSpend.value===""?null:Math.round(circleForm.elements.earnSpend.valueAsNumber*100),
       redeemValueMinor:circleForm.elements.redeemValue.value===""?null:Math.round(circleForm.elements.redeemValue.valueAsNumber*100),
     })});
@@ -684,7 +725,7 @@ async function loadFinance(offset=0){
     const {summary,expenses,hasMore}=await api("/admin/finance?"+params);
     if(!loading.isConnected||state.currentView!=="finance")return;
     area.innerHTML='<div class="detail-grid">'+
-      [["Payments recorded",summary.paid],["Completed refunds",summary.refunded],["Recorded expenses",summary.expenses]].map(([label,value])=>
+      [["Payments recorded",summary.paid],["Simulated cash refunds",summary.refunded],["Returns settled in credit",summary.return_credit],["Recorded expenses",summary.expenses]].map(([label,value])=>
         '<div class="detail-item"><small>'+label+'</small><b>'+money(value)+'</b></div>').join("")+'</div>'+
       (expenses.length?'<div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th>Status</th></tr></thead><tbody>'+
         expenses.map(row=>'<tr><td>'+escapeHtml(row.expense_date)+'</td><td>'+escapeHtml(row.description)+'</td><td>'+escapeHtml(row.category)+'</td><td>'+money(row.amount_minor)+'</td><td>'+

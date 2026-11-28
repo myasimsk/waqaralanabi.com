@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { db } from "../db/pool.js";
 import { env } from "../config/env.js";
+import { creditEnabled, lockWallet, recordCredit, reverseOrderCredit } from "./store-credit.js";
 import { requireAdmin } from "./admin.js";
 
 const checkoutSchema = z.object({
@@ -17,6 +18,8 @@ const checkoutSchema = z.object({
   countryCode: z.literal("PK"),
   paymentMethod: z.enum(["cod","bank_transfer","card"]),
   idempotencyKey: z.string().uuid(),
+  useStoreCredit: z.literal(true).optional(),
+  expectedStoreCreditMinor: z.number().int().positive().max(2_000_000_000).optional(),
   previewClaimSecret: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   items: z.array(z.object({ variantId: z.string().uuid(), quantity: z.number().int().min(1).max(10) })).min(1).max(20),
 }).refine((value) => new Set(value.items.map((item) => item.variantId)).size === value.items.length, {
@@ -77,15 +80,22 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
       customerId = customer.rows[0]?.customer_id ?? null;
     }
 
+    if (input.useStoreCredit && !customerId) {
+      return reply.code(409).send({ message: "Store credit requires an eligible signed-in preview account." });
+    }
     const client = await db.connect();
     const accessToken = previewClaim ?? randomBytes(32).toString("hex");
-    const requestFingerprint = hash(JSON.stringify(previewClaim ? { ...input, previewClaimSecret: previewClaim } : input));
+    const requestFingerprint = hash(JSON.stringify({
+      ...input,
+      ...(previewClaim ? { previewClaimSecret: previewClaim } : {}),
+      ...(input.useStoreCredit ? { customerId } : {}),
+    }));
     try {
       await client.query("BEGIN");
       // Serialize requests sharing a key so simultaneous retries resolve to one order.
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [input.idempotencyKey]);
-      const prior = await client.query<{order_number:string;status:string;payment_status:string;total_minor:string;checkout_request_hash:string|null;checkout_token_hash:string|null}>(
-        "SELECT order_number,status,payment_status,total_minor::text,checkout_request_hash,checkout_token_hash FROM orders WHERE idempotency_key=$1",
+      const prior = await client.query<{order_number:string;status:string;payment_status:string;total_minor:string;subtotal_minor:string;store_credit_minor:string;payment_method:string;checkout_request_hash:string|null;checkout_token_hash:string|null}>(
+        "SELECT order_number,status,payment_status,total_minor::text,subtotal_minor::text,store_credit_minor::text,payment_method,checkout_request_hash,checkout_token_hash FROM orders WHERE idempotency_key=$1",
         [input.idempotencyKey],
       );
       if (prior.rowCount) {
@@ -95,13 +105,17 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
         }
         const existing = prior.rows[0]!;
         return reply.code(200).send({
-          order:{orderNumber:existing.order_number,status:existing.status,paymentStatus:existing.payment_status,totalMinor:existing.total_minor,currency:"PKR"},
+          order:{orderNumber:existing.order_number,status:existing.status,paymentStatus:existing.payment_status,totalMinor:existing.total_minor,subtotalMinor:existing.subtotal_minor,storeCreditMinor:existing.store_credit_minor,paymentMethod:existing.payment_method,currency:"PKR"},
           reused:true,
           previewClaimAccepted: Boolean(previewClaim && existing.checkout_token_hash === hash(previewClaim)),
           message:"This checkout request was already recorded. Use the original order confirmation.",
         });
       }
 
+      if (input.useStoreCredit && !creditEnabled) {
+        await client.query("ROLLBACK");
+        return reply.code(409).send({ message: "Simulated store credit is disabled." });
+      }
       const ids = input.items.map((item) => item.variantId);
       const variants = await client.query<{
         id:string; product_id:string; sku:string; colour:string; size:string; stock_on_hand:number;
@@ -139,7 +153,17 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
       }
 
       const number = orderNumber(preview);
-      const method = input.paymentMethod;
+      let credit = 0;
+      if (input.useStoreCredit && customerId) {
+        const available = await lockWallet(client, customerId);
+        credit = Number(available < BigInt(subtotal) ? available : BigInt(subtotal));
+        if (!credit || input.expectedStoreCreditMinor !== credit) {
+          await client.query("ROLLBACK");
+          return reply.code(409).send({ error: "STORE_CREDIT_CHANGED", message: "The available credit or order total changed. Review the updated total before trying again." });
+        }
+      }
+      const due = subtotal - credit;
+      const method = credit && due === 0 ? "cod" : input.paymentMethod;
       const status = method === "cod" ? "confirmed" : "pending_payment";
       const address = preview ? {
         recipientName: "Preview Test Customer", phone: "03000000000",
@@ -153,10 +177,10 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
       const inserted = await client.query(
         `INSERT INTO orders
           (order_number,customer_id,guest_email,currency,subtotal_minor,discount_minor,shipping_minor,tax_minor,total_minor,
-           status,payment_status,shipping_address_snapshot,payment_method,shipping_quote_required,checkout_token_hash,idempotency_key,checkout_request_hash)
-         VALUES ($1,$2,$3,'PKR',$4,0,0,0,$4,$5,'pending',$6::jsonb,$7,false,$8,$9,$10)
+           status,payment_status,shipping_address_snapshot,payment_method,shipping_quote_required,checkout_token_hash,idempotency_key,checkout_request_hash,store_credit_minor)
+         VALUES ($1,$2,$3,'PKR',$4,0,0,0,$11,$5,'pending',$6::jsonb,$7,false,$8,$9,$10,$12)
          RETURNING id,order_number,status,payment_status,total_minor::text`,
-        [number,customerId,input.email.toLowerCase(),subtotal,status,JSON.stringify(address),method,hash(accessToken),input.idempotencyKey,requestFingerprint],
+        [number,customerId,input.email.toLowerCase(),subtotal,status,JSON.stringify(address),method,hash(accessToken),input.idempotencyKey,requestFingerprint,due,credit],
       );
       const order = inserted.rows[0]!;
       for (const item of input.items) {
@@ -169,15 +193,21 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
         );
         await client.query("UPDATE product_variants SET reserved_quantity=reserved_quantity+$1,updated_at=now() WHERE id=$2",[item.quantity,variant.id]);
       }
+      if (credit && customerId) {
+        await recordCredit(client, {
+          customerId, delta: -BigInt(credit), kind: "redeemed", source: "checkout",
+          reason: "Applied at checkout", orderId: order.id,
+        });
+      }
       const provider = method;
       await client.query(
         "INSERT INTO payments (order_id,provider,amount_minor,currency,status,idempotency_key) VALUES ($1,$2,$3,'PKR','pending',$4)",
-        [order.id,provider,subtotal,input.idempotencyKey],
+        [order.id,provider,due,input.idempotencyKey],
       );
       await client.query("COMMIT");
       return reply.code(201).send({
         testOnly: preview,
-        order:{orderNumber:order.order_number,status:order.status,paymentStatus:order.payment_status,totalMinor:order.total_minor,currency:"PKR",paymentMethod:method},
+        order:{orderNumber:order.order_number,status:order.status,paymentStatus:order.payment_status,totalMinor:order.total_minor,subtotalMinor:String(subtotal),storeCreditMinor:String(credit),currency:"PKR",paymentMethod:method},
         ...(previewClaim ? { previewClaimAccepted: true } : { accessToken }),
         shipping:{quoteRequired:false,chargeMinor:0,message:preview ? "Test order only. No delivery or payment will occur." : "Free shipping within Pakistan. No delivery fee will be added to this order."},
         payment:{
@@ -198,8 +228,8 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
     } catch (error) {
       await client.query("ROLLBACK").catch(()=>undefined);
       if (typeof error==="object" && error!==null && "code" in error && error.code==="23505") {
-        const existing = await db.query<{order_number:string;status:string;payment_status:string;total_minor:string;checkout_request_hash:string|null;checkout_token_hash:string|null}>(
-          "SELECT order_number,status,payment_status,total_minor::text,checkout_request_hash,checkout_token_hash FROM orders WHERE idempotency_key=$1",
+        const existing = await db.query<{order_number:string;status:string;payment_status:string;total_minor:string;subtotal_minor:string;store_credit_minor:string;payment_method:string;checkout_request_hash:string|null;checkout_token_hash:string|null}>(
+          "SELECT order_number,status,payment_status,total_minor::text,subtotal_minor::text,store_credit_minor::text,payment_method,checkout_request_hash,checkout_token_hash FROM orders WHERE idempotency_key=$1",
           [input.idempotencyKey],
         ).catch(() => ({ rows: [], rowCount: 0 } as any));
         if (existing.rowCount) {
@@ -208,7 +238,7 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
             return reply.code(409).send({error:"IDEMPOTENCY_KEY_REUSED",message:"This checkout key has already been used for different order details."});
           }
           return reply.code(200).send({
-            order:{orderNumber:prior.order_number,status:prior.status,paymentStatus:prior.payment_status,totalMinor:prior.total_minor,currency:"PKR"},
+            order:{orderNumber:prior.order_number,status:prior.status,paymentStatus:prior.payment_status,totalMinor:prior.total_minor,subtotalMinor:prior.subtotal_minor,storeCreditMinor:prior.store_credit_minor,paymentMethod:prior.payment_method,currency:"PKR"},
             reused:true,
             previewClaimAccepted: Boolean(previewClaim && prior.checkout_token_hash === hash(previewClaim)),
             message:"This checkout request was already recorded. Use the original order confirmation.",
@@ -419,6 +449,13 @@ export async function orderAdminRoutes(app: FastifyInstance): Promise<void> {
         const expectedCount=Number(expected.rows[0]?.total??0);
         if(Number(expected.rows[0]?.linked??0)!==expectedCount || released.rowCount!==expectedCount){
           await client.query("ROLLBACK");return reply.code(409).send({error:"INVENTORY_RESERVATION_MISMATCH",message:"Stock reservation could not be safely released. Please contact technical support."});
+        }
+      }
+      if (next === "cancelled" && env.PREVIEW_CHECKOUT_ENABLED) {
+        const restored = await reverseOrderCredit(client, order.id, admin.id);
+        if (restored) {
+          await client.query("UPDATE payments SET status='failed' WHERE order_id=$1 AND status='pending'", [order.id]);
+          await client.query("UPDATE orders SET payment_status='failed' WHERE id=$1", [order.id]);
         }
       }
       if(next==="shipped" && order.payment_method==="cod"){

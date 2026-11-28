@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { db } from "../db/pool.js";
 import { requireCustomer } from "./account.js";
+import { creditEnabled, lockWallet, recordCredit } from "./store-credit.js";
 import { requireAdmin } from "./admin.js";
 
 const selection = z.object({ id: z.string().uuid(), quantity: z.number().int().min(1).max(10) });
@@ -32,6 +33,7 @@ const reviewSchema = z.object({
   note: z.string().trim().min(5).max(500),
   shippingMinor: z.number().int().min(0).max(1_000_000).optional(),
   restock: z.boolean().default(false),
+  settleAsCredit: z.boolean().default(false),
 });
 
 type ReturnableItem = {
@@ -43,6 +45,7 @@ type ReturnableItem = {
   lineMinor: string;
   remainingQuantity: number;
   remainingMinor: string;
+  remainingWalletMinor: string;
 };
 
 type Replacement = {
@@ -76,7 +79,7 @@ type ReturnRequest = {
 const returnableItems = `
   WITH priced AS (
     SELECT i.*, SUM(i.line_total_minor) OVER (PARTITION BY i.order_id ORDER BY i.id) AS running,
-           o.subtotal_minor, LEAST(o.discount_minor, o.subtotal_minor) AS discount
+           o.subtotal_minor, LEAST(o.discount_minor + o.store_credit_minor, o.subtotal_minor) AS discount, o.store_credit_minor
     FROM order_items i JOIN orders o ON o.id=i.order_id
     WHERE o.customer_id=$1 AND ($2::uuid IS NULL OR o.id=$2)
       AND o.status='delivered' AND o.payment_status='paid'
@@ -89,10 +92,13 @@ const returnableItems = `
     (i.line_total_minor
       - COALESCE(floor(i.running*i.discount/NULLIF(i.subtotal_minor,0)),0)
       + COALESCE(floor((i.running-i.line_total_minor)*i.discount/NULLIF(i.subtotal_minor,0)),0)
-      - COALESCE(a.credit,0))::bigint AS "remainingMinor"
+      - COALESCE(a.credit,0))::bigint AS "remainingMinor",
+    (COALESCE(floor(i.running*i.store_credit_minor/NULLIF(i.subtotal_minor,0)),0)
+      - COALESCE(floor((i.running-i.line_total_minor)*i.store_credit_minor/NULLIF(i.subtotal_minor,0)),0)
+      - COALESCE(a.wallet,0))::bigint AS "remainingWalletMinor"
   FROM priced i
   LEFT JOIN LATERAL (
-    SELECT SUM(l.quantity) AS quantity, SUM(l.credit_minor) AS credit
+    SELECT SUM(l.quantity) AS quantity, SUM(l.credit_minor) AS credit, SUM(l.wallet_restore_minor) AS wallet
     FROM order_return_items l JOIN order_return_requests r ON r.id=l.request_id
     WHERE l.order_item_id=i.id AND r.status<>'declined'
   ) a ON true
@@ -108,7 +114,7 @@ function decodePhoto(photo: z.infer<typeof photoSchema>) {
 }
 
 const requestsQuery = `
-  SELECT r.id, r.kind, r.status, r.reason, r.credit_minor, r.shipping_minor, r.refund_minor,
+  SELECT r.id, r.kind, r.status, r.reason, r.credit_minor, r.shipping_minor, r.refund_minor, r.store_credit_issued_minor,
     r.created_at, r.updated_at, r.admin_note, r.received_at, r.inspected_at, r.inspection_passed,
     r.refund_authorized_at, r.completed_at, o.order_number, replacement.order_number AS replacement_order_number,
     replacement.total_minor AS replacement_total_minor, replacement.status AS replacement_status, r.replacement_items,
@@ -181,7 +187,8 @@ export async function customerReturnRoutes(app: FastifyInstance) {
         const item = items.rows.find((row) => row.id === line.id);
         if (!item || line.quantity > item.remainingQuantity) return [];
         const credit = BigInt(item.remainingMinor) * BigInt(line.quantity) / BigInt(item.remainingQuantity);
-        return [{ ...line, credit }];
+        const wallet = BigInt(item.remainingWalletMinor) * BigInt(line.quantity) / BigInt(item.remainingQuantity);
+        return [{ ...line, credit, wallet }];
       });
       if (claims.length !== input.items.length) {
         await rollback(client);
@@ -213,8 +220,8 @@ export async function customerReturnRoutes(app: FastifyInstance) {
         [input.requestId, customer, input.orderId, input.kind, input.reason, creditMinor.toString(), JSON.stringify(replacement)],
       );
       for (const claim of claims) {
-        await client.query("INSERT INTO order_return_items (request_id,order_item_id,quantity,credit_minor) VALUES ($1,$2,$3,$4)",
-          [input.requestId, claim.id, claim.quantity, claim.credit.toString()]);
+        await client.query("INSERT INTO order_return_items (request_id,order_item_id,quantity,credit_minor,wallet_restore_minor) VALUES ($1,$2,$3,$4,$5)",
+          [input.requestId, claim.id, claim.quantity, claim.credit.toString(), claim.wallet.toString()]);
       }
       for (const photo of photos) {
         await client.query(
@@ -274,7 +281,10 @@ export async function adminReturnRoutes(app: FastifyInstance) {
     const admin = await requireAdmin(request, reply);
     if (!admin) return;
     if (!["owner", "manager", "support"].includes(admin.role)) return reply.code(403).send({ message: "Returns access is restricted." });
-    return { requests: (await db.query(requestsQuery, [null])).rows };
+    const rules = creditEnabled && admin.role === "owner"
+      ? (await db.query("SELECT refund_to_credit,exchange_to_credit FROM circle_membership_settings WHERE id")).rows[0]
+      : null;
+    return { requests: (await db.query(requestsQuery, [null])).rows, creditSettlement: rules };
   });
 
   app.get<{ Params: { id: string; photoId: string } }>("/:id/photos/:photoId", async (request, reply) => {
@@ -298,7 +308,7 @@ export async function adminReturnRoutes(app: FastifyInstance) {
     const id = z.string().uuid().safeParse(request.params.id);
     const parsed = reviewSchema.safeParse(request.body);
     if (!id.success || !parsed.success) return reply.code(400).send({ message: "Enter a valid review note and shipping amount." });
-    const { action, note, shippingMinor, restock } = parsed.data;
+    const { action, note, shippingMinor, restock, settleAsCredit } = parsed.data;
     const client = await db.connect();
     try {
       await client.query("BEGIN");
@@ -399,10 +409,39 @@ export async function adminReturnRoutes(app: FastifyInstance) {
           return reply.code(409).send({ message: "Replacement stock has changed. Decline the request or wait for stock before approving." });
         }
       }
+      let issued = 0n;
+      let restored = 0n;
+      if (settleAsCredit) {
+        const rules = (await client.query(
+          "SELECT refund_to_credit,exchange_to_credit FROM circle_membership_settings WHERE id FOR SHARE",
+        )).rows[0];
+        if (!creditEnabled || admin.role !== "owner" || action !== "complete" || !hasRefund ||
+            !(record.kind === "refund" ? rules?.refund_to_credit : rules?.exchange_to_credit)) {
+          await rollback(client);
+          return reply.code(409).send({ message: "Credit settlement is unavailable for this request." });
+        }
+        issued = BigInt(record.refund_minor!);
+      }
+      if (action === "complete") {
+        const allocation = (await client.query(
+          "SELECT COALESCE(sum(wallet_restore_minor),0)::text AS amount FROM order_return_items WHERE request_id=$1", [record.id],
+        )).rows[0];
+        restored = BigInt(allocation.amount);
+        if (restored || issued) await lockWallet(client, record.customer_id);
+        if (restored) await recordCredit(client, {
+          customerId: record.customer_id, delta: restored, kind: "reversed", source: "checkout",
+          reason: "Store credit restored on returned items", returnId: record.id, adminId: admin.id,
+        });
+        if (issued) await recordCredit(client, {
+          customerId: record.customer_id, delta: issued, kind: "issued", source: record.kind,
+          reason: "Approved " + record.kind + " settled as store credit", returnId: record.id, adminId: admin.id,
+        });
+      }
       await client.query(
         `UPDATE order_return_requests SET status=$2, admin_note=$3,
           replacement_order_id=COALESCE($4,replacement_order_id), shipping_minor=COALESCE($5,shipping_minor),
-          refund_minor=CASE WHEN $7='inspect_fail' THEN NULL ELSE COALESCE($6,refund_minor) END,
+          refund_minor=CASE WHEN $7='inspect_fail' THEN NULL WHEN $9::bigint>0 THEN 0 ELSE COALESCE($6,refund_minor) END,
+          store_credit_issued_minor=store_credit_issued_minor+$9::bigint,
           received_at=CASE WHEN $7='receive' THEN now() ELSE received_at END,
           inspected_at=CASE WHEN $7 IN ('inspect_pass','inspect_fail') THEN now() ELSE inspected_at END,
           inspection_passed=CASE WHEN $7='inspect_pass' THEN true WHEN $7='inspect_fail' THEN false ELSE inspection_passed END,
@@ -411,11 +450,11 @@ export async function adminReturnRoutes(app: FastifyInstance) {
           completed_at=CASE WHEN $7='complete' THEN now() ELSE completed_at END,
           updated_at=now() WHERE id=$1`,
         [record.id, status, note, replacement?.orderId ?? null, replacement ? shippingMinor : null,
-          replacement?.unusedCredit.toString() ?? (record.kind === "refund" ? record.credit_minor : null), action, admin.id],
+          replacement?.unusedCredit.toString() ?? (record.kind === "refund" ? record.credit_minor : null), action, admin.id, issued.toString()],
       );
       await client.query(
         "INSERT INTO admin_audit_logs (admin_user_id,action,entity_type,entity_id,reason,metadata) VALUES ($1,$2,'order_return_request',$3,$4,$5)",
-        [admin.id, "return." + action, record.id, note, JSON.stringify({ status, restocked: restock, cancelledReplacementId: action === "inspect_fail" ? record.replacement_order_id : null })],
+        [admin.id, "return." + action, record.id, note, JSON.stringify({ status, restocked: restock, issuedCreditMinor: issued.toString(), restoredCreditMinor: restored.toString(), cancelledReplacementId: action === "inspect_fail" ? record.replacement_order_id : null })],
       );
       await client.query("COMMIT");
       return { status, replacementOrderId: replacement?.orderId ?? record.replacement_order_id, testOnly: true };

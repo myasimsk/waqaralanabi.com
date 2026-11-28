@@ -273,7 +273,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     const { search = "", status, limit, offset } = parsed.data;
     const pattern = `%${search}%`;
     const result = await db.query(
-      `SELECT o.id, o.order_number, o.currency, o.total_minor, o.status, o.payment_status, o.placed_at,
+      `SELECT o.id, o.order_number, o.currency, o.total_minor, o.store_credit_minor, o.status, o.payment_status, o.placed_at,
               COALESCE(c.email, o.guest_email) AS customer_email,
               COALESCE(c.full_name, '') AS customer_name
          FROM orders o LEFT JOIN customers c ON c.id = o.customer_id

@@ -17,6 +17,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
     DATABASE_URL: database.toString(),
     DATABASE_SSL: "false",
     PREVIEW_CHECKOUT_ENABLED: "true",
+    PREVIEW_STORE_CREDIT_ENABLED: "true",
     COMMERCE_LAUNCH_READY: "false",
     STOREFRONT_ORIGIN: "https://waqar-al-anabi-preview.pages.dev",
     LOG_LEVEL: "error",
@@ -538,6 +539,119 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal((await finance("GET", period, adminCookies)).json().summary.expenses, "0");
       const refundDetails = await db.query("SELECT status, refund_minor FROM order_return_requests WHERE id=$1", [refund.requestId]);
       assert.deepEqual(refundDetails.rows[0], { status: "completed", refund_minor: filed.json().creditMinor });
+
+      // Wallet issuance, simultaneous checkout, order views and cancellation reversal.
+      const customerId = (await db.query("SELECT id FROM customers WHERE email=$1", [fixture.email])).rows[0].id;
+      const adminWalletPath = "/admin/customers/" + customerId + "/store-credit";
+      const customerWallet = (cookies = customerCookies) => app.inject({ url: "/account/store-credit", cookies, remoteAddress: "192.0.2.70" });
+      const adjust = (adjustment, cookies = adminCookies) => app.inject({
+        method: "POST", url: adminWalletPath, cookies, remoteAddress: "192.0.2.70", payload: adjustment,
+      });
+      const issue = { operationId: randomUUID(), action: "issue", amountMinor: 10000, reason: "Synthetic wallet test promotion" };
+      assert.equal((await customerWallet({})).statusCode, 401);
+      assert.equal((await adjust(issue, customerCookies)).statusCode, 401);
+      assert.equal((await adjust(issue)).statusCode, 201);
+      assert.equal((await adjust(issue)).statusCode, 200);
+      assert.equal((await adjust({ ...issue, amountMinor: 9999 })).statusCode, 409);
+      assert.equal((await adjust({ ...issue, operationId: randomUUID(), action: "subtract", amountMinor: 10001 })).statusCode, 409);
+      assert.equal((await customerWallet(secondCookies)).json().balanceMinor, "0");
+      assert.equal((await customerWallet()).json().balanceMinor, "10000");
+
+      const redemption = { ...payload, idempotencyKey: randomUUID(), useStoreCredit: true, expectedStoreCreditMinor: 10000 };
+      const spend = (purchase, cookies = customerCookies) => app.inject({
+        method: "POST", url: "/checkout/orders", cookies, remoteAddress: "192.0.2.71", payload: purchase,
+      });
+      assert.equal((await spend(redemption, {})).statusCode, 409);
+      const attempts = [redemption, { ...redemption, idempotencyKey: randomUUID() }];
+      const outcomes = await Promise.all(attempts.map(purchase => spend(purchase)));
+      assert.deepEqual(outcomes.map(result => result.statusCode).sort(), [201,409]);
+      const winnerIndex = outcomes.findIndex(result => result.statusCode === 201);
+      const confirmation = outcomes[winnerIndex].json().order;
+      assert.equal(confirmation.storeCreditMinor, "10000");
+      assert.equal(Number(confirmation.totalMinor), Number(confirmation.subtotalMinor) - 10000);
+      const replay = await spend(attempts[winnerIndex]);
+      assert.equal(replay.statusCode, 200);
+      assert.equal(replay.json().order.orderNumber, confirmation.orderNumber);
+      assert.equal(replay.json().order.storeCreditMinor, "10000");
+      const readOrder = (path, cookies) => app.inject({ url: path + confirmation.orderNumber, cookies, remoteAddress: "192.0.2.70" });
+      const accountOrder = (await readOrder("/account/orders/", customerCookies)).json().order;
+      assert.equal(accountOrder.store_credit_minor, "10000");
+      const ownerOrder = (await readOrder("/admin/orders/", adminCookies)).json();
+      assert.equal(ownerOrder.payments[0].amount_minor, confirmation.totalMinor);
+      assert.equal((await customerWallet()).json().balanceMinor, "0");
+      const cancel = () => app.inject({
+        method:"PATCH",url:"/admin/orders/"+confirmation.orderNumber+"/status",cookies:adminCookies,
+        remoteAddress:"192.0.2.70",payload:{status:"cancelled",reason:"Synthetic credit reversal"},
+      });
+      assert.equal((await cancel()).statusCode, 200);
+      assert.equal((await cancel()).statusCode, 409);
+      const wallet = (await customerWallet()).json();
+      assert.equal(wallet.balanceMinor, "10000");
+      assert.deepEqual(wallet.entries.map(entry => entry.kind), ["reversed","redeemed","issued"]);
+      const ownerWallet = await app.inject({url: adminWalletPath, cookies: adminCookies, remoteAddress:"192.0.2.70"});
+      assert.deepEqual(ownerWallet.json(), wallet);
+      const audit = await db.query("SELECT action FROM admin_audit_logs WHERE entity_id=$1 AND action='store_credit.issue'", [customerId]);
+      assert.equal(audit.rowCount, 1);
+
+      const creditRefund = { ...refund, requestId: randomUUID() };
+      const creditRequest = await app.inject({method:"POST",url:"/account/returns",cookies:customerCookies,remoteAddress:"192.0.2.72",payload:creditRefund});
+      assert.equal(creditRequest.statusCode, 201, creditRequest.body);
+      for (const action of ["approve","receive","inspect_pass","authorize_refund"]) {
+        const result = await operate(creditRefund.requestId, action);
+        assert.equal(result.statusCode, 200, result.body);
+      }
+      const settle = () => app.inject({
+        method:"PATCH",url:"/admin/returns/"+creditRefund.requestId,cookies:adminCookies,remoteAddress:"192.0.2.72",
+        payload:{action:"complete",settleAsCredit:true,note:"Synthetic customer agreed to credit"},
+      });
+      assert.equal((await settle()).statusCode, 409);
+      const settings = (await circleSettings("GET", adminCookies)).json();
+      const enabledSettlement = await circleSettings("PATCH", adminCookies, { ...settings, refundToCredit: true });
+      assert.equal(enabledSettlement.statusCode, 200, enabledSettlement.body);
+      assert.equal((await settle()).statusCode, 200);
+      assert.equal((await settle()).statusCode, 409);
+      const refundMinor = creditRequest.json().creditMinor;
+      const afterRefund = (await customerWallet()).json();
+      assert.equal(afterRefund.balanceMinor, (10000n + BigInt(refundMinor)).toString());
+      assert.equal(afterRefund.entries[0].source, "refund");
+      const afterStatement = await app.inject({url:period,cookies:adminCookies,remoteAddress:"192.0.2.70"});
+      assert.equal(afterStatement.json().summary.return_credit, refundMinor);
+      assert.equal(afterStatement.json().summary.refunded, statement.json().summary.refunded);
+
+      const topUp = await adjust({ ...issue, operationId:randomUUID(), amountMinor:Number(confirmation.subtotalMinor) });
+      assert.equal(topUp.statusCode, 201, topUp.body);
+      const fundedBalance = (await customerWallet()).json().balanceMinor;
+      const covered = await spend({
+        ...redemption, idempotencyKey:randomUUID(), paymentMethod:"bank_transfer",
+        expectedStoreCreditMinor:Number(confirmation.subtotalMinor),
+      });
+      assert.equal(covered.statusCode, 201, covered.body);
+      assert.equal(covered.json().order.totalMinor, "0");
+      assert.equal(covered.json().payment.bankInstructionsAvailable, false);
+      const coveredNumber = covered.json().order.orderNumber;
+      for (const status of ["processing", "shipped", "delivered"]) {
+        const result = await app.inject({method:"PATCH",url:"/admin/orders/"+coveredNumber+"/status",
+          cookies:adminCookies,remoteAddress:"192.0.2.73",payload:{status,reason:"Synthetic fully credited order"}});
+        assert.equal(result.statusCode, 200, result.body);
+      }
+      const eligibleCovered = (await app.inject({url:"/account/returns",cookies:customerCookies,remoteAddress:"192.0.2.73"}))
+        .json().orders.find(item => item.order_number === coveredNumber);
+      const restoreRequest = { ...refund, requestId:randomUUID(), orderId:eligibleCovered.id,
+        items:[{ id:eligibleCovered.items[0].id, quantity:1, photos:[pair] }] };
+      const filedRestoration = await app.inject({method:"POST",url:"/account/returns",cookies:customerCookies,
+        remoteAddress:"192.0.2.73",payload:restoreRequest});
+      assert.equal(filedRestoration.statusCode, 201, filedRestoration.body);
+      assert.equal(filedRestoration.json().creditMinor, "0");
+      for (const action of ["approve", "receive", "inspect_pass", "complete"]) {
+        const result = await operate(restoreRequest.requestId, action);
+        assert.equal(result.statusCode, 200, result.body);
+      }
+      const restored = (await customerWallet()).json();
+      assert.equal(restored.balanceMinor, fundedBalance);
+      assert.equal(restored.entries[0].kind, "reversed");
+      assert.equal(restored.entries[0].deltaMinor, confirmation.subtotalMinor);
+
+
     }
   } finally {
     await app.close();

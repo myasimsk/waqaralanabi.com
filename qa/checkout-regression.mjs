@@ -15,7 +15,9 @@ const product = {
   category: "Men", price_minor: "650000",
   variants: [{ id: "variant-one", colour: "Burgundy", size: "M", available: true, price_minor: "625000" }],
 };
-const response = { previewClaimAccepted:true, order: { orderNumber: "WAT-QA-123", totalMinor: 625000 } };
+const walletTest = process.env.WA_TEST_STORE_CREDIT === "1";
+const response = { previewClaimAccepted:true, order: { orderNumber:"WAT-QA-123", subtotalMinor:625000,
+  totalMinor:walletTest?615000:625000, storeCreditMinor:walletTest?10000:0 } };
 const mime = { html: "text/html", js: "application/javascript", css: "text/css" };
 
 try {
@@ -34,6 +36,9 @@ try {
         await pending;
         if (rejectConnection) return route.fulfill({ status: 503, json: {} });
         return route.fulfill({ json: { previewOrdersEnabled: true } });
+      }
+      if (url.pathname === "/api/account/store-credit") {
+        return route.fulfill({ json: { enabled:walletTest, balanceMinor:submissions.length?"0":"10000" } });
       }
       if (url.pathname === "/api/catalog") return route.fulfill({ json: { products: [product] } });
       if (url.pathname === "/api/checkout/orders") {
@@ -61,6 +66,8 @@ try {
     await page.locator("#checkoutButton").press("Enter");
     const form = page.locator("#waCheckoutForm");
     await form.waitFor({ state: "visible" });
+    if (walletTest) await page.getByRole("checkbox", { name:/Use simulated store credit/ }).check();
+    else assert.equal(await page.getByRole("checkbox", { name:/Use simulated store credit/ }).count(), 0);
     await page.locator("#waPlaceOrder").press("Enter");
     assert.equal(submissions.length, 0, "Missing required fields must not submit");
     for (const [name, value] of Object.entries({ fullName:"Synthetic QA", email:"checkout-qa@example.test",
@@ -73,6 +80,12 @@ try {
     await page.getByText("WAT-QA-123", { exact: true }).waitFor();
     assert.equal(submissions.length, 2);
     assert.equal(submissions[0].idempotencyKey, submissions[1].idempotencyKey);
+    if(walletTest){
+      assert.equal(submissions[0].expectedStoreCreditMinor,10000);
+      assert.equal(submissions[1].useStoreCredit,true);
+      await page.getByText("Remaining simulated payment",{exact:true}).waitFor();
+      await page.getByText("Store credit applied",{exact:true}).waitFor();
+    }
     assert.match(submissions[0].previewClaimSecret, /^[0-9a-f]{64}$/);
     assert.equal(submissions[0].previewClaimSecret, submissions[1].previewClaimSecret);
     await page.getByRole("button",{name:"Create preview account",exact:true}).waitFor();

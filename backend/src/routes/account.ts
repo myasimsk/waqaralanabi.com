@@ -96,7 +96,7 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
     const [orders, count] = await Promise.all([
       db.query(
         `SELECT o.id, o.order_number, o.currency, o.subtotal_minor,
-                o.discount_minor, o.shipping_minor, o.tax_minor, o.total_minor,
+                o.discount_minor, o.store_credit_minor, o.shipping_minor, o.tax_minor, o.total_minor,
                 o.status, o.payment_status, o.payment_method, o.placed_at, o.courier_name, o.tracking_number, o.shipped_at, o.delivered_at,
                 (SELECT p.review_status FROM bank_transfer_proofs p
                  WHERE p.order_id=o.id ORDER BY p.uploaded_at DESC, p.id DESC LIMIT 1) AS receipt_status,
@@ -126,7 +126,7 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
     if (!parsedNumber.success) return reply.code(400).send({ error: "INVALID_ORDER_NUMBER" });
     const result = await db.query(
       `SELECT o.id, o.order_number, o.currency, o.subtotal_minor,
-              o.discount_minor, o.shipping_minor, o.tax_minor, o.total_minor,
+              o.discount_minor, o.store_credit_minor, o.shipping_minor, o.tax_minor, o.total_minor,
               o.status, o.payment_status, o.placed_at, o.updated_at,
               o.courier_name, o.tracking_number, o.shipped_at, o.delivered_at,
               o.shipping_address_snapshot, o.billing_address_snapshot,

@@ -156,6 +156,12 @@
             <label>Value of 1 point (PKR)<input name="redeemValue" type="number" min="0.01" max="10000000" step="0.01"></label>
             <p class="form-wide">Saving a draft does not activate these rates.</p>
           </fieldset>
+          <fieldset class="circle-tier-fields form-grid">
+            <legend>Store credit settlement rules</legend>
+            <label><input type="checkbox" name="refundToCredit"> Allow approved refunds to be settled as credit</label>
+            <label><input type="checkbox" name="exchangeToCredit"> Allow approved exchange balances to be settled as credit</label>
+            <p class="form-wide">These options apply only when simulated store credit is enabled for the preview.</p>
+          </fieldset>
           <div id="circleTierRows"></div>
           <button type="button" id="circleAddTier" class="row-action">Add a tier</button>
           <button type="submit" class="primary-button">Save membership tiers</button>
@@ -215,6 +221,6 @@
     <p class="login-feedback" id="loginFeedback" aria-live="polite"></p><small class="login-foot">WAQAR AL ANABI · PEOPLE NOT TRENDS</small>
   </form>
 </section>
-<script src="admin.js?v=circle-rates-2"></script>
+<script src="admin.js?v=wallet-1"></script>
 </body>
 </html>

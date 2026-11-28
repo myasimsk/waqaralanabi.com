@@ -369,6 +369,28 @@ function createCheckoutKey(){
  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join("-");
 }
 function currentBagSubtotal(){return bag.reduce((sum,item)=>sum+variantPrice(products.find(p=>String(p.id)===String(item.id)),item.color,item.size)*item.qty,0);}
+let checkoutCreditMinor=0;
+let checkoutCreditRequest=0;
+async function refreshCheckoutCredit(){
+ const version=++checkoutCreditRequest;
+ const label=$("#waCheckoutCredit"),input=label.querySelector("input");
+ const pendingCredit=previewCheckoutAttempt?.creditMinor;
+ input.checked=Boolean(pendingCredit);
+ checkoutCreditMinor=pendingCredit||0;
+ label.hidden=!pendingCredit;
+ syncCheckoutReceipt();
+ if(!WA_DATABASE_PREVIEW||pendingCredit)return;
+ try{
+  const response=await fetch(WA_API_BASE+"/account/store-credit",{credentials:"include",signal:AbortSignal.timeout(5000)});
+  if(!response.ok)return;
+  const wallet=await response.json();
+  if(version!==checkoutCreditRequest||!wallet.enabled)return;
+  checkoutCreditMinor=Math.min(Number(wallet.balanceMinor),Math.round(currentBagSubtotal()*100));
+  if(checkoutCreditMinor<=0)return;
+  $("#waCheckoutCreditAmount").textContent=money(checkoutCreditMinor/100)+" can be applied to this order.";
+  label.hidden=false;
+ }catch{/* Checkout remains available without credit. */}
+}
 async function openCheckoutPreview(){
  if(requiresHostedCheckout&&!WA_DATABASE_PREVIEW){
   const status=$("#bagDrawer .wa-test-mode-warning"),button=$("#checkoutButton");
@@ -393,8 +415,10 @@ async function openCheckoutPreview(){
  $("#checkoutPreviewModal").classList.add("open");
  $("#checkoutPreviewBackdrop").classList.add("open");
  $("#checkoutPreviewModal").setAttribute("aria-hidden","false");
+ void refreshCheckoutCredit();
 }
 function closeCheckoutPreview(){
+ checkoutCreditRequest++;
  $("#checkoutPreviewModal").classList.remove("open");
  $("#checkoutPreviewBackdrop").classList.remove("open");
  $("#checkoutPreviewModal").setAttribute("aria-hidden","true");
@@ -420,7 +444,7 @@ function renderTestOrders(){
 function showTestCheckoutResult(order, databaseBacked=false, claim=null, receiptFile=null){
  const form=$("#waCheckoutForm"),result=$("#waCheckoutResult");
  form.hidden=true;result.hidden=false;
- result.innerHTML='<p class="eyebrow">TEST ORDER / NOT REAL</p><h3>Test order<br><em>recorded.</em></h3><p class="wa-order-number">TEST ORDER NUMBER <strong>'+escapeTestHtml(order.orderNumber)+'</strong></p><div class="wa-order-summary"><div><span>Merchandise subtotal</span><strong>'+money(order.subtotal)+'</strong></div><div><span>Shipping simulation</span><strong>FREE</strong></div><div class="wa-order-total"><span>Payment</span><strong>NOT COLLECTED</strong></div></div><p class="wa-test-mode-warning">'+(databaseBacked?"This test order was saved to the preview database. No payment or delivery will occur.":"This order was saved in this browser. No payment or delivery will occur.")+'</p><button type="button" class="button button-burgundy" id="waFinishCheckout">Continue exploring</button>';
+ result.innerHTML='<p class="eyebrow">TEST ORDER / NOT REAL</p><h3>Test order<br><em>recorded.</em></h3><p class="wa-order-number">TEST ORDER NUMBER <strong>'+escapeTestHtml(order.orderNumber)+'</strong></p><div class="wa-order-summary"><div><span>Merchandise subtotal</span><strong>'+money(order.subtotal)+'</strong></div>'+(order.credit?'<div><span>Store credit applied</span><strong>−'+money(order.credit)+'</strong></div><div><span>Remaining simulated payment</span><strong>'+money(order.due)+'</strong></div>':"")+'<div><span>Shipping simulation</span><strong>FREE</strong></div><div class="wa-order-total"><span>Payment</span><strong>NOT COLLECTED</strong></div></div><p class="wa-test-mode-warning">'+(databaseBacked?"This test order was saved to the preview database. No payment or delivery will occur.":"This order was saved in this browser. No payment or delivery will occur.")+'</p><button type="button" class="button button-burgundy" id="waFinishCheckout">Continue exploring</button>';
  if(order.paymentMethod==="bank_transfer"){
   const upload=document.createElement("div");
   upload.className="wa-bank-instructions";
@@ -485,12 +509,15 @@ window.WAUploadTransferReceipt=async function(orderNumber,file,accessToken){
 };
 
 function syncCheckoutReceipt(){
- const bank=$("#waCheckoutForm input[value=bank_transfer]").checked;
+ const useCredit=$("#waCheckoutCredit input").checked;
+ const remaining=Math.max(0,Math.round(currentBagSubtotal()*100)-(useCredit?checkoutCreditMinor:0));
+ $("#waCheckoutTotal").textContent=money(remaining/100);
+ const bank=remaining>0&&$("#waCheckoutForm input[value=bank_transfer]").checked;
  $("#waCheckoutReceipt").hidden=!bank;
  $("#waCheckoutReceiptFile").disabled=!bank;
 }
 $("#waCheckoutForm").addEventListener("change",event=>{
- if(event.target.name==="paymentMethod")syncCheckoutReceipt();
+ if(["paymentMethod","useStoreCredit"].includes(event.target.name))syncCheckoutReceipt();
 });
 $("#waCheckoutForm").addEventListener("submit",async event=>{
  event.preventDefault();const form=event.currentTarget,button=$("#waPlaceOrder"),error=$("#waCheckoutError"),data=new FormData(form);
@@ -515,22 +542,33 @@ $("#waCheckoutForm").addEventListener("submit",async event=>{
   }else{
    const items=checkoutVariantItems();
    const body={fullName:String(data.get("fullName")).trim(),email:String(data.get("email")).trim(),phone:String(data.get("phone")).trim(),addressLine1:String(data.get("addressLine1")).trim(),addressLine2:String(data.get("addressLine2")).trim(),city:String(data.get("city")).trim(),region:String(data.get("region")).trim(),postalCode:String(data.get("postalCode")).trim(),countryCode:"PK",paymentMethod:String(data.get("paymentMethod")),items};
+   if(data.has("useStoreCredit")&&checkoutCreditMinor>0){
+    body.useStoreCredit=true;
+    body.expectedStoreCreditMinor=checkoutCreditMinor;
+   }
    const fingerprint=JSON.stringify(body);
    if(previewCheckoutAttempt?.fingerprint!==fingerprint){
     const secret=Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,"0")).join("");
-    previewCheckoutAttempt={fingerprint,key:createCheckoutKey(),secret};
+    previewCheckoutAttempt={fingerprint,key:createCheckoutKey(),secret,creditMinor:body.expectedStoreCreditMinor};
    }
    body.idempotencyKey=previewCheckoutAttempt.key;
    body.previewClaimSecret=previewCheckoutAttempt.secret;
    const response=await fetch(WA_API_BASE+"/checkout/orders",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)});
-   const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.message||payload.error||"We could not place your order. Please check your details and try again.");
+   const payload=await response.json().catch(()=>({}));
+   if(!response.ok){
+    if(payload.error==="STORE_CREDIT_CHANGED"){
+     previewCheckoutAttempt=null;
+     void refreshCheckoutCredit();
+    }
+    throw new Error(payload.message||payload.error||"We could not place your order. Please check your details and try again.");
+   }
    if(!payload.order?.orderNumber?.startsWith("WAT-"))throw new Error("The preview order response was incomplete. Please retry the same checkout.");
    const total=Number(payload.order.totalMinor)/100;
    const accessToken=payload.previewClaimAccepted===true?previewCheckoutAttempt.secret:payload.accessToken;
    previewCheckoutAttempt=null;
    const claim=accessToken?{orderNumber:payload.order.orderNumber,email:body.email,accessToken}:null;
    if(claim)document.dispatchEvent(new CustomEvent("wa-preview-order",{detail:claim}));
-   showTestCheckoutResult({orderNumber:payload.order.orderNumber,subtotal:total,paymentMethod:body.paymentMethod},true,claim,receiptFile);
+   showTestCheckoutResult({orderNumber:payload.order.orderNumber,subtotal:Number(payload.order.subtotalMinor??payload.order.totalMinor)/100,credit:Number(payload.order.storeCreditMinor||0)/100,due:total,paymentMethod:payload.order.paymentMethod||body.paymentMethod},true,claim,receiptFile);
   }
  }catch(err){
   error.textContent=err.name==="TimeoutError"||err instanceof TypeError

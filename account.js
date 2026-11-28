@@ -122,7 +122,7 @@
         if(o.receipt_status==="pending")receipt='<p class="wa-order-pending">Receipt uploaded. Awaiting admin review.</p>';
         else receipt='<form class="wa-account-form" data-transfer-order="'+safe(o.order_number)+'"><p class="wa-order-pending">'+(o.receipt_status==="rejected"?"The receipt was rejected. You can upload a replacement.":"Upload a payment screenshot for admin review.")+'</p><label>Payment screenshot<input type="file" name="receipt" accept="image/png,image/jpeg,image/webp,application/pdf" required></label><button class="wa-account-primary" type="submit">Upload receipt</button><p role="status" aria-live="polite"></p></form>';
       }
-      return '<article class="wa-account-order"><div class="wa-account-order-head"><div><b>'+safe(o.order_number)+'</b><small>'+safe(date(o.placed_at))+'</small></div><span class="wa-account-status">'+safe(String(o.status).replace(/_/g," "))+'</span></div>'+progress+tracking+dates+receipt+'<div class="wa-account-order-lines">'+(o.items||[]).map(i=>'<div><span>'+safe(i.productName)+' · '+safe(i.color||"")+' / '+safe(i.size||"")+' × '+safe(i.quantity)+'</span><b>'+money(i.lineTotalMinor,o.currency)+'</b></div>').join("")+'</div><div class="wa-account-order-total"><span>'+safe(String(o.payment_status||"pending").replace(/_/g," "))+'</span><b>'+money(o.total_minor,o.currency)+'</b></div><a class="wa-order-help" href="mailto:info@waqaralanabi.com?subject='+subject+'" data-order-support>NEED HELP WITH THIS ORDER? ↗</a></article>';
+      return '<article class="wa-account-order"><div class="wa-account-order-head"><div><b>'+safe(o.order_number)+'</b><small>'+safe(date(o.placed_at))+'</small></div><span class="wa-account-status">'+safe(String(o.status).replace(/_/g," "))+'</span></div>'+progress+tracking+dates+receipt+'<div class="wa-account-order-lines">'+(o.items||[]).map(i=>'<div><span>'+safe(i.productName)+' · '+safe(i.color||"")+' / '+safe(i.size||"")+' × '+safe(i.quantity)+'</span><b>'+money(i.lineTotalMinor,o.currency)+'</b></div>').join("")+'</div>'+(Number(o.store_credit_minor)>0?'<p>Store credit applied: '+money(o.store_credit_minor,o.currency)+'</p>':'')+'<div class="wa-account-order-total"><span>'+safe(String(o.payment_status||"pending").replace(/_/g," "))+'</span><b>'+money(o.total_minor,o.currency)+'</b></div><a class="wa-order-help" href="mailto:info@waqaralanabi.com?subject='+subject+'" data-order-support>NEED HELP WITH THIS ORDER? ↗</a></article>';
     }).join(""):'<div class="wa-account-empty"><span>WA / 00</span><h4>Your first order is waiting.</h4><p>Once you place an order, its details and updates will appear here.</p></div>';
     content.innerHTML='<p class="eyebrow">YOUR PURCHASES</p><h3>Order history.</h3><p class="wa-account-muted">Follow each order from confirmation to delivery. Status updates appear here when WA processes your order.</p><div class="wa-account-orders">'+html+'</div>';
     if(previewEnabled)content.querySelectorAll("[data-order-support]").forEach(link=>{
@@ -151,6 +151,22 @@
     content.querySelectorAll("[data-delete-address]").forEach(b=>b.addEventListener("click",async()=>run(async()=>{await api("/account/addresses/"+encodeURIComponent(b.dataset.deleteAddress),{method:"DELETE"});state.addresses=(await api("/account/addresses")).addresses;renderAddresses();feedback("Address removed.");})));
     content.querySelectorAll("[data-default-address]").forEach(b=>b.addEventListener("click",async()=>run(async()=>{await api("/account/addresses/"+encodeURIComponent(b.dataset.defaultAddress)+"/default",{method:"POST"});state.addresses=(await api("/account/addresses")).addresses;renderAddresses();feedback("Default address updated.");})));
   }
+  async function renderStoreCredit(offset=0) {
+    const panel=$("#waStoreCredit",content);
+    if(!panel)return;
+    try {
+      const wallet=await api("/account/store-credit?offset="+offset);
+      if(!panel.isConnected)return;
+      const labels={promotion:"Promotional credit",refund:"Refund credit",exchange:"Exchange credit",checkout:"Checkout"};
+      panel.innerHTML='<h4>Store credit</h4><strong>'+money(wallet.balanceMinor)+'</strong>'+
+        (wallet.enabled?'':'<p>Simulated store credit is currently disabled.</p>')+
+        (wallet.entries.length?'<ul>'+wallet.entries.map(entry=>'<li><b>'+safe(entry.kind)+' · '+safe(labels[entry.source])+' · '+money(entry.deltaMinor)+'</b><br>'+safe(date(entry.created_at))+(entry.order_number?' · '+safe(entry.order_number):"")+'</li>').join("")+'</ul>':'<p>No transactions on this page.</p>')+
+        (offset?'<button type="button" data-credit-previous>Previous</button>':'')+
+        (wallet.hasMore?'<button type="button" data-credit-next>Next</button>':'');
+      $("[data-credit-previous]",panel)?.addEventListener("click",()=>void renderStoreCredit(offset-50));
+      $("[data-credit-next]",panel)?.addEventListener("click",()=>void renderStoreCredit(offset+50));
+    }catch{if(panel.isConnected)panel.textContent="Store credit is temporarily unavailable.";}
+  }
   function renderLoyalty() {
     const l=state.loyalty||{};
     const member=l.membership?.current,next=l.membership?.next;
@@ -158,7 +174,8 @@
       (member.benefits?'<p>'+safe(member.benefits)+'</p>':'')+
       (next?'<p>Next tier: '+safe(next.name)+' at '+safe(next.minimumPoints)+' lifetime points.</p>':'')+'</section>':"";
 
-    content.innerHTML='<p class="eyebrow">WA REWARDS</p><h3>Your loyalty.</h3>'+membership+'<div class="wa-account-loyalty"><span>POINTS BALANCE</span><strong>'+safe(l.balance||"0")+'</strong><p>Lifetime earned: '+safe(l.lifetimeEarned||"0")+'</p></div><div class="wa-account-loyalty-grid"><div><small>Pending</small><b>'+safe(l.pendingPoints||"0")+'</b></div><div><small>Available earned</small><b>'+safe(l.availableEarned||"0")+'</b></div><div><small>Redeemed</small><b>'+safe(l.redeemedPoints||"0")+'</b></div><div><small>Expired</small><b>'+safe(l.expiredPoints||"0")+'</b></div></div><p class="wa-account-security">'+'Points cannot currently be redeemed at checkout.'+'</p>';
+    content.innerHTML='<p class="eyebrow">WA REWARDS</p><h3>Your loyalty.</h3>'+membership+'<div class="wa-account-loyalty"><span>POINTS BALANCE</span><strong>'+safe(l.balance||"0")+'</strong><p>Lifetime earned: '+safe(l.lifetimeEarned||"0")+'</p></div><div class="wa-account-loyalty-grid"><div><small>Pending</small><b>'+safe(l.pendingPoints||"0")+'</b></div><div><small>Available earned</small><b>'+safe(l.availableEarned||"0")+'</b></div><div><small>Redeemed</small><b>'+safe(l.redeemedPoints||"0")+'</b></div><div><small>Expired</small><b>'+safe(l.expiredPoints||"0")+'</b></div></div><p class="wa-account-security">'+'Points cannot currently be redeemed at checkout.'+'</p>'+ (previewEnabled?'<section class="wa-account-loyalty" id="waStoreCredit"><h4>Store credit</h4><p>Loading balance…</p></section>':'');
+    void renderStoreCredit();
   }
   function showPanel(){
     root.classList.add("open");panel.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";
@@ -274,7 +291,7 @@
         const payment=item.replacement_order_number
           ? '<p>Replacement '+safe(item.replacement_order_number)+(item.replacement_status==="cancelled"?" · Cancelled. No payment due.":' · '+money(item.replacement_total_minor)+' total, including '+money(item.shipping_minor)+' exchange shipping.')+'</p>'
           : "";
-        const refund=Number(item.refund_minor)>0?'<p>'+ (item.status==="completed"?"Refund recorded: ":"Refund amount: ")+money(item.refund_minor)+'</p>':"";
+        const refund=Number(item.store_credit_issued_minor)>0?'<p>Issued to WA Circle: '+money(item.store_credit_issued_minor)+'</p>':Number(item.refund_minor)>0?'<p>'+ (item.status==="completed"?"Refund recorded: ":"Refund amount: ")+money(item.refund_minor)+'</p>':"";
         const progress=item.status==="received"?
           (item.inspection_passed===null?"Awaiting physical inspection":!item.inspection_passed?"Inspection failed":item.refund_authorized_at?"Refund authorized":"Inspection passed"):
           ({requested:"Awaiting review",approved:"Approved · awaiting return parcel",declined:"Declined",completed:"Completed"}[item.status]||item.status);

@@ -31,6 +31,9 @@ export async function financeRoutes(app: FastifyInstance) {
            (SELECT COALESCE(sum(r.refund_minor),0) FROM order_return_requests r JOIN orders o ON o.id=r.order_id
             WHERE o.order_number LIKE 'WAT-%' AND o.currency='PKR' AND r.status='completed'
             AND (COALESCE(r.completed_at,r.updated_at) AT TIME ZONE 'Asia/Karachi')::date BETWEEN $1 AND $2)::text AS refunded,
+           (SELECT COALESCE(sum(r.store_credit_issued_minor),0) FROM order_return_requests r JOIN orders o ON o.id=r.order_id
+            WHERE o.order_number LIKE 'WAT-%' AND o.currency='PKR' AND r.status='completed'
+            AND (r.completed_at AT TIME ZONE 'Asia/Karachi')::date BETWEEN $1 AND $2)::text AS return_credit,
            (SELECT COALESCE(sum(amount_minor),0) FROM preview_expenses
             WHERE voided_at IS NULL AND expense_date BETWEEN $1 AND $2)::text AS expenses`, [from,to],
       ),

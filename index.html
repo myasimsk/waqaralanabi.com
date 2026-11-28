@@ -8,7 +8,7 @@
 <meta name="description" content="Discover Waqar Al Anabi: considered essentials, distinctive silhouettes and contemporary everyday dressing. People not trends."><meta property="og:title" content="Waqar Al Anabi — People not trends"><meta property="og:description" content="Considered essentials. Distinctive by nature. Discover the WA edit."><meta property="og:type" content="website">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="apple-touch-icon" href="logo.png"><link rel="preload" as="image" href="logo.svg"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="redesign.css?v=checkout-1"><link rel="stylesheet" href="account.css?v=pass-13-01"><link rel="stylesheet" href="mobile-responsive-fix.css?v=stores-1">
+<link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="apple-touch-icon" href="logo.png"><link rel="preload" as="image" href="logo.svg"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="redesign.css?v=wallet-1"><link rel="stylesheet" href="account.css?v=pass-13-01"><link rel="stylesheet" href="mobile-responsive-fix.css?v=stores-1">
 <link rel="stylesheet" href="storefront.css?v=qa-theme-2">
 <link rel="stylesheet" href="returns.css?v=wishlist-1">
 </head>
@@ -179,6 +179,9 @@
         <label class="wa-receipt-label">Payment screenshot<input id="waCheckoutReceiptFile" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" aria-describedby="waCheckoutReceiptHelp"></label>
         <p id="waCheckoutReceiptHelp">Use a sample screenshot without personal or bank details. JPG, PNG, WebP or PDF, up to 5 MB. You can also upload it after placing the test order.</p>
       </div>
+      <label class="wa-payment-option" id="waCheckoutCredit" hidden>
+        <input type="checkbox" name="useStoreCredit"><span><strong>Use simulated store credit</strong><small id="waCheckoutCreditAmount"></small></span>
+      </label>
       <div class="wa-order-summary"><div><span>Merchandise subtotal</span><strong id="checkoutPreviewSubtotal">PKR 0</strong></div><div><span>Shipping across Pakistan</span><strong>FREE</strong></div><div class="wa-order-total"><span>Total</span><strong id="waCheckoutTotal">PKR 0</strong></div></div>
       <p class="wa-checkout-error" id="waCheckoutError" role="alert" aria-live="polite"></p>
       <button class="button button-burgundy wa-place-order" type="submit" id="waPlaceOrder">Place order <span>↗</span></button>
@@ -211,5 +214,5 @@
   </div>
   <div class="product-viewer-stage"><img id="productViewerImage" alt=""></div>
 </dialog>
-<script src="script.js?v=checkout-claim-retry-1"></script><script src="account.js?v=circle-rates-2"></script>
+<script src="script.js?v=wallet-1"></script><script src="account.js?v=wallet-1"></script>
 </body></html>
