@@ -28,9 +28,10 @@ const requestSchema = z.object({
   (kind === "exchange" ? replacement.length > 0 : replacement.length === 0),
 );
 const reviewSchema = z.object({
-  action: z.enum(["approve", "decline", "receive", "complete"]),
+  action: z.enum(["approve", "decline", "receive", "inspect_pass", "inspect_fail", "authorize_refund", "complete"]),
   note: z.string().trim().min(5).max(500),
   shippingMinor: z.number().int().min(0).max(1_000_000).optional(),
+  restock: z.boolean().default(false),
 });
 
 type ReturnableItem = {
@@ -66,6 +67,8 @@ type ReturnRequest = {
   replacement_items: Replacement[];
   replacement_order_id: string | null;
   refund_minor: string | null;
+  inspection_passed: boolean | null;
+  refund_authorized_at: string | null;
   guest_email: string | null;
   shipping_address_snapshot: unknown;
 };
@@ -106,7 +109,8 @@ function decodePhoto(photo: z.infer<typeof photoSchema>) {
 
 const requestsQuery = `
   SELECT r.id, r.kind, r.status, r.reason, r.credit_minor, r.shipping_minor, r.refund_minor,
-    r.created_at, r.updated_at, r.admin_note, o.order_number, replacement.order_number AS replacement_order_number,
+    r.created_at, r.updated_at, r.admin_note, r.received_at, r.inspected_at, r.inspection_passed,
+    r.refund_authorized_at, r.completed_at, o.order_number, replacement.order_number AS replacement_order_number,
     replacement.total_minor AS replacement_total_minor, r.replacement_items,
     COALESCE((
       SELECT jsonb_agg(jsonb_build_object('name', i.product_name_snapshot, 'size', i.size_snapshot,
@@ -294,7 +298,7 @@ export async function adminReturnRoutes(app: FastifyInstance) {
     const id = z.string().uuid().safeParse(request.params.id);
     const parsed = reviewSchema.safeParse(request.body);
     if (!id.success || !parsed.success) return reply.code(400).send({ message: "Enter a valid review note and shipping amount." });
-    const { action, note, shippingMinor } = parsed.data;
+    const { action, note, shippingMinor, restock } = parsed.data;
     const client = await db.connect();
     try {
       await client.query("BEGIN");
@@ -305,12 +309,45 @@ export async function adminReturnRoutes(app: FastifyInstance) {
         await rollback(client);
         return reply.code(404).send({ message: "Request not found." });
       }
+      const hasRefund = BigInt(record.refund_minor ?? 0) > 0n;
       const next = record.status === "requested" ? { approve: "approved", decline: "declined" } :
-        record.status === "approved" ? { receive: "received" } : record.status === "received" ? { complete: "completed" } : {};
+        record.status === "approved" ? { receive: "received" } :
+        record.status !== "received" ? {} :
+        record.inspection_passed === null ? { inspect_pass: "received", inspect_fail: "received" } :
+        !record.inspection_passed ? {} :
+        hasRefund && !record.refund_authorized_at ? { authorize_refund: "received" } :
+        { complete: "completed" };
       const status = (next as Partial<Record<typeof action, string>>)[action];
-      if (!status) {
+      if (!status || (restock && action !== "inspect_pass")) {
         await rollback(client);
         return reply.code(409).send({ message: "This action is unavailable at the current request stage." });
+      }
+      if ((action === "authorize_refund" || (action === "complete" && hasRefund)) && admin.role !== "owner") {
+        await rollback(client);
+        return reply.code(403).send({ message: "Only the owner can authorize or record refunds." });
+      }
+      if (action === "complete" && record.kind === "exchange") {
+        const { rows: [replacement] } = await client.query<{ status: string; payment_status: string }>(
+          "SELECT status, payment_status FROM orders WHERE id=$1", [record.replacement_order_id],
+        );
+        if (replacement?.status !== "delivered" || replacement.payment_status !== "paid") {
+          await rollback(client);
+          return reply.code(409).send({ message: "Mark the replacement delivered and confirm its payment before completing this exchange." });
+        }
+      }
+      if (restock) {
+        const inventory = await client.query<{ variant_id: string | null; quantity: string }>(
+          `SELECT i.variant_id, sum(l.quantity)::text AS quantity
+           FROM order_return_items l JOIN order_items i ON i.id=l.order_item_id
+           WHERE l.request_id=$1 GROUP BY i.variant_id ORDER BY i.variant_id`, [record.id],
+        );
+        if (inventory.rows.some(({ variant_id }) => !variant_id)) {
+          await rollback(client);
+          return reply.code(409).send({ message: "A returned item is missing its inventory variant. Record inspection without restocking and review inventory separately." });
+        }
+        for (const { variant_id, quantity } of inventory.rows) {
+          await client.query("UPDATE product_variants SET stock_on_hand=stock_on_hand+$2, updated_at=now() WHERE id=$1", [variant_id, quantity]);
+        }
       }
       if (action === "approve") {
         const { rows: [evidence] } = await client.query<{ complete: boolean }>(
@@ -337,13 +374,20 @@ export async function adminReturnRoutes(app: FastifyInstance) {
       await client.query(
         `UPDATE order_return_requests SET status=$2, admin_note=$3,
           replacement_order_id=COALESCE($4,replacement_order_id), shipping_minor=COALESCE($5,shipping_minor),
-          refund_minor=COALESCE($6,refund_minor), updated_at=now() WHERE id=$1`,
+          refund_minor=COALESCE($6,refund_minor),
+          received_at=CASE WHEN $7='receive' THEN now() ELSE received_at END,
+          inspected_at=CASE WHEN $7 IN ('inspect_pass','inspect_fail') THEN now() ELSE inspected_at END,
+          inspection_passed=CASE WHEN $7='inspect_pass' THEN true WHEN $7='inspect_fail' THEN false ELSE inspection_passed END,
+          refund_authorized_at=CASE WHEN $7='authorize_refund' THEN now() ELSE refund_authorized_at END,
+          refund_authorized_by=CASE WHEN $7='authorize_refund' THEN $8 ELSE refund_authorized_by END,
+          completed_at=CASE WHEN $7='complete' THEN now() ELSE completed_at END,
+          updated_at=now() WHERE id=$1`,
         [record.id, status, note, replacement?.orderId ?? null, replacement ? shippingMinor : null,
-          replacement?.unusedCredit.toString() ?? (record.kind === "refund" ? record.credit_minor : null)],
+          replacement?.unusedCredit.toString() ?? (record.kind === "refund" ? record.credit_minor : null), action, admin.id],
       );
       await client.query(
-        "INSERT INTO admin_audit_logs (admin_user_id,action,entity_type,entity_id,reason) VALUES ($1,$2,'order_return_request',$3,$4)",
-        [admin.id, "return." + status, record.id, note],
+        "INSERT INTO admin_audit_logs (admin_user_id,action,entity_type,entity_id,reason,metadata) VALUES ($1,$2,'order_return_request',$3,$4,$5)",
+        [admin.id, "return." + action, record.id, note, JSON.stringify({ status, restocked: restock })],
       );
       await client.query("COMMIT");
       return { status, replacementOrderId: replacement?.orderId ?? record.replacement_order_id, testOnly: true };

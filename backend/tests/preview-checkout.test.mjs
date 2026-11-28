@@ -214,9 +214,9 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const filed = await createRequest(refund);
       assert.equal(filed.statusCode, 201);
       assert.equal(filed.json().creditMinor, refundItem.remainingMinor);
-      const operate = (id, action, shippingMinor, cookies = adminCookies) => app.inject({
+      const operate = (id, action, shippingMinor, cookies = adminCookies, restock = false) => app.inject({
         method: "PATCH", url: "/admin/returns/" + id, cookies,
-        payload: { action, shippingMinor, note: "Synthetic return review" },
+        payload: { action, shippingMinor, restock, note: "Synthetic return review" },
       });
       assert.equal((await operate(refund.requestId, "approve", undefined, customerCookies)).statusCode, 401);
       const reviewList=await app.inject({url:"/admin/returns",cookies:adminCookies});
@@ -238,7 +238,39 @@ test("preview checkout advertises test mode and rejects real contact and payment
         shipping_minor: "25000", total_minor: String(Math.max(0, replacementPrice-originalCredit)+25000),
       });
       assert.equal((await operate(refund.requestId, "complete")).statusCode, 409);
-      for (const action of ["approve", "receive", "complete"]) assert.equal((await operate(refund.requestId, action)).statusCode, 200);
+      for (const action of ["approve", "receive"]) assert.equal((await operate(refund.requestId, action)).statusCode, 200);
+      assert.equal((await operate(refund.requestId, "authorize_refund")).statusCode, 409);
+      assert.equal((await operate(refund.requestId, "complete")).statusCode, 409);
+      const readStock = async () => Number((await db.query(
+        "SELECT v.stock_on_hand FROM order_items i JOIN product_variants v ON v.id=i.variant_id WHERE i.id=$1",
+        [refundItem.id],
+      )).rows[0].stock_on_hand);
+      const beforeRestock = await readStock();
+      assert.equal((await operate(refund.requestId, "inspect_pass", undefined, adminCookies, true)).statusCode, 200);
+      assert.equal((await operate(refund.requestId, "inspect_pass", undefined, adminCookies, true)).statusCode, 409);
+      assert.equal(await readStock(), beforeRestock + 1);
+      assert.equal((await operate(refund.requestId, "complete")).statusCode, 409);
+      assert.equal((await operate(refund.requestId, "authorize_refund")).statusCode, 200);
+      assert.equal((await operate(refund.requestId, "complete")).statusCode, 200);
+      assert.equal((await operate(refund.requestId, "complete")).statusCode, 409);
+
+      for (const action of ["receive", "inspect_pass"]) assert.equal((await operate(request.requestId, action)).statusCode, 200);
+      assert.equal((await operate(request.requestId, "complete")).statusCode, 409);
+      const replacementNumber = (await db.query("SELECT order_number FROM orders WHERE id=$1", [
+        replacementOrder.json().replacementOrderId,
+      ])).rows[0].order_number;
+      for (const status of ["processing", "shipped", "delivered"]) {
+        const updated = await app.inject({
+          method: "PATCH", url: "/admin/orders/" + replacementNumber + "/status", cookies: adminCookies,
+          payload: { status, reason: "Synthetic replacement fulfilment" },
+        });
+        assert.equal(updated.statusCode, 200, updated.body);
+      }
+      if (originalCredit > replacementPrice) {
+        assert.equal((await operate(request.requestId, "authorize_refund")).statusCode, 200);
+      }
+      assert.equal((await operate(request.requestId, "complete")).statusCode, 200);
+      assert.equal((await operate(request.requestId, "complete")).statusCode, 409);
       const refundDetails = await db.query("SELECT status, refund_minor FROM order_return_requests WHERE id=$1", [refund.requestId]);
       assert.deepEqual(refundDetails.rows[0], { status: "completed", refund_minor: refundItem.remainingMinor });
     }

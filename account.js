@@ -160,7 +160,10 @@
           ? '<p>Replacement '+safe(item.replacement_order_number)+' · '+money(item.replacement_total_minor)+' due, including '+money(item.shipping_minor)+' exchange shipping.</p>'
           : "";
         const refund=Number(item.refund_minor)>0?'<p>'+ (item.status==="completed"?"Refund recorded: ":"Refund amount: ")+money(item.refund_minor)+'</p>':"";
-        return '<article class="wa-account-order"><b>'+safe(item.kind==="refund"?"Refund":"Exchange")+' · '+safe(item.order_number)+'</b><p>'+products+'</p><p>'+safe(item.status)+' · '+money(item.credit_minor)+' item credit</p>'+payment+refund+(item.admin_note?'<p>'+safe(item.admin_note)+'</p>':"")+'</article>';
+        const progress=item.status==="received"?
+          (item.inspection_passed===null?"Awaiting physical inspection":!item.inspection_passed?"Inspection failed":item.refund_authorized_at?"Refund authorized":"Inspection passed"):
+          ({requested:"Awaiting review",approved:"Approved · awaiting return parcel",declined:"Declined",completed:"Completed"}[item.status]||item.status);
+        return '<article class="wa-account-order"><b>'+safe(item.kind==="refund"?"Refund":"Exchange")+' · '+safe(item.order_number)+'</b><p>'+products+'</p><p>'+safe(progress)+' · '+money(item.credit_minor)+' item credit</p>'+payment+refund+(item.admin_note?'<p>'+safe(item.admin_note)+'</p>':"")+'</article>';
       }).join("");
       content.innerHTML='<h3>Returns & exchanges</h3><p class="wa-account-muted">Select the items you want to return within 7 days of delivery. Refunds are processed within 7–10 days after WA receives and checks the item.</p>'+
         (orders.length?'<label>Choose an order<select id="waReturnOrder">'+orders.map(order=>'<option value="'+safe(order.id)+'">'+safe(order.order_number)+' · Delivered '+safe(date(order.delivered_at))+'</option>').join("")+'</select></label><div id="waReturnEditor"></div>':'<p>No delivered, paid orders are eligible right now.</p>')+

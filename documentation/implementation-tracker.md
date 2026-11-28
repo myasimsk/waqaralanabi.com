@@ -20,6 +20,13 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 - Phase 1 adds transactional migration recording for persistent preview databases and an indexing exclusion for Pages. The HTTP integration test now applies the full migration sequence.
 - Prioritise physical return inspection and refund authorization, website support, customer notifications, and admin media upload. Isolated tests passed for fresh, concurrent and existing preview initialization. The live Pages indexing header and API readiness were rechecked.
 
+## Core operations increment
+
+- Preview returns now record parcel receipt and physical inspection separately. Passing inspection can restore the selected quantities to sellable stock once. Failed inspection blocks settlement.
+- The owner authorizes and records simulated refunds in separate actions. Exchange completion requires delivered replacement and recorded payment. Existing completed returns retain their historical state.
+- PostgreSQL-backed integration checks passed for checkout idempotency, stock reservation, bank proof approval, partial return credit, one-time restocking, out-of-order refund rejection, and replacement fulfilment. Eight tests passed in total.
+- Remaining core work includes broader multi-quantity and failed-inspection scenario coverage, replacement reservation expiry, and an approved process for resolving parcels that fail inspection.
+
 ## Requirement register
 
 - **R** Act as the dedicated senior software engineering team, UI/UX design team, e-commerce specialist, cybersecurity specialist and quality assurance team for Waqar Al Anabi.

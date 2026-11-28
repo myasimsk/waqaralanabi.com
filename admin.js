@@ -154,8 +154,15 @@ async function loadReturns(){
     panel.innerHTML=requests.length?requests.map(item=>{
       const exchange=item.kind==="exchange";
       const editable=["owner","manager"].includes(state.admin?.role);
-      const available={requested:["approve","decline"],approved:["receive"],received:["complete"]}[item.status]||[];
-      const labels={approve:exchange?"Approve and create replacement":"Approve return",decline:"Decline request",receive:"Mark item received",complete:exchange?"Complete exchange":"Record simulated refund"};
+      const hasRefund=Number(item.refund_minor)>0;
+      const owner=state.admin?.role==="owner";
+      const available={
+        requested:["approve","decline"],approved:["receive"],
+        received:item.inspection_passed===null?["inspect_pass","inspect_fail"]:
+          !item.inspection_passed?[]:
+          hasRefund?(owner?[item.refund_authorized_at?"complete":"authorize_refund"]:[]):["complete"],
+      }[item.status]||[];
+      const labels={approve:exchange?"Approve and create replacement":"Approve return",decline:"Decline request",receive:"Record parcel received",inspect_pass:"Pass physical inspection",inspect_fail:"Fail physical inspection",authorize_refund:"Authorize simulated refund",complete:hasRefund?"Record simulated refund":exchange?"Complete exchange":"Complete return"};
       const products=item.items.map(line=>'<li>'+escapeHtml(line.name+' · '+(line.colour||"")+' '+(line.size||"")+' × '+line.quantity)+' · '+money(line.creditMinor)+'</li>').join("");
       const replacements=item.replacement_items.map(line=>'<li>'+escapeHtml(line.name+' · '+line.colour+' '+line.size+' × '+line.quantity)+' · '+money(Number(line.price_minor)*line.quantity)+'</li>').join("");
       const photos=(item.photos||[]).map(photo=>{
@@ -167,22 +174,30 @@ async function loadReturns(){
         (photos?'<h4>Item photos</h4><div class="return-photo-grid">'+photos+'</div>':'<p>No item photos submitted.</p>')+
         (replacements?'<h4>Replacement items</h4><ul>'+replacements+'</ul>':"")+
         (item.replacement_order_number?'<p>Replacement '+escapeHtml(item.replacement_order_number)+' · '+money(item.replacement_total_minor)+' due including '+money(item.shipping_minor)+' shipping.</p>':"")+
-        (Number(item.refund_minor)>0?'<p>Refund amount: '+money(item.refund_minor)+'</p>':"")+
+        (hasRefund?'<p>Refund amount: '+money(item.refund_minor)+'</p>':"")+
+        (item.inspected_at?'<p>Inspection '+(item.inspection_passed?"passed":"failed")+'.</p>':"")+
+        (item.refund_authorized_at?'<p>Simulated refund authorized.</p>':"")+
         (item.admin_note?'<p>'+escapeHtml(item.admin_note)+'</p>':"")+
         (editable&&available.length?'<form data-return-review="'+escapeHtml(item.id)+'"><label>Action<select name="action">'+available.map(action=>'<option value="'+action+'">'+escapeHtml(labels[action])+'</option>').join("")+'</select></label>'+
           (exchange&&item.status==="requested"?'<label data-return-shipping>Exchange shipping charge (PKR)<input name="shipping" type="number" min="0" max="10000" step="0.01" required></label>':"")+
+          (available.includes("inspect_pass")?'<label data-return-restock><input type="checkbox" name="restock"> Return all inspected items to sellable stock</label>':"")+
           '<label>Note for customer<input name="note" minlength="5" maxlength="500" required></label><button class="row-action" type="submit">Save review</button><p role="status"></p></form>':"")+'</article>';
     }).join(""):"<p>No return or exchange requests yet.</p>";
     panel.querySelectorAll("[data-return-review]").forEach(form=>{
-      const action=form.elements.action,shipping=form.elements.shipping;
-      if(shipping)action.onchange=()=>{shipping.disabled=action.value!=="approve";shipping.closest("label").hidden=shipping.disabled;};
+      const {action,shipping,restock}=form.elements;
+      const updateFields=()=>{
+        if(shipping){shipping.disabled=action.value!=="approve";shipping.closest("label").hidden=shipping.disabled;}
+        if(restock){restock.disabled=action.value!=="inspect_pass";restock.closest("label").hidden=restock.disabled;}
+      };
+      action.addEventListener("change",updateFields);
+      updateFields();
       form.addEventListener("submit",async event=>{
         event.preventDefault();
         const fields=new FormData(form),button=form.querySelector("button"),report=form.querySelector("[role=status]");
         button.disabled=true;
         try{
           await api("/admin/returns/"+encodeURIComponent(form.dataset.returnReview),{method:"PATCH",body:JSON.stringify({
-            action:fields.get("action"),note:fields.get("note"),
+            action:fields.get("action"),note:fields.get("note"),restock:fields.has("restock"),
             shippingMinor:fields.has("shipping")?Math.round(Number(fields.get("shipping"))*100):undefined
           })});
           await loadReturns();
