@@ -504,12 +504,20 @@ test("preview checkout advertises test mode and rejects real contact and payment
       );
       assert.deepEqual(closedReplacement.rows[0], { status: "cancelled", payment_status: "failed" });
       assert.equal((await db.query("SELECT reserved_quantity FROM product_variants WHERE id=$1", [replacementVariant.id])).rows[0].reserved_quantity, reservedBeforeFailure - 1);
+      const dispatchOriginal = id => app.inject({
+        method: "POST", url: "/admin/returns/" + id + "/original-parcel", cookies: adminCookies,
+        remoteAddress: "192.0.2.78", payload: { courier: "Synthetic courier", tracking: "TEST-RETURN-1" },
+      });
+      assert.equal((await dispatchOriginal(refund.requestId)).statusCode, 409);
+      const dispatchAttempts = await Promise.all([dispatchOriginal(failedRequest.requestId), dispatchOriginal(failedRequest.requestId)]);
+      assert.deepEqual(dispatchAttempts.map(response => response.statusCode).sort(), [200, 409]);
       const customerReturns = await app.inject({
         url: "/account/returns", cookies: customerCookies, remoteAddress: "192.0.2.46",
       });
       const failedHistory = customerReturns.json().requests.find(item => item.id === failedRequest.requestId);
       assert.equal(failedHistory.replacement_status, "cancelled");
       assert.equal(failedHistory.refund_minor, null);
+      assert.equal(failedHistory.original_parcel_tracking, "TEST-RETURN-1");
       const expiryPath = "/admin/replacement-expiry";
       const expiryPolicy = (method, cookies, payload) => app.inject({
         method, url:expiryPath, cookies, payload, remoteAddress:"192.0.2.75",

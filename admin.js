@@ -472,6 +472,8 @@ async function loadReturns(){
         (Number(item.store_credit_issued_minor)>0?'<p>Issued to WA Circle: '+money(item.store_credit_issued_minor)+'</p>':hasRefund?'<p>Refund amount: '+money(item.refund_minor)+'</p>':"")+
         (item.status==="approved"&&item.replacement_expires_at?'<p>Record parcel receipt by '+escapeHtml(date(item.replacement_expires_at))+'</p>':"")+
         (item.inspected_at?'<p>Inspection '+(item.inspection_passed?"passed":"failed")+'.</p>':"")+
+        (item.original_parcel_dispatched_at?'<p>Original parcel sent back via '+escapeHtml(item.original_parcel_courier)+' · Tracking '+escapeHtml(item.original_parcel_tracking)+'</p>':
+         editable&&item.inspection_passed===false?'<form data-original-parcel="'+escapeHtml(item.id)+'"><h4>Send the original parcel back</h4><label>Courier<input name="courier" required minlength="2" maxlength="80"></label><label>Tracking reference<input name="tracking" required minlength="2" maxlength="120"></label><button type="submit">Record parcel dispatch</button><p role="status"></p></form>':"")+
         (item.refund_authorized_at?'<p>Simulated refund authorized.</p>':"")+
         (item.admin_note?'<p>'+escapeHtml(item.admin_note)+'</p>':"")+
         (editable&&available.length?'<form data-return-review="'+escapeHtml(item.id)+'"><label>Action<select name="action">'+available.map(action=>'<option value="'+action+'">'+escapeHtml(labels[action])+'</option>').join("")+'</select></label>'+
@@ -480,6 +482,18 @@ async function loadReturns(){
           (canSettleCredit&&available.includes("complete")?'<label><input type="checkbox" name="settleAsCredit"> Settle as store credit with customer consent</label>':"")+
           '<label>Note for customer<input name="note" minlength="5" maxlength="500" required></label><button class="row-action" type="submit">Save review</button><p role="status"></p></form>':"")+'</article>';
     }).join(""):"<p>No return or exchange requests yet.</p>";
+    panel.querySelectorAll("[data-original-parcel]").forEach(form=>form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const button=form.querySelector("button");
+      button.disabled=true;
+      try{
+        await api("/admin/returns/"+encodeURIComponent(form.dataset.originalParcel)+"/original-parcel",{
+          method:"POST",body:JSON.stringify(Object.fromEntries(new FormData(form))),
+        });
+        await loadReturns();
+        notice("Original parcel dispatch recorded.");
+      }catch(error){form.querySelector("[role=status]").textContent=error.message;button.disabled=false;}
+    }));
     panel.querySelectorAll("[data-return-review]").forEach(form=>{
       const {action,shipping,restock}=form.elements;
       const updateFields=()=>{

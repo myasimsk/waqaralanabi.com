@@ -1324,3 +1324,7 @@ My ideal outcome is that the website is fully prepared and only the following ex
 - Customer invoices and staff invoices and packing slips use original order item snapshots. Downloads are printable HTML. Customer ownership and sign-in boundaries have database test coverage.
 - Product editors can curate related and Complete the Look product IDs. Storefront links resolve against the published catalogue. Hosted editing and multi-variant photo walkthroughs remain outstanding.
 - See bug-register.md, launch-readiness.md, owner-operating-guide.md, domain-migration-checklist.md, post-launch-roadmap.md and owner-acceptance-checklist.md for release evidence and outstanding work. Earlier baseline entries are historical.
+
+## Failed-inspection parcel dispatch
+
+Owners and managers can record a courier and tracking reference when sending a failed-inspection parcel back to its customer. Both portals show the dispatch. A single database statement saves the tracking, posts the customer notification and writes the staff audit entry. This records an actual dispatch without creating a shipping charge, refund or inventory movement. Migration 027 is additive.

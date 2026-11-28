@@ -13,4 +13,4 @@ The preview can be used for supervised synthetic acceptance testing. Public laun
 | Physical-device verification required | iOS Safari and Android touch workflows | Test keyboard, photo upload, zoom, payment proof and interrupted checkout on physical devices. |
 | Optional post-launch enhancement | Campaign segmentation and automated supplier workflows | Reassess once manual operating procedures are accepted. |
 
-The implementation tracker lists partial modules and outstanding engineering work, including failed-inspection parcel handling. Those items still require implementation or verification.
+The implementation tracker lists partial modules and outstanding engineering work. Those items still require implementation or verification.

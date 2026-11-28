@@ -15,3 +15,5 @@ Customers apply in their account within seven days of receipt, select items and 
 ## Customer service and end-of-day review
 
 Use the service inbox to reply to the original ticket and keep the conversation attached to it. Review pending proofs, unshipped paid orders, low available stock and unresolved return requests. Use Finance with a date range to review payments and recorded expenses. A reservation, wallet adjustment and cash receipt represent different events. Keep the order number when investigating discrepancies.
+
+After a failed inspection, agree the parcel disposition with the customer. When the original parcel has been handed to the courier, open the request and enter the courier and reference under **Send the original parcel back**. The customer sees the reference in Returns & exchanges.

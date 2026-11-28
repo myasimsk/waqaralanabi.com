@@ -117,6 +117,7 @@ function decodePhoto(photo: z.infer<typeof photoSchema>) {
 const requestsQuery = `
   SELECT r.id, r.kind, r.status, r.reason, r.credit_minor, r.shipping_minor, r.refund_minor, r.store_credit_issued_minor,
     r.created_at, r.updated_at, r.replacement_expires_at, r.replacement_expired_at, r.admin_note, r.received_at, r.inspected_at, r.inspection_passed,
+    r.original_parcel_courier, r.original_parcel_tracking, r.original_parcel_dispatched_at,
     r.refund_authorized_at, r.completed_at, o.order_number, replacement.order_number AS replacement_order_number,
     replacement.total_minor AS replacement_total_minor, replacement.status AS replacement_status, r.replacement_items,
     COALESCE((
@@ -300,6 +301,37 @@ export async function adminReturnRoutes(app: FastifyInstance) {
     if (!photo) return reply.code(404).send({ message: "Photo not found." });
     return reply.type(photo.mime_type).header("Cache-Control","private, no-store")
       .header("X-Content-Type-Options","nosniff").send(photo.file_bytes);
+  });
+
+  app.post<{ Params: { id: string } }>("/:id/original-parcel", async (request, reply) => {
+    const admin = await requireAdmin(request, reply);
+    if (!admin) return;
+    if (!["owner", "manager"].includes(admin.role)) return reply.code(403).send({ message: "Only an owner or manager can record dispatch." });
+    const id = z.uuid().safeParse(request.params.id);
+    const parcel = z.object({
+      courier: z.string().trim().min(2).max(80),
+      tracking: z.string().trim().min(2).max(120),
+    }).safeParse(request.body);
+    if (!id.success || !parcel.success) return reply.code(400).send({ message: "Enter the courier name and tracking reference." });
+    const { courier, tracking } = parcel.data;
+    const result = await db.query(
+      `WITH dispatched AS (
+        UPDATE order_return_requests SET original_parcel_courier=$2, original_parcel_tracking=$3,
+          original_parcel_dispatched_at=now(), updated_at=now()
+        WHERE id=$1 AND status='received' AND inspection_passed IS FALSE AND original_parcel_dispatched_at IS NULL
+        RETURNING id, order_id, customer_id
+      ), notified AS (
+        INSERT INTO customer_notifications (customer_id,category,summary)
+        SELECT d.customer_id,'returns','Original parcel sent back · ' || o.order_number
+        FROM dispatched d JOIN orders o ON o.id=d.order_id
+      )
+      INSERT INTO admin_audit_logs (admin_user_id,action,entity_type,entity_id,reason,metadata)
+        SELECT $4,'return.original_dispatched','order_return_request',id,'Recorded original parcel dispatch',
+          jsonb_build_object('courier',$2::text,'tracking',$3::text) FROM dispatched RETURNING entity_id`,
+      [id.data, courier, tracking, admin.id],
+    );
+    if (!result.rowCount) return reply.code(409).send({ message: "Dispatch is available once after a failed inspection. Refresh the request." });
+    return { dispatched: true };
   });
 
   app.patch<{ Params: { id: string } }>("/:id", async (request, reply) => {

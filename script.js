@@ -116,7 +116,7 @@ let optionProduct=null,optionColor="",optionSize="M";
 function productGallery(product,colour,size){
  const scoped=product.uploadedImages||[];
  const variant=product.variants?.find(item=>item.colour===colour&&item.size===size);
- const exact=variant?scoped.filter(photo=>photo.variantId===variant.id):[];
+ const exact=variant?.id?scoped.filter(photo=>photo.variantId===variant.id):[];
  if(exact.length)return exact.map(photo=>photo.url);
  if(!product.variants)return editorialReferences(product);
  const matching=scoped.filter(photo=>!photo.variantId&&photo.colour===colour);
