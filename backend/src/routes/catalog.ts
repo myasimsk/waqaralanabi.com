@@ -38,11 +38,14 @@ async function managerOnly(request: Parameters<typeof requireAdmin>[0], reply: P
   return admin;
 }
 
+const catalogPhotos = `COALESCE((SELECT jsonb_agg(jsonb_build_object('id', f.id, 'alt_text', f.alt_text)
+  ORDER BY f.created_at,f.id) FROM catalog_photos f WHERE f.product_id=p.id), '[]'::jsonb) AS uploaded_photos`;
+
 export async function catalogRoutes(app: FastifyInstance): Promise<void> {
   app.get("/catalog", async () => {
     const result = await db.query(
       `SELECT p.id, p.name, p.slug, p.description, p.category, p.price_minor,
-              p.currency, p.image_url, p.image_urls, p.updated_at,
+              p.currency, p.image_url, p.image_urls, p.updated_at, ${catalogPhotos},
               COALESCE(jsonb_agg(jsonb_build_object(
                 'id', v.id, 'sku', v.sku, 'colour', v.colour, 'size', v.size,
                 'available', (v.is_active AND v.stock_on_hand > v.reserved_quantity)
@@ -61,7 +64,7 @@ export async function catalogRoutes(app: FastifyInstance): Promise<void> {
     if (!slug.success) return reply.code(400).send({ error: "INVALID_PRODUCT_SLUG" });
     const result = await db.query(
       `SELECT p.id, p.name, p.slug, p.description, p.category, p.price_minor,
-              p.currency, p.image_url, p.updated_at,
+              p.currency, p.image_url, p.image_urls, p.updated_at, ${catalogPhotos},
               COALESCE(jsonb_agg(jsonb_build_object(
                 'id', v.id, 'sku', v.sku, 'colour', v.colour, 'size', v.size,
                 'available', (v.is_active AND v.stock_on_hand > v.reserved_quantity)
@@ -83,7 +86,7 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
     if (!admin) return;
     const result = await db.query(
       `SELECT p.id AS product_id, p.name, p.slug, p.description, p.category, p.price_minor, p.currency, p.image_url, p.image_urls, p.is_active AS product_active,
-              v.id AS variant_id, v.sku, v.colour, v.size, v.stock_on_hand, v.reserved_quantity,
+              ${catalogPhotos}, v.id AS variant_id, v.sku, v.colour, v.size, v.stock_on_hand, v.reserved_quantity,
               (v.stock_on_hand - v.reserved_quantity) AS available_quantity,
               v.low_stock_threshold, v.is_active AS variant_active,
               (v.stock_on_hand - v.reserved_quantity) <= v.low_stock_threshold AS low_stock

@@ -1,0 +1,78 @@
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { db } from "../db/pool.js";
+import { requireAdmin } from "./admin.js";
+
+const productIdSchema = z.object({ productId: z.string().uuid() });
+const photoIdSchema = productIdSchema.extend({ photoId: z.string().uuid() });
+const photoSchema = z.object({
+  mime: z.enum(["image/jpeg","image/png","image/webp"]),
+  data: z.base64().min(24).max(1_398_104),
+  alt: z.string().trim().min(2).max(160),
+});
+function matchesImage(bytes: Buffer, mime: string) {
+  if (bytes.length < 16 || bytes.length > 1_048_576) return false;
+  if (mime === "image/png") return bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+  if (mime === "image/jpeg") return bytes.subarray(0,3).equals(Buffer.from([255,216,255]));
+  return bytes.toString("ascii",0,4)==="RIFF" && bytes.toString("ascii",8,12)==="WEBP";
+}
+
+export async function catalogPhotoRoutes(app: FastifyInstance) {
+  app.get<{ Params: { photoId: string } }>("/catalog/photos/:photoId", async (request, reply) => {
+    const id = z.string().uuid().safeParse(request.params.photoId);
+    if (!id.success) return reply.code(404).send({ message: "Photo not found." });
+    const { rows: [photo] } = await db.query<{ mime_type: string; photo_bytes: Buffer }>(
+      `SELECT f.mime_type,f.photo_bytes FROM catalog_photos f JOIN catalog_products p ON p.id=f.product_id
+       WHERE f.id=$1 AND p.is_active`, [id.data],
+    );
+    if (!photo) return reply.code(404).send({ message: "Photo not found." });
+    return reply.type(photo.mime_type).header("X-Content-Type-Options","nosniff").send(photo.photo_bytes);
+  });
+
+  app.post("/admin/inventory/products/:productId/photos", {
+    bodyLimit: 1_410_000,
+    config: { rateLimit: { max: 20, timeWindow: "15 minutes" } },
+  }, async (request, reply) => {
+    const admin = await requireAdmin(request, reply);
+    if (!admin) return;
+    if (!["owner","manager"].includes(admin.role)) return reply.code(403).send({ message: "Only owners and managers can upload photos." });
+    const id = productIdSchema.safeParse(request.params);
+    const input = photoSchema.safeParse(request.body);
+    if (!id.success || !input.success) return reply.code(400).send({ message: "Choose a JPEG, PNG or WebP up to 1 MB and enter an image description." });
+    const bytes = Buffer.from(input.data.data,"base64");
+    if (!matchesImage(bytes,input.data.mime)) return reply.code(400).send({ message: "The file is not a supported image." });
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      const product = await client.query("SELECT id FROM catalog_products WHERE id=$1 FOR UPDATE",[id.data.productId]);
+      if (!product.rowCount) {
+        await client.query("ROLLBACK");
+        return reply.code(404).send({ message: "Product not found." });
+      }
+      const result = await client.query(
+        `INSERT INTO catalog_photos (product_id,mime_type,photo_bytes,alt_text)
+         SELECT $1,$2,$3,$4 WHERE (SELECT count(*) FROM catalog_photos WHERE product_id=$1)<6
+         RETURNING id,alt_text`, [id.data.productId,input.data.mime,bytes,input.data.alt],
+      );
+      await client.query("COMMIT");
+      if (!result.rowCount) return reply.code(409).send({ message: "This product already has six uploaded preview photos." });
+      return reply.code(201).send({ photo: result.rows[0] });
+    } catch(error) {
+      await client.query("ROLLBACK").catch(()=>undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  app.delete("/admin/inventory/products/:productId/photos/:photoId", async (request, reply) => {
+    const admin = await requireAdmin(request, reply);
+    if (!admin) return;
+    if (!["owner","manager"].includes(admin.role)) return reply.code(403).send({ message: "Only owners and managers can remove photos." });
+    const id = photoIdSchema.safeParse(request.params);
+    if (!id.success) return reply.code(404).send({ message: "Photo not found." });
+    const result = await db.query("DELETE FROM catalog_photos WHERE id=$1 AND product_id=$2", [id.data.photoId,id.data.productId]);
+    if (!result.rowCount) return reply.code(404).send({ message: "Photo not found." });
+    return { removed: true };
+  });
+}

@@ -12,6 +12,7 @@ import { adminRoutes } from "./routes/admin.js";
 import { catalogRoutes, inventoryRoutes } from "./routes/catalog.js";
 import { newsletterRoutes } from "./routes/newsletter.js";
 import { checkoutRoutes, orderAdminRoutes } from "./routes/checkout.js";
+import { catalogPhotoRoutes } from "./routes/catalog-photos.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { storefrontContentRoutes } from "./routes/storefront-content.js";
 import { wishlistRoutes } from "./routes/wishlist.js";
@@ -117,6 +118,7 @@ export async function buildApp() {
   await app.register(addressRoutes, { prefix: "/account/addresses" });
   await app.register(adminRoutes, { prefix: "/admin" });
   await app.register(catalogRoutes);
+  await app.register(catalogPhotoRoutes);
   await app.register(newsletterRoutes);
   await app.register(checkoutRoutes);
   await app.register(orderAdminRoutes, { prefix: "/admin/orders" });

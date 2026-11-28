@@ -49,13 +49,19 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 
 - Owners and managers can publish revised announcement and homepage headline text from the admin panel. The storefront applies published text within the existing layout and keeps its fallback wording and preview checkout notice.
 - HTTP integration tests verified default copy, permissions, length checks, publication, public readback and stale-edit protection.
-- Product photograph uploads and editing other storefront sections remain open.
+- Editing other storefront sections remains open.
 
 ## Account updates increment
 
 - WA Circle includes an in-app updates list for new order, fulfilment, return, inspection, refund authorization and staff-reply events. Updates are recorded with their source transaction and marked read per customer.
 - PostgreSQL-backed tests verified all three notification categories, read-state changes and unauthenticated request rejection.
 - Older events are not backfilled. Outbound messages, rejected-payment alerts and advanced notification preferences remain open.
+
+## Direct product photo upload increment
+
+- Owners and managers can upload or remove preview product photos through Inventory → Edit. The preview stores up to six JPEG, PNG or WebP files per product, each up to 1 MB. Uploaded images appear first in the existing gallery and use the supplied alternative text.
+- PostgreSQL-backed checks covered upload permissions, file signature mismatch, catalogue metadata, exact image readback and deletion.
+- Production object storage, image derivatives, reordering and bulk uploads remain open. Preview uploads use PostgreSQL and should use synthetic images only.
 
 ## Requirement register
 
