@@ -165,7 +165,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
         { colour: "Cream", mime: "image/png", alt: "Synthetic Cream photograph", data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4+uo6AAWOArd71ftiAAAAAElFTkSuQmCC" },
       ];
       const newProduct = {
-        name: "Synthetic variant test", slug: "synthetic-variant-test", category: "Unisex", priceMinor: 12000, photos: draftImages, specifications: {fabric:"Cotton",gsm:240,sizeGuide:"L: chest 110 cm"},
+        name: "Synthetic variant test", slug: "synthetic-variant-test", category: "Unisex", priceMinor: 12000, photos: draftImages, specifications: {completeLook:[catalogue.json().products[0].id],fabric:"Cotton",gsm:240,sizeGuide:"L: chest 110 cm"},
         variants: ["Black","Burgundy","Cream"].flatMap((colour) => ["S","M","L","XL"].map((size) => ({
           colour, size, sku: "TEST-" + colour + "-" + size, stockOnHand: 9,
         }))),
@@ -183,6 +183,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const publishedProduct = (await app.inject("/catalog/" + newProduct.slug)).json().product;
       assert.equal(publishedProduct.variants.length, 12);
       assert.equal(publishedProduct.specifications.gsm,240);
+      assert.deepEqual(publishedProduct.specifications.completeLook,[catalogue.json().products[0].id]);
       const burgundyL=publishedProduct.variants.find(row=>row.colour==="Burgundy"&&row.size==="L");
       const variantUrl="/admin/inventory/variants/"+burgundyL.id;
       const variantUpdate={sku:burgundyL.sku,colour:burgundyL.colour,size:burgundyL.size,lowStockThreshold:3,
@@ -618,6 +619,9 @@ test("preview checkout advertises test mode and rejects real contact and payment
         method: "POST", url: "/checkout/orders", cookies, remoteAddress: "192.0.2.71", payload: purchase,
       });
       assert.equal((await spend(redemption, {})).statusCode, 409);
+      const stalePrice=await spend({...redemption,idempotencyKey:randomUUID(),expectedSubtotalMinor:1});
+      assert.equal(stalePrice.statusCode,409);
+      assert.equal(stalePrice.json().error,"PRICE_CHANGED");
       const attempts = [redemption, { ...redemption, idempotencyKey: randomUUID() }];
       const outcomes = await Promise.all(attempts.map(purchase => spend(purchase)));
       assert.deepEqual(outcomes.map(result => result.statusCode).sort(), [201,409]);
@@ -629,6 +633,21 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(replay.statusCode, 200);
       assert.equal(replay.json().order.orderNumber, confirmation.orderNumber);
       assert.equal(replay.json().order.storeCreditMinor, "10000");
+      const invoicePath="/account/orders/"+confirmation.orderNumber+"/invoice";
+      const documentRequest=(url,cookies)=>app.inject({url,cookies,remoteAddress:"192.0.2.83"});
+      assert.equal((await documentRequest(invoicePath,{})).statusCode,401);
+      assert.equal((await documentRequest(invoicePath,secondCookies)).statusCode,404);
+      const invoice=await documentRequest(invoicePath,customerCookies);
+      assert.equal(invoice.statusCode,200,invoice.body);
+      assert.match(invoice.headers["content-disposition"],/attachment.*invoice/);
+      assert.ok(invoice.body.includes(confirmation.orderNumber));
+      assert.match(invoice.body,/Store credit applied/);
+      const slipPath="/admin/orders/"+confirmation.orderNumber+"/documents/packing-slip";
+      assert.equal((await documentRequest(slipPath,customerCookies)).statusCode,401);
+      const slip=await documentRequest(slipPath,adminCookies);
+      assert.equal(slip.statusCode,200,slip.body);
+      assert.match(slip.body,/Packing slip/);
+      assert.ok(!slip.body.includes("Store credit applied"));
       const readOrder = (path, cookies) => app.inject({ url: path + confirmation.orderNumber, cookies, remoteAddress: "192.0.2.70" });
       const accountOrder = (await readOrder("/account/orders/", customerCookies)).json().order;
       assert.equal(accountOrder.store_credit_minor, "10000");

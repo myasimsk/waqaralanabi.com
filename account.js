@@ -112,7 +112,7 @@
       const progress=cancelled?'<p class="wa-order-cancelled">This order was cancelled. Contact WA if you need assistance.</p>':
         '<ol class="wa-order-progress" aria-label="Order progress">'+steps.map((step,index)=>'<li class="'+(current>=index?"is-complete":current===index-1?"is-current":"")+'"><span class="wa-order-step-dot" aria-hidden="true"></span><span>'+step[1]+'</span></li>').join("")+'</ol>'+
         (o.status==="pending_payment"?'<p class="wa-order-pending">Awaiting payment confirmation. Your order will move into fulfilment once payment is confirmed.</p>':"");
-      const subject=encodeURIComponent("Help with order "+o.order_number);
+
       const tracking=o.courier_name&&o.tracking_number
         ? '<p>Courier '+safe(o.courier_name)+' · Tracking '+safe(o.tracking_number)+'</p>' : '';
       const dates=(o.shipped_at?'<p>Shipped '+safe(date(o.shipped_at))+'</p>':'')+
@@ -122,7 +122,7 @@
         if(o.receipt_status==="pending")receipt='<p class="wa-order-pending">Receipt uploaded. Awaiting admin review.</p>';
         else receipt='<form class="wa-account-form" data-transfer-order="'+safe(o.order_number)+'"><p class="wa-order-pending">'+(o.receipt_status==="rejected"?"The receipt was rejected. You can upload a replacement.":"Upload a payment screenshot for admin review.")+'</p><label>Payment screenshot<input type="file" name="receipt" accept="image/png,image/jpeg,image/webp,application/pdf" required></label><button class="wa-account-primary" type="submit">Upload receipt</button><p role="status" aria-live="polite"></p></form>';
       }
-      return '<article class="wa-account-order"><div class="wa-account-order-head"><div><b>'+safe(o.order_number)+'</b><small>'+safe(date(o.placed_at))+'</small></div><span class="wa-account-status">'+safe(String(o.status).replace(/_/g," "))+'</span></div>'+progress+tracking+dates+receipt+'<div class="wa-account-order-lines">'+(o.items||[]).map(i=>'<div><span>'+safe(i.productName)+' · '+safe(i.color||"")+' / '+safe(i.size||"")+' × '+safe(i.quantity)+'</span><b>'+money(i.lineTotalMinor,o.currency)+'</b></div>').join("")+'</div>'+(Number(o.store_credit_minor)>0?'<p>Store credit applied: '+money(o.store_credit_minor,o.currency)+'</p>':'')+'<div class="wa-account-order-total"><span>'+safe(String(o.payment_status||"pending").replace(/_/g," "))+'</span><b>'+money(o.total_minor,o.currency)+'</b></div><a class="wa-order-help" href="mailto:info@waqaralanabi.com?subject='+subject+'" data-order-support>NEED HELP WITH THIS ORDER? ↗</a></article>';
+      return '<article class="wa-account-order"><div class="wa-account-order-head"><div><b>'+safe(o.order_number)+'</b><small>'+safe(date(o.placed_at))+'</small></div><span class="wa-account-status">'+safe(String(o.status).replace(/_/g," "))+'</span></div>'+progress+tracking+dates+receipt+'<div class="wa-account-order-lines">'+(o.items||[]).map(i=>'<div><span>'+safe(i.productName)+' · '+safe(i.color||"")+' / '+safe(i.size||"")+' × '+safe(i.quantity)+'</span><b>'+money(i.lineTotalMinor,o.currency)+'</b></div>').join("")+'</div>'+(Number(o.store_credit_minor)>0?'<p>Store credit applied: '+money(o.store_credit_minor,o.currency)+'</p>':'')+'<div class="wa-account-order-total"><span>'+safe(String(o.payment_status||"pending").replace(/_/g," "))+'</span><b>'+money(o.total_minor,o.currency)+'</b></div><a class="wa-order-help" href="'+safe(API+"/account/orders/"+encodeURIComponent(o.order_number)+"/invoice")+'">Download invoice</a> <a class="wa-order-help" href="#help" data-order-support>NEED HELP WITH THIS ORDER? ↗</a></article>';
     }).join(""):'<div class="wa-account-empty"><span>WA / 00</span><h4>Your first order is waiting.</h4><p>Once you place an order, its details and updates will appear here.</p></div>';
     content.innerHTML='<p class="eyebrow">YOUR PURCHASES</p><h3>Order history.</h3><p class="wa-account-muted">Follow each order from confirmation to delivery. Status updates appear here when WA processes your order.</p><div class="wa-account-orders">'+html+'</div>';
     if(previewEnabled)content.querySelectorAll("[data-order-support]").forEach(link=>{
@@ -440,6 +440,9 @@
   root.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{state.active=b.dataset.tab;renderAccount();}));
   $("#waSignOut",root).addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});}catch{}state.customer=null;state.orders=[];state.addresses=[];authScreen("login","You have been signed out.");});
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&root.classList.contains("open"))close();});
+  document.querySelectorAll("[data-client-services]").forEach(link=>link.addEventListener("click",event=>{
+    event.preventDefault();state.active="support";void open();
+  }));
   const headerActions=document.querySelector(".header-actions");
   if(headerActions){const button=document.createElement("button");button.type="button";button.className="wa-account-trigger";button.textContent="Account";button.setAttribute("aria-label","Open customer account");button.addEventListener("click",open);headerActions.insertBefore(button,headerActions.firstChild);}
   const mobileNav=document.querySelector(".mobile-app-nav");

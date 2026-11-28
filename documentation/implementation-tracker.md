@@ -1317,3 +1317,10 @@ My ideal outcome is that the website is fully prepared and only the following ex
 - Owners can set a 1–720 hour reservation window under Returns & exchanges. The draft default is 168 hours, with enforcement disabled. Only approvals while enabled receive a deadline. Pausing enforcement preserves deadlines already assigned. Changing the duration affects future approvals.
 - The required customer action is delivery of the original parcel, evidenced by staff recording receipt. Unreceived requests expire after their deadline. A restart sweep and a once-per-minute worker process due requests while the preview API runs. Late receipt also checks expiry transactionally.
 - An expired replacement is cancelled, its pending simulated payment is closed and its reserved stock is released atomically. The exchange and customer notice show the expiry, and a system audit entry links the replacement. Received, dispatched, completed and paid replacements are protected.
+
+## Checkout and order-document release after 7b418f2
+
+- Database checkout is required on all hostnames. Reviewed merchandise subtotals are validated server-side. Local PostgreSQL and browser regression results are in qa-report.md.
+- Customer invoices and staff invoices and packing slips use original order item snapshots. Downloads are printable HTML. Customer ownership and sign-in boundaries have database test coverage.
+- Product editors can curate related and Complete the Look product IDs. Storefront links resolve against the published catalogue. Hosted editing and multi-variant photo walkthroughs remain outstanding.
+- See bug-register.md, launch-readiness.md, owner-operating-guide.md, domain-migration-checklist.md, post-launch-roadmap.md and owner-acceptance-checklist.md for release evidence and outstanding work. Earlier baseline entries are historical.

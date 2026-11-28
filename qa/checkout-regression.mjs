@@ -9,7 +9,7 @@ const browser = await playwright[engine].launch(engine === "chromium" ? {
   executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
   args: ["--no-sandbox"],
 } : {});
-const origin = "https://waqar-al-anabi-preview.pages.dev";
+const origin = process.env.WA_QA_ORIGIN || "https://waqar-al-anabi-preview.pages.dev";
 const product = {
   id: "synthetic-tee", slug: "synthetic-tee", name: "Signature Polo Shirt",
   category: "Men", price_minor: "650000",

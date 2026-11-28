@@ -14,6 +14,7 @@ import { newsletterRoutes } from "./routes/newsletter.js";
 import { checkoutRoutes, orderAdminRoutes } from "./routes/checkout.js";
 import { storeCreditRoutes } from "./routes/store-credit.js";
 import { replacementExpiryRoutes } from "./routes/replacement-expiry.js";
+import { orderDocumentRoutes } from "./routes/order-documents.js";
 import { circleRoutes } from "./routes/circle.js";
 import { financeRoutes } from "./routes/finance.js";
 import { catalogPhotoRoutes } from "./routes/catalog-photos.js";
@@ -131,6 +132,7 @@ export async function buildApp() {
   if (env.PREVIEW_CHECKOUT_ENABLED) {
     await app.register(storefrontContentRoutes);
     await app.register(storeCreditRoutes);
+    await app.register(orderDocumentRoutes);
     await app.register(replacementExpiryRoutes, { prefix: "/admin/replacement-expiry" });
     await app.register(circleRoutes, { prefix: "/admin/circle" });
     await app.register(financeRoutes, { prefix: "/admin/finance" });

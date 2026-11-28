@@ -73,3 +73,7 @@ Hosted release `aeca5af`: opened an existing synthetic customer in WA Control Ro
 ## Replacement reservation expiry
 
 PostgreSQL integration covers the disabled default, owner settings, invalid windows, deadline assignment, disabled enforcement, dispatched-order protection, a race between simultaneous sweeps and late receipt, single stock release, payment closure, customer history, one notification, and one audit entry. The hosted policy stays disabled pending owner approval.
+
+## Checkout and order-document release after 7b418f2
+
+TypeScript checking and the backend build passed. All eight PostgreSQL integration cases passed, including rejection of a stale merchandise subtotal, printable order snapshots, customer ownership checks and curated recommendation persistence. The checkout regression passed at 320, 375, 390, 430, 768, 1024, 1280, 1440 and 1920 CSS pixels in Chromium and Firefox using fixture responses. Chromium used an alternate preview origin. The 390 px Chromium axe smoke tests passed for the light and dark storefront and light admin entry. These tests used browser emulation. They do not establish physical-device or hosted visual coverage.

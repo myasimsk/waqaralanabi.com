@@ -19,6 +19,7 @@ const checkoutSchema = z.object({
   paymentMethod: z.enum(["cod","bank_transfer","card"]),
   idempotencyKey: z.string().uuid(),
   useStoreCredit: z.literal(true).optional(),
+  expectedSubtotalMinor: z.number().int().nonnegative().max(2_000_000_000).optional(),
   expectedStoreCreditMinor: z.number().int().positive().max(2_000_000_000).optional(),
   previewClaimSecret: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   items: z.array(z.object({ variantId: z.string().uuid(), quantity: z.number().int().min(1).max(10) })).min(1).max(20),
@@ -153,6 +154,10 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
       }
 
       const number = orderNumber(preview);
+      if (input.expectedSubtotalMinor !== undefined && input.expectedSubtotalMinor !== subtotal) {
+        await client.query("ROLLBACK");
+        return reply.code(409).send({error:"PRICE_CHANGED",message:"A price has changed. Review the updated bag before placing your order."});
+      }
       let credit = 0;
       if (input.useStoreCredit && customerId) {
         const available = await lockWallet(client, customerId);

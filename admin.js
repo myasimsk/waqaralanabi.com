@@ -56,7 +56,7 @@ async function loadOverview() {
   $("#todayStamp").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"}).toUpperCase();
 }
 let inventoryCache=[];
-async function loadInventory(){ $("#inventoryRows").innerHTML='<tr><td colspan="9" class="empty-cell">Loading inventory…</td></tr>';try{const d=await api("/admin/inventory");inventoryCache=d.inventory||[];const p=new Map();inventoryCache.forEach(x=>p.set(x.product_id,{id:x.product_id,name:x.name}));$("#inventoryProducts").textContent=number(p.size);$("#inventoryVariants").textContent=number(inventoryCache.filter(x=>x.variant_id).length);$("#inventoryAvailable").textContent=number(inventoryCache.reduce((n,x)=>n+Number(x.available_quantity||0),0));$("#inventoryReserved").textContent=number(inventoryCache.reduce((n,x)=>n+Number(x.reserved_quantity||0),0));$("#inventoryLow").textContent=number(inventoryCache.filter(x=>x.variant_id&&x.low_stock).length);$("#variantProduct").innerHTML=p.size?[...p.values()].map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join(""):'<option value="">Create a product first</option>';renderInventory();}catch(e){$("#inventoryRows").innerHTML='<tr><td colspan="9" class="empty-cell">'+escapeHtml(e.message)+'</td></tr>';}}
+async function loadInventory(){ $("#inventoryRows").innerHTML='<tr><td colspan="9" class="empty-cell">Loading inventory…</td></tr>';try{const d=await api("/admin/inventory");inventoryCache=d.inventory||[];populateRecommendations($("#productForm"));const p=new Map();inventoryCache.forEach(x=>p.set(x.product_id,{id:x.product_id,name:x.name}));$("#inventoryProducts").textContent=number(p.size);$("#inventoryVariants").textContent=number(inventoryCache.filter(x=>x.variant_id).length);$("#inventoryAvailable").textContent=number(inventoryCache.reduce((n,x)=>n+Number(x.available_quantity||0),0));$("#inventoryReserved").textContent=number(inventoryCache.reduce((n,x)=>n+Number(x.reserved_quantity||0),0));$("#inventoryLow").textContent=number(inventoryCache.filter(x=>x.variant_id&&x.low_stock).length);$("#variantProduct").innerHTML=p.size?[...p.values()].map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join(""):'<option value="">Create a product first</option>';renderInventory();}catch(e){$("#inventoryRows").innerHTML='<tr><td colspan="9" class="empty-cell">'+escapeHtml(e.message)+'</td></tr>';}}
 function renderInventory(){const term=$("#inventorySearch").value.trim().toLowerCase(),f=$("#inventoryFilter").value;const rows=inventoryCache.filter(x=>[x.name,x.slug,x.sku,x.colour,x.size].some(v=>String(v||"").toLowerCase().includes(term))&&(f==="all"||(f==="low"&&x.low_stock)||(f==="out"&&x.variant_id&&Number(x.available_quantity||0)===0)||(f==="reserved"&&x.variant_id&&Number(x.reserved_quantity||0)>0)||(f==="inactive"&&!x.product_active)));const displayedProducts=new Set();$("#inventoryRows").innerHTML=rows.length?rows.map(x=>{const firstRow=!displayedProducts.has(x.product_id);displayedProducts.add(x.product_id);if(!x.variant_id)return '<tr><td><b>'+escapeHtml(x.name)+'</b><small class="table-subline">No variants yet</small><button class="row-action" data-edit-product="'+escapeHtml(x.product_id)+'">Edit</button></td><td colspan="7">—</td><td><button class="row-action" data-product-status="'+escapeHtml(x.product_id)+'" data-active="'+String(!x.product_active)+'">'+(x.product_active?'Deactivate':'Activate')+'</button></td></tr>';const a=Number(x.available_quantity||0),s=!x.product_active?'Inactive':(!x.variant_active?'Variant inactive':(a===0?'Out of stock':(x.low_stock?'Low stock':'In stock')));return '<tr class="'+(x.low_stock?'low-stock-row':'')+'"><td><b>'+escapeHtml(x.name)+'</b><small class="table-subline">'+escapeHtml(x.sku)+'</small>'+(firstRow?'<button class="row-action" data-edit-product="'+escapeHtml(x.product_id)+'">Edit product</button> ':'')+'<button class="row-action" data-edit-variant="'+escapeHtml(x.variant_id)+'">Edit variant</button></td><td>'+escapeHtml(x.colour)+'</td><td>'+escapeHtml(x.size)+'</td><td>'+number(x.stock_on_hand)+'</td><td>'+number(x.reserved_quantity)+'</td><td><b>'+number(a)+'</b></td><td>'+number(x.low_stock_threshold)+'</td><td><span class="stock-pill '+(x.low_stock?'warning':(a===0?'danger':'good'))+'">'+escapeHtml(s)+'</span></td><td><form class="stock-adjust" data-stock-form="'+escapeHtml(x.variant_id)+'"><input name="stockOnHand" aria-label="New total stock quantity" title="New total units on hand; cannot be below reserved units" type="number" min="'+number(x.reserved_quantity)+'" value="'+number(x.stock_on_hand)+'" required><input name="reason" aria-label="Reason for stock adjustment" placeholder="Reason required (e.g. received 12)" minlength="5" maxlength="500" required><button>Save</button></form></td></tr>';}).join(""):'<tr><td colspan="9" class="empty-cell">No matching inventory records.</td></tr>';$("#inventoryRows").querySelectorAll("[data-stock-form]").forEach(form=>form.addEventListener("submit",async e=>{e.preventDefault();const v=new FormData(form),b=form.querySelector("button");b.disabled=true;try{await api("/admin/inventory/variants/"+encodeURIComponent(form.dataset.stockForm)+"/stock",{method:"PATCH",body:JSON.stringify({stockOnHand:Number(v.get("stockOnHand")),reason:String(v.get("reason")).trim()})});notice("Stock updated and recorded in the admin activity log.");await loadInventory();}catch(err){notice(err.message);b.disabled=false;}}));$("#inventoryRows").querySelectorAll("[data-edit-product]").forEach(b=>b.addEventListener("click",()=>{const p=inventoryCache.find(x=>x.product_id===b.dataset.editProduct);if(!p)return;const f=$("#editProductForm");f.elements.productId.value=p.product_id;f.elements.name.value=p.name||"";f.elements.slug.value=p.slug||"";f.elements.category.value=p.category||"Unisex";f.elements.price.value=(Number(p.price_minor||0)/100).toFixed(2);f.elements.description.value=p.description||"";f.elements.imageUrls.value=(p.image_urls|| (p.image_url?[p.image_url]:[])).join("\n");f.elements.isActive.checked=Boolean(p.product_active);loadEditableProductFields(f,p);f.hidden=false;showProductPhotos(p.product_id);f.scrollIntoView({behavior:"smooth",block:"center"});}));
 $("#inventoryRows").querySelectorAll("[data-edit-variant]").forEach(button=>button.onclick=()=>{
  const row=inventoryCache.find(item=>item.variant_id===button.dataset.editVariant);
@@ -64,8 +64,25 @@ $("#inventoryRows").querySelectorAll("[data-edit-variant]").forEach(button=>butt
 });
 $("#inventoryRows").querySelectorAll("[data-product-status]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;try{await api("/admin/inventory/products/"+encodeURIComponent(b.dataset.productStatus)+"/status",{method:"PATCH",body:JSON.stringify({isActive:b.dataset.active==="true"})});notice("Product status updated.");await loadInventory();}catch(e){notice(e.message);b.disabled=false;}}));}
 const optionalMinor=value=>value===""||value==null?null:Math.round(Number(value)*100);
+function populateRecommendations(form,product){
+  const options=new Map(inventoryCache.map(row=>[row.product_id,row.name]));
+  for(const group of form.querySelectorAll("[data-recommendations]")){
+    const name=group.dataset.recommendations;
+    const selected=product?.specifications?.[name]||[];
+    const keep=new Set(product?selected:Array.from(group.querySelectorAll("input:checked"),input=>input.value));
+    group.replaceChildren();
+    for(const [id,title] of options){
+      if(id===product?.product_id)continue;
+      const label=document.createElement("label"),input=document.createElement("input");
+      input.type="checkbox";input.name=name;input.value=id;input.checked=keep.has(id);
+      label.append(input,document.createTextNode(" "+title));group.append(label);
+    }
+  }
+}
 function readSpecifications(fields){
-  return {fabric:fields.get("fabric"),gsm:fields.get("gsm")?Number(fields.get("gsm")):null,
+  const related=fields.getAll("related"),completeLook=fields.getAll("completeLook");
+  if(related.length>6||completeLook.length>6)throw new Error("Choose up to six pieces in each recommendation group.");
+  return {related,completeLook,fabric:fields.get("fabric"),gsm:fields.get("gsm")?Number(fields.get("gsm")):null,
     fit:fields.get("fit"),model:fields.get("model"),care:fields.get("care"),sizeGuide:fields.get("sizeGuide")};
 }
 function openVariantEditor(v){
@@ -85,6 +102,7 @@ function openVariantEditor(v){
   form.scrollIntoView({block:"center"});
 }
 function loadEditableProductFields(form,product){
+  populateRecommendations(form,product);
   for(const key of ["fabric","gsm","fit","model","care","sizeGuide"])form.elements[key].value=product.specifications?.[key]??"";
   const list=$("#editProductVariants");
   const rows=inventoryCache.filter(row=>row.product_id===product.product_id&&row.variant_id);
@@ -389,6 +407,13 @@ async function loadOrderDetail(orderNumber) {
       const tracking=next==="shipped"&&(courier||trackingNumber)?{courier,number:trackingNumber}:undefined;
       if(tracking&&(!courier||!trackingNumber)){notice("Enter both the courier and tracking number, or leave both blank.");return;}
       const promptText=next==="cancelled"?"Reason for cancelling this order:":"Operational note for this status change:";const reason=window.prompt(promptText);if(!reason||reason.trim().length<5)return;action.disabled=true;try{await api("/admin/orders/"+encodeURIComponent(orderNumber)+"/status",{method:"PATCH",body:JSON.stringify({status:next,reason:reason.trim(),tracking})});notice(next==="shipped"?"Order marked shipped. COD stock has been deducted from available inventory.":next==="cancelled"?"Order cancelled and reserved stock released.":"Order status updated.");await loadOrders();await loadOrderDetail(orderNumber);if(state.currentView==="inventory")await loadInventory();}catch(error){notice(error.message);}finally{action.disabled=false;}}));
+    for(const [kind,label] of [["invoice","Download invoice"],["packing-slip","Download packing slip"]]){
+      const link=document.createElement("a");
+      link.className="row-action";
+      link.href=API+"/admin/orders/"+encodeURIComponent(orderNumber)+"/documents/"+kind;
+      link.textContent=label;
+      panel.querySelector(".order-payment-actions").append(link);
+    }
     for(const [id,decision] of [["approveTransfer","approve"],["rejectTransfer","reject"]]){const action=$("#"+id);if(action)action.addEventListener("click",async()=>{const reason=window.prompt(decision==="approve"?"Enter the bank transaction reference or verification note:":"Enter the reason for rejecting this receipt:");if(!reason||reason.trim().length<5)return;action.disabled=true;try{await api("/admin/orders/"+encodeURIComponent(orderNumber)+"/bank-transfer-review",{method:"PATCH",body:JSON.stringify({decision,reason:reason.trim()})});notice(decision==="approve"?"Payment approved and inventory committed.":"Receipt rejected. The customer can submit a replacement.");await loadOrders();await loadOrderDetail(orderNumber);}catch(error){notice(error.message);}finally{action.disabled=false;}});}
   } catch(e) { panel.innerHTML='<p class="empty-cell">'+escapeHtml(e.message)+'</p>'; }
 }

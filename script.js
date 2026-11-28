@@ -118,8 +118,11 @@ function productGallery(product,colour,size){
  const variant=product.variants?.find(item=>item.colour===colour&&item.size===size);
  const exact=variant?scoped.filter(photo=>photo.variantId===variant.id):[];
  if(exact.length)return exact.map(photo=>photo.url);
- if(!scoped.some(photo=>photo.colour))return editorialReferences(product);
- return scoped.filter(photo=>!photo.variantId&&photo.colour===colour).map(photo=>photo.url);
+ if(!product.variants)return editorialReferences(product);
+ const matching=scoped.filter(photo=>!photo.variantId&&photo.colour===colour);
+ if(matching.length)return matching.map(photo=>photo.url);
+ const privateToOption=new Set(scoped.filter(photo=>photo.variantId||photo.colour).map(photo=>photo.url));
+ return (product.galleryImages||[]).filter(url=>!privateToOption.has(url));
 }
 let optionGallery=[], optionImageIndex=0;
 const photoDialog=$("#productPhotoViewer"),viewerImage=$("#productViewerImage");
@@ -154,12 +157,17 @@ function showDedicatedProduct(){
  heading.id="productOptionsTitle";
  heading.textContent=product.name;
  $("#productOptionsTitle").replaceWith(heading);
- const related=products.filter(item=>item.id!==product.id&&item.slug)
+ const candidates=products.filter(item=>item.id!==product.id&&item.slug);
+ const selected=ids=>(Array.isArray(ids)?ids:[]).map(id=>candidates.find(item=>item.id===id)).filter(Boolean);
+ const look=selected(product.specifications?.completeLook);
+ const curated=selected(product.specifications?.related);
+ const related=curated.length?curated:candidates.filter(item=>!look.includes(item))
   .sort((left,right)=>Number(right.category===product.category)-Number(left.category===product.category)).slice(0,3);
- if(related.length){
+ for(const [title,pieces] of [["Complete the Look",look],["More from the collection",related]]){
+  if(!pieces.length)continue;
   const list=document.createElement("section");
   list.className="product-page-related";
-  list.innerHTML='<h2>More from the collection</h2><ul>'+related.map(item=>
+  list.innerHTML='<h2>'+title+'</h2><ul>'+pieces.map(item=>
    '<li><a href="'+escapeTestHtml(productPageUrl(item.slug))+'">'+escapeTestHtml(item.name)+'</a></li>').join("")+'</ul>';
   $(".dedicated-product").append(list);
  }
@@ -392,7 +400,7 @@ async function refreshCheckoutCredit(){
  }catch{/* Checkout remains available without credit. */}
 }
 async function openCheckoutPreview(){
- if(requiresHostedCheckout&&!WA_DATABASE_PREVIEW){
+ if(!WA_DATABASE_PREVIEW){
   const status=$("#bagDrawer .wa-test-mode-warning"),button=$("#checkoutButton");
   button.disabled=true;
   status.textContent="Connecting to preview checkout…";
@@ -432,19 +440,11 @@ function checkoutVariantItems(){
   return {variantId:variant.id,quantity:item.qty};
  });
 }
-function readTestOrders(){try{const value=JSON.parse(storage.getItem(WA_TEST_ORDERS_KEY)||"[]");return Array.isArray(value)?value:[];}catch{return [];}}
-function readTestStock(){try{const value=JSON.parse(storage.getItem(WA_TEST_STOCK_KEY)||"{}");return value&&typeof value==="object"&&!Array.isArray(value)?value:{};}catch{return {};}}
-function testStockKey(item){return String(item.id)+"|"+String(item.color)+"|"+String(item.size);}
 function escapeTestHtml(value){return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));}
-function renderTestOrders(){
- const target=$("#waTestOrdersList");if(!target)return;
- const orders=readTestOrders();
- target.innerHTML=orders.length?orders.map(order=>'<article class="wa-test-order-card"><div><strong>'+escapeTestHtml(order.orderNumber)+'</strong><small>'+new Date(order.createdAt).toLocaleString()+'</small></div><p>'+escapeTestHtml(order.customer.fullName)+' · '+escapeTestHtml(order.customer.city)+'</p><p>'+order.items.map(item=>escapeTestHtml(item.productName)+' — '+escapeTestHtml(item.colour)+' / '+escapeTestHtml(item.size)+' × '+item.quantity).join('<br>')+'</p><b>'+money(order.total)+'</b><small>TEST ONLY · PAYMENT NOT COLLECTED</small></article>').join(""):'<p class="wa-test-empty">No test orders have been placed in this browser yet.</p>';
-}
-function showTestCheckoutResult(order, databaseBacked=false, claim=null, receiptFile=null){
+function showTestCheckoutResult(order, claim=null, receiptFile=null){
  const form=$("#waCheckoutForm"),result=$("#waCheckoutResult");
  form.hidden=true;result.hidden=false;
- result.innerHTML='<p class="eyebrow">TEST ORDER / NOT REAL</p><h3>Test order<br><em>recorded.</em></h3><p class="wa-order-number">TEST ORDER NUMBER <strong>'+escapeTestHtml(order.orderNumber)+'</strong></p><div class="wa-order-summary"><div><span>Merchandise subtotal</span><strong>'+money(order.subtotal)+'</strong></div>'+(order.credit?'<div><span>Store credit applied</span><strong>−'+money(order.credit)+'</strong></div><div><span>Remaining simulated payment</span><strong>'+money(order.due)+'</strong></div>':"")+'<div><span>Shipping simulation</span><strong>FREE</strong></div><div class="wa-order-total"><span>Payment</span><strong>NOT COLLECTED</strong></div></div><p class="wa-test-mode-warning">'+(databaseBacked?"This test order was saved to the preview database. No payment or delivery will occur.":"This order was saved in this browser. No payment or delivery will occur.")+'</p><button type="button" class="button button-burgundy" id="waFinishCheckout">Continue exploring</button>';
+ result.innerHTML='<p class="eyebrow">TEST ORDER / NOT REAL</p><h3>Test order<br><em>recorded.</em></h3><p class="wa-order-number">TEST ORDER NUMBER <strong>'+escapeTestHtml(order.orderNumber)+'</strong></p><div class="wa-order-summary"><div><span>Merchandise subtotal</span><strong>'+money(order.subtotal)+'</strong></div>'+(order.credit?'<div><span>Store credit applied</span><strong>−'+money(order.credit)+'</strong></div><div><span>Remaining simulated payment</span><strong>'+money(order.due)+'</strong></div>':"")+'<div><span>Shipping simulation</span><strong>FREE</strong></div><div class="wa-order-total"><span>Payment</span><strong>NOT COLLECTED</strong></div></div><p class="wa-test-mode-warning">'+"This test order was saved to the preview database. No payment or delivery will occur."+'</p><button type="button" class="button button-burgundy" id="waFinishCheckout">Continue exploring</button>';
  if(order.paymentMethod==="bank_transfer"){
   const upload=document.createElement("div");
   upload.className="wa-bank-instructions";
@@ -481,11 +481,10 @@ function showTestCheckoutResult(order, databaseBacked=false, claim=null, receipt
  }
  bag=[];saveBag();
  $("#waFinishCheckout").onclick=()=>{bag=[];saveBag();closeCheckoutPreview();closeBag();};
- renderTestOrders();
 }
-$("#waTestOrdersRefresh")?.addEventListener("click",renderTestOrders);
-$("#waClearTestOrders")?.addEventListener("click",()=>{if(!window.confirm("Clear all test orders and reset simulated test stock in this browser?"))return;storage.removeItem(WA_TEST_ORDERS_KEY);storage.removeItem(WA_TEST_STOCK_KEY);renderTestOrders();toast("Local test orders and test stock cleared.");});
-$("#waTestOrdersPanel")?.addEventListener("toggle",event=>{if(event.target.open)renderTestOrders();});
+
+
+
 function validateTransferReceipt(file){
  if(!file)throw new Error("Choose a payment screenshot first.");
  if(file.size===0||file.size>5*1024*1024)throw new Error("Choose a receipt no larger than 5 MB.");
@@ -527,49 +526,43 @@ $("#waCheckoutForm").addEventListener("submit",async event=>{
   const bankTransfer=data.get("paymentMethod")==="bank_transfer";
   const receiptFile=bankTransfer?$("#waCheckoutReceiptFile").files?.[0]:null;
   if(receiptFile)validateTransferReceipt(receiptFile);
-  if(bankTransfer&&!WA_DATABASE_PREVIEW)throw new Error("Bank transfer testing requires the preview API. Try again after the catalogue connects.");
-  if(!WA_DATABASE_PREVIEW){
-   if(requiresHostedCheckout)throw new Error("Preview checkout is unavailable. Please reconnect before ordering.");
-   const customer={fullName:String(data.get("fullName")).trim(),email:String(data.get("email")).trim(),phone:String(data.get("phone")).trim(),addressLine1:String(data.get("addressLine1")).trim(),addressLine2:String(data.get("addressLine2")).trim(),city:String(data.get("city")).trim(),region:String(data.get("region")).trim(),postalCode:String(data.get("postalCode")).trim(),countryCode:"PK"};
-   const stock=readTestStock();
-   const items=bag.map(item=>{const product=products.find(p=>String(p.id)===String(item.id));if(!product)throw new Error("A product in your bag is no longer available. Refresh and try again.");const key=testStockKey(item);const available=stock[key]===undefined?10:Number(stock[key]);if(item.qty>available)throw new Error(product.name+" ("+item.color+", "+item.size+") has only "+available+" test units remaining.");return {productId:String(product.id),productName:product.name,colour:item.color,size:item.size,quantity:item.qty,unitPrice:product.price,lineTotal:product.price*item.qty,stockKey:key};});
-   if(!items.length)throw new Error("Your bag is empty.");
-   const total=items.reduce((sum,item)=>sum+item.lineTotal,0);
-   const order={orderNumber:"WAT-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+Math.random().toString(36).slice(2,8).toUpperCase(),createdAt:new Date().toISOString(),status:"TEST_ORDER",paymentStatus:"NOT_COLLECTED",paymentMethod:String(data.get("paymentMethod"))==="bank_transfer"?"TEST_BANK_TRANSFER":"TEST_CASH_ON_DELIVERY",customer,items:items.map(({stockKey,...item})=>item),subtotal:total,shipping:0,total,currency:"PKR",testOnly:true};
-   const orders=readTestOrders();orders.unshift(order);storage.setItem(WA_TEST_ORDERS_KEY,JSON.stringify(orders));
-   items.forEach(item=>{stock[item.stockKey]=(stock[item.stockKey]===undefined?10:Number(stock[item.stockKey]))-item.quantity;});storage.setItem(WA_TEST_STOCK_KEY,JSON.stringify(stock));
-   showTestCheckoutResult(order);
-  }else{
-   const items=checkoutVariantItems();
-   const body={fullName:String(data.get("fullName")).trim(),email:String(data.get("email")).trim(),phone:String(data.get("phone")).trim(),addressLine1:String(data.get("addressLine1")).trim(),addressLine2:String(data.get("addressLine2")).trim(),city:String(data.get("city")).trim(),region:String(data.get("region")).trim(),postalCode:String(data.get("postalCode")).trim(),countryCode:"PK",paymentMethod:String(data.get("paymentMethod")),items};
-   if(data.has("useStoreCredit")&&checkoutCreditMinor>0){
-    body.useStoreCredit=true;
-    body.expectedStoreCreditMinor=checkoutCreditMinor;
-   }
-   const fingerprint=JSON.stringify(body);
-   if(previewCheckoutAttempt?.fingerprint!==fingerprint){
-    const secret=Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,"0")).join("");
-    previewCheckoutAttempt={fingerprint,key:createCheckoutKey(),secret,creditMinor:body.expectedStoreCreditMinor};
-   }
-   body.idempotencyKey=previewCheckoutAttempt.key;
-   body.previewClaimSecret=previewCheckoutAttempt.secret;
-   const response=await fetch(WA_API_BASE+"/checkout/orders",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)});
-   const payload=await response.json().catch(()=>({}));
-   if(!response.ok){
-    if(payload.error==="STORE_CREDIT_CHANGED"){
-     previewCheckoutAttempt=null;
-     void refreshCheckoutCredit();
-    }
-    throw new Error(payload.message||payload.error||"We could not place your order. Please check your details and try again.");
-   }
-   if(!payload.order?.orderNumber?.startsWith("WAT-"))throw new Error("The preview order response was incomplete. Please retry the same checkout.");
-   const total=Number(payload.order.totalMinor)/100;
-   const accessToken=payload.previewClaimAccepted===true?previewCheckoutAttempt.secret:payload.accessToken;
-   previewCheckoutAttempt=null;
-   const claim=accessToken?{orderNumber:payload.order.orderNumber,email:body.email,accessToken}:null;
-   if(claim)document.dispatchEvent(new CustomEvent("wa-preview-order",{detail:claim}));
-   showTestCheckoutResult({orderNumber:payload.order.orderNumber,subtotal:Number(payload.order.subtotalMinor??payload.order.totalMinor)/100,credit:Number(payload.order.storeCreditMinor||0)/100,due:total,paymentMethod:payload.order.paymentMethod||body.paymentMethod},true,claim,receiptFile);
+  if(!WA_DATABASE_PREVIEW)throw new Error("Checkout is unavailable. Your bag is saved. Reconnect and try again.");
+  const items=checkoutVariantItems();
+  const body={fullName:String(data.get("fullName")).trim(),email:String(data.get("email")).trim(),phone:String(data.get("phone")).trim(),addressLine1:String(data.get("addressLine1")).trim(),addressLine2:String(data.get("addressLine2")).trim(),city:String(data.get("city")).trim(),region:String(data.get("region")).trim(),postalCode:String(data.get("postalCode")).trim(),countryCode:"PK",paymentMethod:String(data.get("paymentMethod")),items};
+  body.expectedSubtotalMinor=Math.round(currentBagSubtotal()*100);
+  if(data.has("useStoreCredit")&&checkoutCreditMinor>0){
+   body.useStoreCredit=true;
+   body.expectedStoreCreditMinor=checkoutCreditMinor;
   }
+  const fingerprint=JSON.stringify(body);
+  if(previewCheckoutAttempt?.fingerprint!==fingerprint){
+   const secret=Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,"0")).join("");
+   previewCheckoutAttempt={fingerprint,key:createCheckoutKey(),secret,creditMinor:body.expectedStoreCreditMinor};
+  }
+  body.idempotencyKey=previewCheckoutAttempt.key;
+  body.previewClaimSecret=previewCheckoutAttempt.secret;
+  const response=await fetch(WA_API_BASE+"/checkout/orders",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)});
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok){
+   if(payload.error==="PRICE_CHANGED"){
+    previewCheckoutAttempt=null;
+    closeCheckoutPreview();
+    await requestLiveCatalogue();
+    toast(payload.message);
+   }
+   if(payload.error==="STORE_CREDIT_CHANGED"){
+    previewCheckoutAttempt=null;
+    void refreshCheckoutCredit();
+   }
+   throw new Error(payload.message||payload.error||"We could not place your order. Please check your details and try again.");
+  }
+  if(!payload.order?.orderNumber?.startsWith("WAT-"))throw new Error("The preview order response was incomplete. Please retry the same checkout.");
+  const total=Number(payload.order.totalMinor)/100;
+  const accessToken=payload.previewClaimAccepted===true?previewCheckoutAttempt.secret:payload.accessToken;
+  previewCheckoutAttempt=null;
+  const claim=accessToken?{orderNumber:payload.order.orderNumber,email:body.email,accessToken}:null;
+  if(claim)document.dispatchEvent(new CustomEvent("wa-preview-order",{detail:claim}));
+  showTestCheckoutResult({orderNumber:payload.order.orderNumber,subtotal:Number(payload.order.subtotalMinor??payload.order.totalMinor)/100,credit:Number(payload.order.storeCreditMinor||0)/100,due:total,paymentMethod:payload.order.paymentMethod||body.paymentMethod},claim,receiptFile);
  }catch(err){
   error.textContent=err.name==="TimeoutError"||err instanceof TypeError
    ?"The connection was interrupted. Submit again with the same details to check or safely retry this order."
@@ -676,8 +669,8 @@ window.addEventListener("scroll",syncHeaderDepth,{passive:true});syncHeaderDepth
 
 /* Database-backed catalogue with a safe editorial fallback. */
 let WA_DATABASE_PREVIEW=false;
-const WA_TEST_ORDERS_KEY="wa-test-orders-v1";
-const WA_TEST_STOCK_KEY="wa-test-stock-v1";
+
+
 const WA_API_BASE=window.WA_API_BASE||((location.hostname==="localhost"||location.hostname==="127.0.0.1")?"http://127.0.0.1:4000":"/api");
 const colourHex={"Black":"#111111","Burgundy":"#741F2B","White":"#F7F7F2","Beige":"#DCC9A8","Cream":"#F1E6D2","Chocolate Brown":"#4A2C20","Chocolate":"#4A2C20","Taupe":"#A89A88","Charcoal":"#55514E","Brown":"#49352C","Olive Green":"#4B5135"};
 async function loadStorefrontCopy(){
@@ -694,8 +687,6 @@ async function loadStorefrontCopy(){
   // Keep the default editorial copy when the API is unavailable.
  }
 }
-const requiresHostedCheckout=location.hostname==="waqar-al-anabi-preview.pages.dev"||
- location.hostname.endsWith(".waqar-al-anabi-preview.pages.dev");
 let liveCatalogueRequest=null;
 function requestLiveCatalogue(){
  if(!liveCatalogueRequest)liveCatalogueRequest=connectLiveCatalogue().finally(()=>{liveCatalogueRequest=null;});
@@ -726,12 +717,11 @@ function applyPendingCatalogue(){
  products=availableProducts.map(item=>{
   const variants=Array.isArray(item.variants)?item.variants:[];
   const colours=[...new Set(variants.map(v=>v.colour))],sizes=[...new Set(variants.map(v=>v.size))];
-  const reference=products.find(p=>p.name.toLowerCase()===String(item.name).toLowerCase());
   const externalImages=(Array.isArray(item.image_urls)&&item.image_urls.length?item.image_urls:[item.image_url])
    .filter(url=>typeof url==="string"&&/^https:\/\//i.test(url));
   const uploadedImages=(item.uploaded_photos||[]).map(photo=>({url:WA_API_BASE+"/catalog/photos/"+encodeURIComponent(photo.id),alt:photo.alt_text,colour:photo.colour,variantId:photo.variant_id}));
   const galleryImages=[...uploadedImages.map(photo=>photo.url),...externalImages];
-  const image=galleryImages[0]||reference?.image||"https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=900&q=82";
+  const image=galleryImages[0]||"/product-photo-pending.svg";
   return {id:String(item.id),slug:item.slug,name:item.name,category:item.category,price:Number(item.price_minor)/100,description:item.description||"",specifications:item.specifications,image,galleryImages,uploadedImages,imageAlt:Object.fromEntries(uploadedImages.map(photo=>[photo.url,photo.alt])),badge:"WA EDIT",colors:(colours.length?colours:["Black"]).map(name=>[name,colourHex[name]||"#B8A99A"]),sizes:sizes.length?sizes:["S","M","L","XL"],variants};
  });
  bag=previousBag.flatMap(item=>{
@@ -747,7 +737,7 @@ function applyPendingCatalogue(){
  $("#waCheckoutForm input[name=email]").placeholder="customer@example.test";
  $("#waCheckoutForm input[value=cod]").checked=true;
  syncCheckoutReceipt();
- $("#waTestOrdersPanel").hidden=true;
+
  saveBag();renderProducts();
  if(productPageSlug)showDedicatedProduct();
  console.info("WA live catalogue loaded:",products.length,"products");

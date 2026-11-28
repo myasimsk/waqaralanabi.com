@@ -11,6 +11,8 @@ const specificationsSchema = z.object({
   fit: z.string().trim().max(400).optional(),
   model: z.string().trim().max(240).optional(),
   care: z.string().trim().max(1000).optional(),
+  related: z.array(z.uuid()).max(6).optional(),
+  completeLook: z.array(z.uuid()).max(6).optional(),
   sizeGuide: z.string().trim().max(1800).optional(),
 });
 const variantMoney = z.number().int().nonnegative().max(100_000_000).nullable();

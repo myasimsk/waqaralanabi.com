@@ -1,0 +1,16 @@
+# Launch readiness
+
+The preview can be used for supervised synthetic acceptance testing. Public launch is blocked. Passing checkout tests alone does not establish operational readiness.
+
+| Classification | Open item | Evidence required to close |
+| --- | --- | --- |
+| Critical launch blocker | Durable product media, backup and recovery | Upload, replace, restore and verify images in the intended storage environment. Restore an isolated database backup and reconcile stock and order documents. |
+| Critical launch blocker | Live operating environment | Establish separate production data and configuration. Preview deliberately accepts synthetic checkout only. Validate deployment and rollback before domain migration. |
+| Bug requiring resolution | Gallery fallback and form interactions lack full hosted regression | Repeat synthetic colour/variant tests and keyboard walkthrough after deployment. Record browser and version. |
+| External configuration required | Official email, payment provider and any automated courier service | Test account recovery, delivery, gateway reconciliation and applicable webhook retries in isolated environments. |
+| Owner decision required | Policies, exchange shipping charges, credit and loyalty rules, staff authority and domain cutover | Record approved values, legal copy and named reviewers. Keep financial features disabled pending approval. |
+| Final product assets required | Approved merchandise photos, descriptions and measurements | Match each image to its colour and SKU, review each published listing. |
+| Physical-device verification required | iOS Safari and Android touch workflows | Test keyboard, photo upload, zoom, payment proof and interrupted checkout on physical devices. |
+| Optional post-launch enhancement | Campaign segmentation and automated supplier workflows | Reassess once manual operating procedures are accepted. |
+
+The implementation tracker lists partial modules and outstanding engineering work, including failed-inspection parcel handling. Those items still require implementation or verification.
