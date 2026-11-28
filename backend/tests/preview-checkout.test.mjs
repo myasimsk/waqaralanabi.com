@@ -102,6 +102,18 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(history.statusCode, 200);
       assert.equal(history.json().orders[0].order_number, registration.orderNumber);
 
+      const wishPath = "/account/wishlist/" + catalogue.json().products[0].id;
+      const wish = (method, url, cookies = customerCookies) => app.inject({ method, url, cookies });
+      assert.equal((await wish("POST", wishPath, {})).statusCode, 401);
+      const repeatedWishlistSaves = await Promise.all([wish("POST", wishPath), wish("POST", wishPath)]);
+      assert.ok(repeatedWishlistSaves.every(response => response.statusCode === 200));
+      const saved = (await wish("GET", "/account/wishlist")).json().products;
+      assert.equal(saved.length, 1);
+      assert.equal(saved[0].name, catalogue.json().products[0].name);
+      assert.equal(saved[0].available, true);
+      assert.equal((await wish("DELETE", wishPath)).statusCode, 200);
+      assert.deepEqual((await wish("GET", "/account/wishlist")).json().products, []);
+
       const adminPassword = randomUUID();
       process.env.PREVIEW_ADMIN_PASSWORD = adminPassword;
       await initializePreviewAdmin();

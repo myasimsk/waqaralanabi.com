@@ -19,7 +19,7 @@
   }
   const root=document.createElement("div");
   root.id="waAccountRoot";
-  root.innerHTML='<div class="wa-account-backdrop" data-account-close></div><section class="wa-account-panel" role="dialog" aria-modal="true" aria-labelledby="waAccountTitle" aria-hidden="true"><header class="wa-account-head"><div><p class="eyebrow">YOUR WA WORLD</p><h2 id="waAccountTitle">My account</h2></div><div class="wa-account-head-actions"><button type="button" class="wa-account-signout" id="waSignOut" hidden>Sign out</button><button type="button" class="wa-account-close" aria-label="Close account" data-account-close>×</button></div></header><div class="wa-account-preview" id="waAccountNotice">YOUR WA ACCOUNT · SECURE CUSTOMER ACCESS</div><div class="wa-account-layout"><nav class="wa-account-tabs" id="waAccountTabs" aria-label="Account sections" hidden><button type="button" data-tab="profile">Profile</button><button type="button" data-tab="orders">Orders</button><button type="button" data-tab="addresses">Addresses</button><button type="button" data-tab="loyalty">Loyalty</button><button type="button" data-tab="returns" hidden>Returns &amp; exchanges</button><button type="button" data-tab="support" hidden>Client Services</button></nav><div class="wa-account-content" id="waAccountContent" aria-live="polite"></div></div></section>';
+  root.innerHTML='<div class="wa-account-backdrop" data-account-close></div><section class="wa-account-panel" role="dialog" aria-modal="true" aria-labelledby="waAccountTitle" aria-hidden="true"><header class="wa-account-head"><div><p class="eyebrow">YOUR WA WORLD</p><h2 id="waAccountTitle">My account</h2></div><div class="wa-account-head-actions"><button type="button" class="wa-account-signout" id="waSignOut" hidden>Sign out</button><button type="button" class="wa-account-close" aria-label="Close account" data-account-close>×</button></div></header><div class="wa-account-preview" id="waAccountNotice">YOUR WA ACCOUNT · SECURE CUSTOMER ACCESS</div><div class="wa-account-layout"><nav class="wa-account-tabs" id="waAccountTabs" aria-label="Account sections" hidden><button type="button" data-tab="profile">Profile</button><button type="button" data-tab="orders">Orders</button><button type="button" data-tab="addresses">Addresses</button><button type="button" data-tab="loyalty">Loyalty</button><button type="button" data-tab="returns" hidden>Returns &amp; exchanges</button><button type="button" data-tab="support" hidden>Client Services</button><button type="button" data-tab="wishlist" hidden>Wishlist</button></nav><div class="wa-account-content" id="waAccountContent" aria-live="polite"></div></div></section>';
   document.body.appendChild(root);
   const panel=$(".wa-account-panel",root), content=$("#waAccountContent",root), tabs=$("#waAccountTabs",root);
   function feedback(message,kind="") { const el=$("#waAccountFeedback",content); if(el){el.textContent=message;el.className="wa-account-feedback"+(kind?" "+kind:"");} }
@@ -84,6 +84,7 @@
     tabs.hidden=false;$("#waSignOut",root).hidden=false;
     $('[data-tab="returns"]',root).hidden=!previewEnabled;
     $('[data-tab="support"]',root).hidden=!previewEnabled;
+    $('[data-tab="wishlist"]',root).hidden=!previewEnabled;
     tabs.classList.toggle("has-returns",previewEnabled);
     $("#waAccountTitle",root).textContent=(state.customer.fullName||"Your")+"’s WA Account";
     $("#waAccountNotice",root).textContent="SIGNED IN · YOUR DETAILS ARE PRIVATE TO YOUR ACCOUNT";
@@ -93,6 +94,7 @@
     else if(state.active==="addresses") renderAddresses();
     else if(state.active==="returns")void renderReturns();
     else if(state.active==="support")void renderSupport();
+    else if(state.active==="wishlist")void renderWishlist();
     else renderLoyalty();
   }
   function renderProfile() {
@@ -158,6 +160,42 @@
   document.addEventListener("wa-preview-account",event=>{
     previewClaim=event.detail;previewEnabled=true;showPanel();authScreen("preview");
   });
+  async function renderWishlist() {
+    content.innerHTML='<h3>Your wishlist</h3><p role="status">Loading saved pieces…</p>';
+    const loading=$('[role="status"]',content);
+    try{
+      const {products}=await api("/account/wishlist");
+      if(!loading.isConnected)return;
+      content.innerHTML='<h3>Your wishlist</h3>'+
+        (products.length?products.map(product=>'<article class="wa-account-order"><b>'+safe(product.name)+'</b><p>'+
+          (product.is_active?money(product.price_minor,product.currency):"Unavailable")+(product.is_active&&!product.available?" · Sold out":"")+'</p>'+
+          (product.is_active?'<button type="button" class="wa-account-primary" data-open-piece="'+safe(product.id)+'">View options</button> ':"")+
+          '<button type="button" class="wa-account-primary" data-remove-piece="'+safe(product.id)+'">Remove</button></article>').join(""):
+          '<p>Save a piece from its product options to keep it here.</p>')+'<p id="waAccountFeedback" role="status"></p>';
+      content.querySelectorAll("[data-open-piece]").forEach(button=>button.onclick=()=>{
+        close();
+        document.dispatchEvent(new CustomEvent("wa-wishlist-product",{detail:button.dataset.openPiece}));
+      });
+      content.querySelectorAll("[data-remove-piece]").forEach(button=>button.onclick=()=>void run(async()=>{
+        await api("/account/wishlist/"+encodeURIComponent(button.dataset.removePiece),{method:"DELETE"});
+        if(state.active==="wishlist"&&state.customer)await renderWishlist();
+      }));
+    }catch(error){if(loading.isConnected)loading.textContent=error.message;}
+  }
+  document.addEventListener("wa-wishlist-save",async ({detail})=>{
+    try {
+      await api("/account/wishlist/"+encodeURIComponent(detail.productId),{method:"POST"});
+      detail.onResult("Saved to your WA wishlist.",true);
+    }catch(error){
+      if(error.status===401){
+        detail.onSignIn();
+        state.active="wishlist";
+        await open();
+        if(!state.customer)authScreen("login","Sign in, then save the piece to your wishlist.");
+      }else detail.onResult(error.message,false);
+    }
+  });
+
   async function renderSupport(ticketId) {
     content.innerHTML='<h3>WA Client Services</h3><p role="status">Loading…</p>';
     const loading=$('[role="status"]',content);

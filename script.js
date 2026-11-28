@@ -122,8 +122,28 @@ function openProductOptions(id, initialColor=null){
  const gallery=editorialReferences(p);
  const details=productDetails[p.id]||{intro:p.description||'A considered piece from the WA collection.',design:'Available in selected colours and sizes.',brand:'People not trends.'};
  $("#productOptionsContent").innerHTML=`<div class="options-visual"><img class="options-product-image" id="activeProductImage" src="${escapeTestHtml(gallery[0])}" alt="${escapeTestHtml(p.name)} — editorial reference"><div class="options-gallery-thumbs">${gallery.map((src,i)=>`<button type="button" class="options-gallery-thumb ${i===0?"selected":""}" data-gallery-image="${escapeTestHtml(src)}" aria-label="Show reference image ${i+1}" aria-pressed="${i===0}"><img src="${escapeTestHtml(src)}" alt="" loading="lazy"></button>`).join("")}</div><span class="options-image-note">${p.galleryImages?.length?"PRODUCT PHOTOGRAPHY":"EDITORIAL IMAGE REFERENCES · NOT FINAL PRODUCT PHOTOGRAPHY"}</span></div><div class="options-product-info"><p class="eyebrow">${escapeTestHtml(p.category)}</p><h2 id="productOptionsTitle">${escapeTestHtml(p.name)}</h2><p class="options-price">${money(p.price)}</p><p class="options-description">${escapeTestHtml(details.intro)}</p><div class="options-detail-block"><span>DESIGN NOTES</span><p>${escapeTestHtml(details.design)}</p></div><div class="options-detail-block"><span>THE WA DETAIL</span><p>${escapeTestHtml(details.brand)}</p></div><fieldset class="option-field"><legend>Colour: <strong id="selectedColour">${escapeTestHtml(optionColor)}</strong></legend><div class="option-swatches">${p.colors.map((c,i)=>`<button type="button" class="option-swatch ${c[0]===optionColor?"selected":""}" data-option-color="${escapeTestHtml(c[0])}" aria-label="${escapeTestHtml(c[0])}" aria-pressed="${c[0]===optionColor}" title="${escapeTestHtml(c[0])}" style="--swatch:${c[1]}"></button>`).join("")}</div></fieldset><fieldset class="option-field"><legend>Size</legend><div class="option-sizes">${p.sizes.map((s,i)=>{const available=!p.variants?.length||p.variants.some(v=>v.colour===optionColor&&v.size===s&&v.available);return `<button type="button" class="option-size ${s===optionSize?"selected":""}" data-option-size="${escapeTestHtml(s)}" aria-pressed="${s===optionSize}" ${available?"":"disabled"}>${escapeTestHtml(s)}</button>`}).join("")}</div></fieldset><button type="button" class="button button-burgundy options-add-button" id="confirmAddToBag">Add to bag <span>↗</span></button><details class="options-size-guide"><summary>Size guide & fit</summary><p>Available sizes: S, M, L and XL. The measurement chart for this piece will be added before the store opens. Contact us for fit guidance.</p><a href="mailto:info@waqaralanabi.com?subject=Size%20and%20Fit">Ask us about your size ↗</a></details><p class="options-size-note">Preview collection — final retail prices and stock will be confirmed before ordering opens.</p></div>`;
+ if(WA_DATABASE_PREVIEW){
+  const save=document.createElement("button");
+  save.className="options-wishlist";
+  save.type="button";
+  save.textContent="Save to wishlist";
+  save.addEventListener("click",()=>{
+   save.disabled=true;
+   document.dispatchEvent(new CustomEvent("wa-wishlist-save",{detail:{
+    productId:p.id,
+    onSignIn:closeProductOptions,
+    onResult:(message,saved)=>{if(!save.isConnected)return;save.disabled=saved;save.textContent=saved?"Saved to wishlist":"Save to wishlist";toast(message);},
+   }}));
+  });
+  $("#confirmAddToBag").after(save);
+ }
  $("#productOptionsModal").classList.add("open");$("#productOptionsBackdrop").classList.add("open");$("#productOptionsModal").setAttribute("aria-hidden","false");document.body.style.overflow="hidden";
 }
+document.addEventListener("wa-wishlist-product",event=>{
+ const id=event.detail;
+ if(products.some(product=>String(product.id)===id))openProductOptions(id);
+ else toast("This product is unavailable. Try refreshing the catalogue.");
+});
 function closeProductOptions(){$("#productOptionsModal").classList.remove("open");$("#productOptionsBackdrop").classList.remove("open");$("#productOptionsModal").setAttribute("aria-hidden","true");if(!$("#bagDrawer").classList.contains("open"))document.body.style.overflow="";optionProduct=null;applyPendingCatalogue()}
 $("#productOptionsClose").addEventListener("click",closeProductOptions);
 $("#productOptionsBackdrop").addEventListener("click",closeProductOptions);

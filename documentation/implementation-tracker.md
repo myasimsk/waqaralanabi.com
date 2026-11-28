@@ -30,7 +30,7 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 ## Customer self-service increment
 
 - WA Client Services lets signed-in preview customers open tickets, review replies, send follow-ups, and see unread staff replies. The inbox supports filtering open and closed tickets, paging, replying, closing and reopening.
-- Customer and staff workflows passed PostgreSQL-backed HTTP checks covering sign-in boundaries, persisted messages, unread state and closed-ticket behavior.
+- Customer and staff workflows passed PostgreSQL-backed HTTP checks covering sign-in boundaries, persisted messages, unread state and closed-ticket behavior. Hosted smoke verified checkout retry, preview account registration and sign-in, order history, and ticket persistence.
 - General notifications, order-linked ticket metadata, attachments, assignments, and customer resolution confirmation are still open. The support inbox currently provides the most recent 100 messages per thread.
 
 ## Manual dispatch tracking increment
@@ -38,6 +38,12 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 - Admin can enter a courier and tracking reference together when marking an order shipped. Customer order history shows the recorded courier, reference, shipment date, and delivery date. Existing dates can be recovered from actual shipment audit records.
 - PostgreSQL-backed checks verified valid and invalid dispatch updates and customer-visible tracking and delivery. The preview order help link opens Client Services.
 - Live courier events, tracking integrations, and general account notifications remain open.
+
+## WA Circle wishlist increment
+
+- The preview wishlist persists per customer. Saved pieces retain current price and stock availability, can be removed, and reopen the existing product options. Duplicate saves are safe.
+- PostgreSQL-backed checks verified authenticated writes, concurrent duplicate saves, availability, listing, and removal.
+- Loyalty benefits, membership tiers and store credit remain open. No reward or credit terms are assumed.
 
 ## Requirement register
 
