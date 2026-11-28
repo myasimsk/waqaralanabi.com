@@ -293,3 +293,15 @@
     transform-origin: var(--zoom-origin, center);
   }
 }
+
+html:not([data-theme="dark"]) #shop .product-meta :is(.product-category, .product-sizes) {
+  color: #69564e !important;
+}
+.newsletter h2 { color: #fffaf5; }
+.newsletter .newsletter-consent {
+  background: #211b1b;
+  color: #fffaf5;
+  opacity: 1;
+  padding: 6px 8px;
+  border-radius: 4px;
+}

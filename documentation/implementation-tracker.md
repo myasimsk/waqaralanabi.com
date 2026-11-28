@@ -108,7 +108,7 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 ## Hosted checkout reliability QA
 
 - Prevented browser-only order creation on the hosted preview during catalogue startup or outages. Added request timeouts, same-details retry guidance and an in-flight submit guard.
-- All eight database tests and the nine-width checkout browser regression passed. See [QA report](qa-report.md) for coverage and outstanding verification.
+- All eight database tests and the nine-width checkout browser regression passed. Hosted checkout, admin order details and reservations were verified at 390, 768 and 1440 pixels. Added cross-customer privacy assertions and fixed low contrast reported by axe on sampled views. See [QA report](qa-report.md) for coverage and outstanding verification.
 
 ## Requirement register
 

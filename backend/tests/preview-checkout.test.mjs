@@ -174,6 +174,26 @@ test("preview checkout advertises test mode and rejects real contact and payment
         ...fixture,email:"variant-price@example.test",idempotencyKey:randomUUID(),items:[{variantId:burgundyL.id,quantity:1}],
       }});
       assert.equal(pricedOrder.statusCode,201,pricedOrder.body);
+      const secondPassword=randomUUID();
+      assert.equal((await app.inject({remoteAddress:"192.0.2.23",method:"POST",url:"/auth/register/preview",payload:{email:"variant-price@example.test",fullName:"Synthetic Second Customer",
+        password:secondPassword,orderNumber:pricedOrder.json().order.orderNumber,accessToken:pricedOrder.json().accessToken}})).statusCode,201);
+      const secondLogin=await app.inject({remoteAddress:"192.0.2.23",method:"POST",url:"/auth/login",payload:{
+        email:"variant-price@example.test",password:secondPassword,
+      }});
+      assert.equal(secondLogin.statusCode,200);
+      const secondCookie=secondLogin.cookies.find(cookie=>cookie.name==="wa_customer_session");
+      const secondCookies={ [secondCookie.name]:secondCookie.value };
+      assert.equal((await app.inject({remoteAddress:"192.0.2.23",url:"/account/orders/"+registration.orderNumber,cookies:secondCookies})).statusCode,404);
+      const address=await app.inject({remoteAddress:"192.0.2.23",method:"POST",url:"/account/addresses",cookies:customerCookies,payload:{
+        recipientName:"Synthetic QA",addressLine1:"123 Test Street",city:"Test City",countryCode:"PK",
+      }});
+      assert.equal(address.statusCode,201,address.body);
+      const ownAddress="/account/addresses/"+address.json().address.id;
+      assert.equal((await app.inject({remoteAddress:"192.0.2.23",method:"PATCH",url:ownAddress,cookies:secondCookies,payload:{city:"Other Test City"}})).statusCode,404);
+      assert.deepEqual((await app.inject({remoteAddress:"192.0.2.23",url:"/account/addresses",cookies:secondCookies})).json().addresses,[]);
+      assert.equal((await app.inject({remoteAddress:"192.0.2.23",method:"PATCH",url:ownAddress,cookies:customerCookies,payload:{city:"New Test City"}})).statusCode,200);
+      assert.equal((await app.inject({remoteAddress:"192.0.2.23",method:"DELETE",url:ownAddress,cookies:customerCookies})).statusCode,200);
+
       assert.equal((await editVariant({...variantUpdate,stockOnHand:0})).statusCode,409);
       assert.equal((await editVariant({...variantUpdate,colour:"Other"})).statusCode,409);
       assert.equal((await editVariant({...variantUpdate,priceMinor:18500})).statusCode,200);
@@ -214,6 +234,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const ticketId = created.json().id;
       const clientThread = "/account/support/" + ticketId;
       const adminThread = "/admin/support/" + ticketId;
+      assert.equal((await app.inject({remoteAddress:"192.0.2.23",url:clientThread,cookies:secondCookies})).statusCode,404);
       assert.equal((await support("GET", adminThread, customerCookies)).statusCode, 401);
       const inbox = await support("GET", "/admin/support?status=open", adminCookies);
       assert.equal(inbox.statusCode, 200, inbox.body);
@@ -305,6 +326,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
 
       const receiptPath = "/admin/orders/" + bankNumber + "/bank-transfer-proof";
       assert.equal((await app.inject(receiptPath)).statusCode, 401);
+      assert.equal((await app.inject({remoteAddress:"192.0.2.23",url:receiptPath,cookies:secondCookies})).statusCode,401);
       const receipt = await app.inject({ url: receiptPath, cookies: adminCookies });
       assert.equal(receipt.statusCode, 200);
       assert.equal(receipt.headers["content-type"], "image/png");
@@ -375,6 +397,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.deepEqual(uploaded.photos.map(photo=>photo.side),["front","back"]);
       const photoUrl="/admin/returns/"+request.requestId+"/photos/"+uploaded.photos[0].id;
       assert.equal((await app.inject(photoUrl)).statusCode,401);
+      assert.equal((await app.inject({remoteAddress:"192.0.2.23",url:photoUrl,cookies:secondCookies})).statusCode,401);
       const imageResponse=await app.inject({url:photoUrl,cookies:adminCookies});
       assert.equal(imageResponse.statusCode,200);
       assert.equal(imageResponse.rawPayload.toString("base64"),image);
