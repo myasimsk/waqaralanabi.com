@@ -30,7 +30,7 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 ## Customer self-service increment
 
 - WA Client Services lets signed-in preview customers open tickets, review replies, send follow-ups, and see unread staff replies. The inbox supports filtering open and closed tickets, paging, replying, closing and reopening.
-- Customer and staff workflows passed PostgreSQL-backed HTTP checks covering sign-in boundaries, persisted messages, unread state and closed-ticket behavior. Hosted smoke verified checkout retry, preview account registration and sign-in, order history, and ticket persistence.
+- Customer and staff workflows passed PostgreSQL-backed HTTP checks covering sign-in boundaries, persisted messages, unread state and closed-ticket behavior. Hosted smoke verified checkout retry, preview account registration and sign-in, order history, ticket persistence, and a staff reply from the live admin inbox.
 - Order-linked ticket metadata, attachments, assignments, and customer resolution confirmation are still open. The support inbox currently provides the most recent 100 messages per thread.
 
 ## Manual dispatch tracking increment
@@ -59,14 +59,14 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 
 ## Direct product photo upload increment
 
-- Owners and managers can upload or remove preview product photos through Inventory → Edit. The preview stores up to six JPEG, PNG or WebP files per product, each up to 1 MB. Uploaded images appear first in the existing gallery and use the supplied alternative text.
+- Owners and managers can upload or remove preview product photos through Inventory → Edit. The edit entry point is shown on the first visible variant row for each product. The preview stores up to six JPEG, PNG or WebP files per product, each up to 1 MB. Uploaded images appear first in the existing gallery and use the supplied alternative text.
 - PostgreSQL-backed checks covered upload permissions, file signature mismatch, catalogue metadata, exact image readback and deletion.
 - Production object storage, image derivatives, reordering and bulk uploads remain open. Preview uploads use PostgreSQL and should use synthetic images only.
 
 ## Preview finance increment
 
 - Owner and manager roles can review simulated payments and completed refunds, filter by Pakistan dates, and record categorized PKR expenses. Owners can void an expense with an audit reason.
-- PostgreSQL-backed checks verified read authorization, totals based on recorded transactions, duplicate submission handling, and expense voids.
+- PostgreSQL-backed checks verified read authorization, totals based on recorded transactions, duplicate submission handling, and expense voids. Hosted admin smoke verified the summary and recording a synthetic expense.
 - This is an operational summary. Cost of goods, invoices, exports, supplier balances and full accounting remain open.
 
 ## Requirement register
