@@ -29,3 +29,10 @@
 .queued-product-photo { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .5rem; padding: .75rem 0; border-top: 1px solid var(--line); }
 .queued-product-photo img { width: 80px; height: 80px; object-fit: contain; grid-row: span 3; }
 .queued-photo-actions { display: flex; flex-wrap: wrap; gap: .25rem; }
+
+@media (max-width: 720px) {
+  .sidebar { flex-direction: column; align-items: stretch; gap: 10px; padding-bottom: 8px; }
+  .side-nav { max-width: 100%; min-width: 0; overflow-x: auto; gap: 4px; padding-bottom: 4px; }
+  .side-nav .nav-item { flex: 0 0 auto; width: auto; min-height: 44px; padding: 8px 10px; font-size: 11px; white-space: nowrap; }
+  .side-nav .nav-item span { font-size: 14px; }
+}

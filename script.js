@@ -132,7 +132,7 @@ function prepareProductPage(){
  page.className="dedicated-product";
  page.innerHTML='<a class="product-page-back" href="?store=pk#shop">← Back to collection</a><p id="productPageStatus" role="status">Loading product…</p>';
  main.append(page);
- for(const link of $$('a[href="#shop"], a[href="#story"], a[href="#top"]')){
+ for(const link of $$('a[href="#shop"], a[href="#story"], a[href="#help"], a[href="#top"]')){
   link.href="?store=pk"+link.getAttribute("href");
  }
 }
@@ -574,6 +574,11 @@ $("#searchInput").oninput=event=>setCollectionSearch(event.target.value);
 $("#searchInput").addEventListener("keydown",event=>{
  if(event.key==="Enter"){
   event.preventDefault();
+  if(productPageSlug){
+   const params=new URLSearchParams({store:"pk",search:event.currentTarget.value.trim()});
+   location.assign("?"+params+"#shop");
+   return;
+  }
   $("#searchBar").classList.remove("open");
   $("#searchInput").blur();
   $("#shop").scrollIntoView();
@@ -681,6 +686,10 @@ function applyPendingCatalogue(){
  console.info("WA live catalogue loaded:",products.length,"products");
 }
 if(productPageSlug)prepareProductPage();
+else{
+ const search=new URLSearchParams(location.search).get("search");
+ if(search)setCollectionSearch(search);
+}
 if(new URLSearchParams(location.search).get("store")!=="pk"&&!productPageSlug)openCountryGate();
 connectLiveCatalogue();
 /* Footer navigation: open the selected policy panel before scrolling to it */
