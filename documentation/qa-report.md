@@ -81,3 +81,15 @@ TypeScript checking and the backend build passed. All eight PostgreSQL integrati
 ## Original-parcel dispatch and gallery regression
 
 After commit b8ba2dc, the eight PostgreSQL integration cases passed with migration 027. Two simultaneous dispatch attempts produced one success and one conflict. A previously settled return rejected dispatch, and the failed-inspection customer history exposed the correct synthetic tracking reference. Chromium gallery checks at 320, 768 and 1440 px covered colour changes, zoom, absent photos and the bag image. The fixture exposed ambiguous matching when a variant lacked an ID. Gallery selection now requires an actual variant ID for an exact match.
+
+## Hosted acceptance evidence for 787be58
+
+Render reported a successful rollout. Cloudflare served the updated gallery script. The same-origin readiness endpoint returned a connected database and checkout configuration enabled preview orders. The following hosted purchases used synthetic identities. All three confirmed the selected Burgundy L SKU WA-PREVIEW-POLO-2-L, PKR 6,500, pending payment, customer order history and an authenticated invoice download containing the original order number.
+
+| Browser and viewport | Order | Result |
+| --- | --- | --- |
+| Chromium, 390 px emulated touch | WAT-20261128-9AFADA79B9 | Dropped the first response after the server accepted the order. Two submissions used the same key and returned one order. Registration and invoice download passed. |
+| Chromium, 768 px emulated touch | WAT-20261128-3B9D0F6C01 | One submission, registration, order history and invoice download passed. |
+| Firefox, 1440 px desktop viewport | WAT-20261128-E28E86A915 | One submission, registration, order history and invoice download passed. |
+
+During deployment, a readiness probe returned 502 before the new instance was live. It returned 200 after deployment. Hosted packing-slip download, failed-inspection dispatch, full cross-browser admin review and physical-device acceptance remain outstanding for this release.

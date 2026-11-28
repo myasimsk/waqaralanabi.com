@@ -175,6 +175,11 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(createdProduct.statusCode, 201, createdProduct.body);
       assert.equal(createdProduct.json().product.variant_count, 12);
       assert.equal(createdProduct.json().product.photo_count, 3);
+      const draftPhotoId = (await db.query("SELECT id FROM catalog_photos WHERE product_id=$1 ORDER BY display_position,id", [createdProduct.json().product.id])).rows[0].id;
+      const editorPreviewPath = "/admin/inventory/products/" + createdProduct.json().product.id + "/photos/" + draftPhotoId;
+      assert.equal((await app.inject("/catalog/photos/" + draftPhotoId)).statusCode, 404);
+      assert.equal((await app.inject(editorPreviewPath)).statusCode, 401);
+      assert.equal((await app.inject({ url: editorPreviewPath, cookies: adminCookies })).statusCode, 200);
       assert.equal((await app.inject("/catalog/" + newProduct.slug)).statusCode, 404);
       assert.equal((await app.inject({
         method: "PATCH", url: "/admin/inventory/products/" + createdProduct.json().product.id + "/status",

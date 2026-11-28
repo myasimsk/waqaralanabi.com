@@ -31,6 +31,20 @@ export async function catalogPhotoRoutes(app: FastifyInstance) {
     return reply.type(photo.mime_type).header("Cache-Control","no-store").header("X-Content-Type-Options","nosniff").send(photo.photo_bytes);
   });
 
+  app.get("/admin/inventory/products/:productId/photos/:photoId", async (request, reply) => {
+    const admin = await requireAdmin(request, reply);
+    if (!admin) return;
+    if (!["owner","manager"].includes(admin.role)) return reply.code(403).send({ message: "Product editing access is required." });
+    const ids = photoIdSchema.safeParse(request.params);
+    if (!ids.success) return reply.code(404).send({ message: "Photo not found." });
+    const result = await db.query("SELECT mime_type, photo_bytes FROM catalog_photos WHERE id=$1 AND product_id=$2",
+      [ids.data.photoId, ids.data.productId]);
+    const photo = result.rows[0];
+    if (!photo) return reply.code(404).send({ message: "Photo not found." });
+    return reply.type(photo.mime_type).header("Cache-Control","private, no-store")
+      .header("X-Content-Type-Options","nosniff").send(photo.photo_bytes);
+  });
+
   app.post("/admin/inventory/products/:productId/photos", {
     bodyLimit: 1_410_000,
     config: { rateLimit: { max: 20, timeWindow: "15 minutes" } },

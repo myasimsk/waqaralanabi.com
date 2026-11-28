@@ -257,7 +257,7 @@ Include:
 - **N** Back-in-stock alerts.
 - **I** Sticky mobile Add to Bag button.
 - **N** Related products.
-- **N** Complete the Look recommendations.
+- **I** Curated Complete the Look recommendations implemented. Hosted visual acceptance pending.
 - **N** Verified customer reviews.
 - **N** Customer review photographs.
 - **I** Only display genuine product reviews and actual availability.
@@ -341,7 +341,7 @@ Include the following sections:
 - **N** Product images and variants.
 - **I** Payment status.
 - **I** Delivery status.
-- **N** Downloadable invoices.
+- **V** Downloadable printable HTML invoices for signed-in customers (hosted synthetic orders).
 - **N** Buy Again functionality.
 - **N** Cancellation requests before eligible dispatch stages.
 - **N** Order tracking.
@@ -687,7 +687,7 @@ Allow authorised administrators to:
 - **N** Schedule product launches.
 - **N** Feature products on the homepage.
 - **N** Configure related products.
-- **N** Configure Complete the Look recommendations.
+- **I** Product settings persist curated recommendations. Hosted editor acceptance pending.
 - **N** Bulk edit products.
 - **N** Import and export product data.
 - **N** Duplicate product records safely.
@@ -1328,3 +1328,7 @@ My ideal outcome is that the website is fully prepared and only the following ex
 ## Failed-inspection parcel dispatch
 
 Owners and managers can record a courier and tracking reference when sending a failed-inspection parcel back to its customer. Both portals show the dispatch. A single database statement saves the tracking, posts the customer notification and writes the staff audit entry. This records an actual dispatch without creating a shipping charge, refund or inventory movement. Migration 027 is additive.
+
+## Hosted invoices and private draft thumbnails
+
+Hosted order creation, registration, history and invoice download passed at three widths for 787be58. The 390 px test recovered the original order after a dropped response. See qa-report.md for the order identifiers. The saved-photo editor now shows private thumbnails and labels the first image as the main photo. Database tests verified unpublished photos are unavailable through the public route and require an editor session through the staff route.

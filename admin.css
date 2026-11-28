@@ -43,3 +43,5 @@ th, .login-brand small, .login-foot { color: var(--muted); }
 .circle-tier-fields legend { padding-inline: 4px; }
 
 #replacementExpiryPolicy[hidden] { display: none; }
+
+.saved-product-thumbnail { object-fit: contain; vertical-align: middle; background: #f5eeed; border-radius: 4px; }
