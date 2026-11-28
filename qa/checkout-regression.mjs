@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { basename } from "node:path";
+
+const { chromium } = await import(process.env.WA_PLAYWRIGHT_MODULE || "playwright-core");
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
+  args: ["--no-sandbox"],
+});
+const origin = "https://waqar-al-anabi-preview.pages.dev";
+const product = {
+  id: "synthetic-tee", slug: "synthetic-tee", name: "Signature Polo Shirt",
+  category: "Men", price_minor: "650000",
+  variants: [{ id: "variant-one", colour: "Burgundy", size: "M", available: true, price_minor: "625000" }],
+};
+const response = { order: { orderNumber: "WAT-QA-123", totalMinor: 625000 } };
+const mime = { html: "text/html", js: "application/javascript", css: "text/css" };
+
+try {
+  for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width <= 1024, isMobile: width <= 430 });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    let rejectConnection = true;
+    const submissions = [];
+    await page.route("**/*", async route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin) return route.abort();
+      if (url.pathname === "/api/checkout/config") {
+        await pending;
+        if (rejectConnection) return route.fulfill({ status: 503, json: {} });
+        return route.fulfill({ json: { previewOrdersEnabled: true } });
+      }
+      if (url.pathname === "/api/catalog") return route.fulfill({ json: { products: [product] } });
+      if (url.pathname === "/api/checkout/orders") {
+        submissions.push(route.request().postDataJSON());
+        if (submissions.length === 1) return route.abort("connectionreset");
+        return route.fulfill({ json: response });
+      }
+      if (url.pathname.startsWith("/api/")) return route.fulfill({ json: {} });
+      const path = url.pathname === "/" ? "index.html" : basename(url.pathname);
+      try {
+        return await route.fulfill({ contentType: mime[path.split(".").at(-1)] || "application/octet-stream",
+          body: await readFile(new URL("../" + path, import.meta.url)) });
+      } catch { return route.abort(); }
+    });
+    await page.goto(origin + "/?store=pk", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "View Signature Polo Shirt in Burgundy" }).press("Enter");
+    await page.locator("#confirmAddToBag").press("Enter");
+    await page.locator("#checkoutButton").press("Enter");
+    await page.getByText("Connecting to preview checkout…", { exact: true }).waitFor();
+    assert.equal(await page.locator("#checkoutPreviewModal").getAttribute("aria-hidden"), "true");
+    release();
+    await page.getByText(/Preview checkout could not connect/).waitFor();
+    assert.equal(await page.locator(".bag-line").count(), 1);
+    rejectConnection = false;
+    await page.locator("#checkoutButton").press("Enter");
+    const form = page.locator("#waCheckoutForm");
+    await form.waitFor({ state: "visible" });
+    await page.locator("#waPlaceOrder").press("Enter");
+    assert.equal(submissions.length, 0, "Missing required fields must not submit");
+    for (const [name, value] of Object.entries({ fullName:"Synthetic QA", email:"checkout-qa@example.test",
+      phone:"03000000000", addressLine1:"123 Test Street", city:"Test City", region:"Punjab" })) {
+      await form.locator(`[name="${name}"]`).fill(value);
+    }
+    await page.locator("#waPlaceOrder").press("Enter");
+    await page.getByText(/The connection was interrupted/).waitFor();
+    await page.locator("#waPlaceOrder").press("Enter");
+    await page.getByText("WAT-QA-123", { exact: true }).waitFor();
+    assert.equal(submissions.length, 2);
+    assert.equal(submissions[0].idempotencyKey, submissions[1].idempotencyKey);
+    assert.deepEqual(submissions[1].items, [{ variantId:"variant-one", quantity:1 }]);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    assert.deepEqual(errors, []);
+    console.log(`${width}px: cold start, required fields, lost response and same-key retry passed`);
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}

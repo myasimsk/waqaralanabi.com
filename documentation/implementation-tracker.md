@@ -105,6 +105,11 @@ Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare prev
 - Search submitted from a product page now opens the collection with the query applied. The footer FAQ link also routes back to the collection page.
 - Chromium checks with fixture data passed for the variant editor, product navigation, gallery and bag at 320, 768 and 1440 pixels. All eight PostgreSQL integration tests passed.
 
+## Hosted checkout reliability QA
+
+- Prevented browser-only order creation on the hosted preview during catalogue startup or outages. Added request timeouts, same-details retry guidance and an in-flight submit guard.
+- All eight database tests and the nine-width checkout browser regression passed. See [QA report](qa-report.md) for coverage and outstanding verification.
+
 ## Requirement register
 
 - **R** Act as the dedicated senior software engineering team, UI/UX design team, e-commerce specialist, cybersecurity specialist and quality assurance team for Waqar Al Anabi.

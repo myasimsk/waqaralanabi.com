@@ -369,7 +369,20 @@ function createCheckoutKey(){
  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join("-");
 }
 function currentBagSubtotal(){return bag.reduce((sum,item)=>sum+variantPrice(products.find(p=>String(p.id)===String(item.id)),item.color,item.size)*item.qty,0);}
-function openCheckoutPreview(){
+async function openCheckoutPreview(){
+ if(requiresHostedCheckout&&!WA_DATABASE_PREVIEW){
+  const status=$("#bagDrawer .wa-test-mode-warning"),button=$("#checkoutButton");
+  button.disabled=true;
+  status.textContent="Connecting to preview checkout…";
+  await requestLiveCatalogue();
+  applyPendingCatalogue();
+  if(!WA_DATABASE_PREVIEW){
+   status.textContent="Preview checkout could not connect. Your bag is saved. Try again in a moment.";
+   button.disabled=!bag.length;
+   return;
+  }
+  if(!$("#bagDrawer").classList.contains("open"))return;
+ }
  if(!bag.length){toast("Your bag is empty.");return;}
  $("#checkoutPreviewSubtotal").textContent=money(currentBagSubtotal());
  $("#waCheckoutTotal").textContent=money(currentBagSubtotal());
@@ -481,6 +494,7 @@ $("#waCheckoutForm").addEventListener("change",event=>{
 });
 $("#waCheckoutForm").addEventListener("submit",async event=>{
  event.preventDefault();const form=event.currentTarget,button=$("#waPlaceOrder"),error=$("#waCheckoutError"),data=new FormData(form);
+ if(button.disabled)return;
  button.disabled=true;button.textContent="Placing order…";error.textContent="";
  try{
   const bankTransfer=data.get("paymentMethod")==="bank_transfer";
@@ -488,6 +502,7 @@ $("#waCheckoutForm").addEventListener("submit",async event=>{
   if(receiptFile)validateTransferReceipt(receiptFile);
   if(bankTransfer&&!WA_DATABASE_PREVIEW)throw new Error("Bank transfer testing requires the preview API. Try again after the catalogue connects.");
   if(!WA_DATABASE_PREVIEW){
+   if(requiresHostedCheckout)throw new Error("Preview checkout is unavailable. Please reconnect before ordering.");
    const customer={fullName:String(data.get("fullName")).trim(),email:String(data.get("email")).trim(),phone:String(data.get("phone")).trim(),addressLine1:String(data.get("addressLine1")).trim(),addressLine2:String(data.get("addressLine2")).trim(),city:String(data.get("city")).trim(),region:String(data.get("region")).trim(),postalCode:String(data.get("postalCode")).trim(),countryCode:"PK"};
    const stock=readTestStock();
    const items=bag.map(item=>{const product=products.find(p=>String(p.id)===String(item.id));if(!product)throw new Error("A product in your bag is no longer available. Refresh and try again.");const key=testStockKey(item);const available=stock[key]===undefined?10:Number(stock[key]);if(item.qty>available)throw new Error(product.name+" ("+item.color+", "+item.size+") has only "+available+" test units remaining.");return {productId:String(product.id),productName:product.name,colour:item.color,size:item.size,quantity:item.qty,unitPrice:product.price,lineTotal:product.price*item.qty,stockKey:key};});
@@ -505,7 +520,7 @@ $("#waCheckoutForm").addEventListener("submit",async event=>{
     previewCheckoutAttempt={fingerprint,key:createCheckoutKey()};
    }
    body.idempotencyKey=previewCheckoutAttempt.key;
-   const response=await fetch(WA_API_BASE+"/checkout/orders",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body)});
+   const response=await fetch(WA_API_BASE+"/checkout/orders",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)});
    const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.message||payload.error||"We could not place your order. Please check your details and try again.");
    if(!payload.order?.orderNumber?.startsWith("WAT-"))throw new Error("The preview order response was incomplete. Please retry the same checkout.");
    const total=Number(payload.order.totalMinor)/100;
@@ -514,7 +529,11 @@ $("#waCheckoutForm").addEventListener("submit",async event=>{
    if(claim)document.dispatchEvent(new CustomEvent("wa-preview-order",{detail:claim}));
    showTestCheckoutResult({orderNumber:payload.order.orderNumber,subtotal:total,paymentMethod:body.paymentMethod},true,claim,receiptFile);
   }
- }catch(err){error.textContent=err.message||"Checkout is temporarily unavailable."; }
+ }catch(err){
+  error.textContent=err.name==="TimeoutError"||err instanceof TypeError
+   ?"The connection was interrupted. Submit again with the same details to check or safely retry this order."
+   :err.message||"Checkout is temporarily unavailable.";
+ }
  finally{button.disabled=false;button.innerHTML='Place order <span>↗</span>';}
 });
 function setMobileMenu(open){
@@ -634,12 +653,19 @@ async function loadStorefrontCopy(){
   // Keep the default editorial copy when the API is unavailable.
  }
 }
+const requiresHostedCheckout=location.hostname==="waqar-al-anabi-preview.pages.dev"||
+ location.hostname.endsWith(".waqar-al-anabi-preview.pages.dev");
+let liveCatalogueRequest=null;
+function requestLiveCatalogue(){
+ if(!liveCatalogueRequest)liveCatalogueRequest=connectLiveCatalogue().finally(()=>{liveCatalogueRequest=null;});
+ return liveCatalogueRequest;
+}
 async function connectLiveCatalogue(){
  try{
-  const config=await fetch(WA_API_BASE+"/checkout/config",{cache:"no-store"});
+  const config=await fetch(WA_API_BASE+"/checkout/config",{cache:"no-store",signal:AbortSignal.timeout(25000)});
   if(!config.ok||!(await config.json()).previewOrdersEnabled)throw new Error("Live catalogue is unavailable.");
   void loadStorefrontCopy();
-  const response=await fetch(WA_API_BASE+"/catalog",{headers:{"Accept":"application/json"}});
+  const response=await fetch(WA_API_BASE+"/catalog",{headers:{"Accept":"application/json"},signal:AbortSignal.timeout(25000)});
   if(!response.ok)throw new Error("Catalogue API returned "+response.status);
   const payload=await response.json();
   if(!Array.isArray(payload.products))throw new Error("Catalogue API returned an invalid product list.");
@@ -691,7 +717,7 @@ else{
  if(search)setCollectionSearch(search);
 }
 if(new URLSearchParams(location.search).get("store")!=="pk"&&!productPageSlug)openCountryGate();
-connectLiveCatalogue();
+void requestLiveCatalogue();
 /* Footer navigation: open the selected policy panel before scrolling to it */
 $$('.footer-column a[href^="#footer-policy-"], a[data-open-policy]').forEach(link=>link.addEventListener("click",()=>{
  const panel=document.querySelector(link.getAttribute("href"));
