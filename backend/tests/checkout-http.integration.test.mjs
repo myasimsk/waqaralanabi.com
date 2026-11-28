@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID, scryptSync } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import pg from "pg";
 
 const { Pool } = pg;
@@ -24,17 +24,9 @@ test("real checkout HTTP routes reserve stock, enforce idempotency, accept bank 
       const schemaSql = await readFile(new URL("../database/schema.sql", import.meta.url), "utf8");
       await migrationClient.query(schemaSql);
 
-      const migrations = [
-        "002_customer_sessions.sql",
-        "003_admin_sessions.sql",
-        "004_catalog_inventory.sql",
-        "005_product_image_gallery.sql",
-        "006_newsletter_subscribers.sql",
-        "007_checkout_orders.sql",
-        "008_checkout_payment_hardening.sql",
-        "009_one_payment_per_order.sql",
-        "010_order_returns.sql",
-      ];
+      const migrations = (await readdir(new URL("../database/migrations/", import.meta.url)))
+        .filter((name) => /^\d{3}_.+\.sql$/.test(name))
+        .sort();
       for (const migration of migrations) {
         const sql = await readFile(new URL("../database/migrations/" + migration, import.meta.url), "utf8");
         await migrationClient.query(sql);

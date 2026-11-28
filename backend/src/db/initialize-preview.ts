@@ -20,30 +20,49 @@ export async function initializePreviewDatabase() {
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtext('wa-preview-initialization'))");
-    const { rows: [state] } = await client.query<{ initialized: boolean; returnsReady: boolean; returnPhotosReady: boolean; hasTables: boolean }>(`
-      SELECT to_regclass('wa_preview_initialization') IS NOT NULL AS initialized,
-        to_regclass('order_return_requests') IS NOT NULL AS "returnsReady",
-        to_regclass('order_return_photos') IS NOT NULL AS "returnPhotosReady",
-        EXISTS(SELECT FROM pg_tables WHERE schemaname = current_schema()) AS "hasTables"
-    `);
-    if (state?.initialized) {
-      if (!state.returnsReady) await client.query(await readFile(new URL("migrations/010_order_returns.sql", directory), "utf8"));
-      if (!state.returnPhotosReady) await client.query(await readFile(new URL("migrations/011_return_photos.sql", directory), "utf8"));
-      await client.query("COMMIT");
-      return;
-    }
-    if (state?.hasTables) {
-      throw new Error("Preview database initialization requires an empty schema.");
-    }
-
-    await client.query(await readFile(new URL("schema.sql", directory), "utf8"));
     const migrationsDirectory = new URL("migrations/", directory);
     const migrations = (await readdir(migrationsDirectory))
       .filter((file) => /^\d{3}_.+\.sql$/.test(file))
       .sort();
-    for (const migration of migrations) {
-      await client.query(await readFile(new URL(migration, migrationsDirectory), "utf8"));
+    const { rows: [state] } = await client.query<{ initialized: boolean; hasTables: boolean }>(`
+      SELECT to_regclass('wa_preview_initialization') IS NOT NULL AS initialized,
+        EXISTS(SELECT FROM pg_tables WHERE schemaname = current_schema()) AS "hasTables"
+    `);
+    if (!state?.initialized && state?.hasTables) {
+      throw new Error("Preview database initialization requires an empty schema.");
     }
+    if (!state?.initialized) {
+      await client.query(await readFile(new URL("schema.sql", directory), "utf8"));
+    }
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS wa_preview_migrations (
+        filename text PRIMARY KEY,
+        applied_at timestamptz NOT NULL DEFAULT now()
+      )
+    `);
+    // The original preview bootstrap applied migrations 002 through 009
+    // before creating its initialization marker. Migrations 010 and 011
+    // can safely run again on databases previously updated by table checks.
+    if (state?.initialized) {
+      const baseline = migrations.filter((file) => Number(file.slice(0, 3)) <= 9);
+      await client.query(
+        "INSERT INTO wa_preview_migrations (filename) SELECT unnest($1::text[]) ON CONFLICT DO NOTHING",
+        [baseline],
+      );
+    }
+    const applied = await client.query<{ filename: string }>("SELECT filename FROM wa_preview_migrations");
+    const appliedNames = new Set(applied.rows.map(({ filename }) => filename));
+    for (const migration of migrations) {
+      if (appliedNames.has(migration)) continue;
+      await client.query(await readFile(new URL(migration, migrationsDirectory), "utf8"));
+      await client.query("INSERT INTO wa_preview_migrations (filename) VALUES ($1)", [migration]);
+    }
+    if (state?.initialized) {
+      await client.query("COMMIT");
+      return;
+    }
+
     for (const [slug, name, category, price, colours] of catalogue) {
       const product = await client.query<{ id: string }>(
         `INSERT INTO catalog_products (slug, name, category, price_minor, is_active)

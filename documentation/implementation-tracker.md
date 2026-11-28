@@ -1,0 +1,1198 @@
+# Storefront preview implementation tracker
+
+Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare preview, prior synthetic transaction results, and the Fastify and PostgreSQL source.
+
+| Status | Meaning |
+| --- | --- |
+| V | Implemented and verified |
+| I | Implemented in part or needs more verification |
+| N | No complete implementation or delivery found |
+| E | Requires external configuration or assets |
+| D | Requires an owner decision |
+| R | Binding requirement for implementation and review |
+
+## Baseline evidence
+
+- Cloudflare displayed the country selector with Pakistan active and six upcoming markets.
+- Live API health and database readiness passed. Catalogue returned seven products. Checkout advertised preview order mode.
+- Prior synthetic scenarios covered admin and customer access, checkout, fulfilment, bank proof review, one-item returns, both private photographs and a higher-priced replacement. Refunds remain simulated.
+- Source includes account addresses, order statuses, preview loyalty points, inventory, product editing, newsletter opt-in and audit logs. Product image fields accept URLs.
+- Phase 1 adds transactional migration recording for persistent preview databases and an indexing exclusion for Pages. The HTTP integration test now applies the full migration sequence.
+- Prioritise physical return inspection and refund authorization, website support, customer notifications, and admin media upload. Close Phase 1 with isolated migration verification and a fresh preview smoke test.
+
+## Requirement register
+
+- **R** Act as the dedicated senior software engineering team, UI/UX design team, e-commerce specialist, cybersecurity specialist and quality assurance team for Waqar Al Anabi.
+- **R** Your responsibility is to transform my existing website into a premium, modern, highly professional, user-friendly and fully integrated e-commerce platform that can compete with established international fashion brands.
+
+### 1. Project information
+
+- **R** Brand: Waqar Al Anabi
+- **R** Tagline: People not trends
+- **R** GitHub repository: myasimsk/waqaralanabi.com
+- **R** Development branch: storefront-preview
+- **R** Preview website: https://waqar-al-anabi-preview.pages.dev/
+- **R** Official domain: www.waqaralanabi.com
+- **R** Official burgundy colour: RGB (100, 10, 35) / HEX #640A23
+- **R** Brand positioning: Premium, contemporary, Gen-Z-inspired fashion.
+- **R** Target markets: Pakistan, Australia and the United States, with future international expansion.
+- **R** Review the latest repository, deployed preview, backend, database, previous development conversations and all existing functionality before making changes.
+- **R** Do not rebuild working functionality unnecessarily. Improve and extend what has already been developed.
+
+### 2. Strict design instructions
+
+- **R** I already like the existing Gen-Z-inspired storefront design, personality and creative direction.
+- **R** DO NOT completely redesign the storefront or change its original vibe.
+
+Preserve:
+
+- **R** Existing Gen-Z-inspired visual identity.
+- **R** Creative typography and editorial presentation.
+- **R** Existing brand personality.
+- **R** Official logo and monogram without modification.
+- **R** Burgundy, cream and existing brand colour combinations.
+- **R** Existing creative content and design language.
+- **R** Existing light and dark modes.
+- **R** The “People not trends” philosophy.
+
+Refine the existing design by improving:
+
+- **R** Spacing and alignment.
+- **R** Visual consistency.
+- **R** Typography hierarchy.
+- **R** Navigation.
+- **R** Readability.
+- **R** Product presentation.
+- **R** Mobile responsiveness.
+- **R** Loading speed.
+- **R** Buttons and interactive elements.
+- **R** Subtle, premium animations.
+- **R** Accessibility.
+- **R** Overall polish and professionalism.
+- **R** The website should feel youthful, confident, exclusive, fashionable and premium without becoming visually complicated.
+- **R** Do not turn it into a generic Shopify template, traditional luxury website or corporate-looking website.
+- **R** Use established international fashion websites as references for functionality and usability, not for copying their visual identities.
+- **R** Avoid excessive pop-ups, unnecessary animations, aggressive sales banners, fake scarcity, fake reviews and cheap-looking discount campaigns.
+
+### 3. Storefront and homepage
+
+- **N** Improve the existing homepage while retaining its creative direction.
+
+Implement or refine:
+
+- **I** Responsive desktop and mobile navigation.
+- **N** Clean mobile hamburger menu.
+- **I** Mobile bottom navigation.
+- **N** Intelligent product search.
+- **N** Search suggestions and relevant product results.
+- **N** Recently searched products.
+- **N** Featured collections.
+- **N** New arrivals.
+- **N** Best sellers based on actual sales data.
+- **N** Editorial lookbook.
+- **N** Shop the Look functionality.
+- **N** Featured product sections.
+- **N** Collection launch announcements.
+- **I** Newsletter subscription.
+- **I** Brand story.
+- **N** Customer service information.
+- **I** Shipping and delivery information.
+- **I** Returns and exchange information.
+- **V** Country and currency selection.
+- **I** Light and dark modes.
+- **I** Accessible and professional footer.
+- **N** Social media links.
+- **N** Custom branded loading states.
+- **I** Helpful empty states.
+- **N** Professional error pages.
+- **N** All major homepage content should be manageable from the admin panel without editing code.
+
+### 4. Product catalogue and collection pages
+
+- **N** Create a professional catalogue browsing experience.
+
+Include:
+
+- **V** Men, Women and Unisex categories.
+- **N** Product subcategories.
+- **N** Dedicated collection pages.
+- **I** Search and filtering.
+- **I** Filters by size, colour, category, availability and price.
+- **N** Sorting by newest, price and popularity.
+- **I** Clear active filter indicators.
+- **I** Quick product previews.
+- **I** Quick add-to-bag functionality with required variant selection.
+- **I** Colour swatches.
+- **N** Wishlist functionality.
+- **N** Recently viewed products.
+- **N** Back-in-stock notifications.
+- **I** Accurate stock availability.
+- **I** Out-of-stock indicators.
+- **I** Responsive product grids.
+- **N** Shareable collection links.
+- **N** Search engine-friendly URLs.
+- **N** Keep product cards clean and premium.
+
+### 5. Dedicated product pages
+
+- **N** Every product should have its own shareable and search engine-friendly page.
+
+Include:
+
+- **I** High-quality image gallery.
+- **N** Multiple photographs per product and colour.
+- **N** Image zoom and full-screen viewing.
+- **N** Mobile swipe gestures.
+- **I** Product name and price.
+- **I** Colour and size selection.
+- **I** Accurate variant-level availability.
+- **I** Product description.
+- **N** Fabric composition.
+- **N** Fabric weight where applicable.
+- **I** Fit information.
+- **I** Care instructions.
+- **I** Size guide in centimetres and inches.
+- **N** Model height and size worn.
+- **N** Saved customer size preferences.
+- **I** Estimated delivery information.
+- **I** Returns and exchange information.
+- **N** Wishlist button.
+- **N** Product sharing.
+- **N** Back-in-stock alerts.
+- **I** Sticky mobile Add to Bag button.
+- **N** Related products.
+- **N** Complete the Look recommendations.
+- **N** Verified customer reviews.
+- **N** Customer review photographs.
+- **I** Only display genuine product reviews and actual availability.
+- **N** Product photographs are not yet finalised. Do not invent official product photography. Prepare a complete image management system so I can upload final photographs later.
+
+### 6. Shopping bag and checkout
+
+- **N** Make checkout exceptionally simple, reliable and convenient.
+
+Include:
+
+- **I** Persistent shopping bag.
+- **N** Synchronisation with customer accounts where appropriate.
+- **I** Editable quantities.
+- **N** Variant editing.
+- **I** Remove items.
+- **N** Save for later.
+- **I** Product photographs in the bag.
+- **I** Accurate pricing.
+- **I** Shipping estimates.
+- **N** Promotional codes.
+- **N** Gift vouchers.
+- **N** Eligible loyalty point redemption.
+- **N** Eligible store credit redemption.
+- **I** Clear order summary.
+- **I** Guest checkout.
+- **I** Registered customer checkout.
+- **I** Saved address selection.
+- **I** Address autofill where supported.
+- **I** Billing and delivery information.
+- **N** Order notes.
+- **N** Gift order options.
+- **N** Transparent delivery charges.
+- **I** Final order confirmation.
+- **I** Unique order numbers.
+- **N** Downloadable order receipts.
+- **I** Clear payment and order statuses.
+- **I** Prevent duplicate orders, duplicate payments, incorrect pricing and overselling.
+- **I** All authoritative pricing, discounts, credits, shipping charges and stock calculations must be validated by the backend.
+- **R** Do not activate real card payments until I explicitly approve the payment provider integration.
+- **N** Maintain a safe, database-backed preview checkout for testing.
+
+### 7. Customer panel — WA Circle
+
+- **N** Develop the customer account into a premium membership and self-service experience called WA Circle.
+- **N** The customer panel must be visually attractive, easy to navigate and fully responsive.
+- **N** Use a refined design consistent with the existing brand identity.
+
+Include the following sections:
+
+
+#### Customer dashboard
+
+- **I** Personalised welcome.
+- **N** Membership status.
+- **I** Loyalty points balance.
+- **N** Available store credit.
+- **N** Recent orders.
+- **N** Pending actions.
+- **N** Active return or exchange requests.
+- **N** Recent notifications.
+- **N** Quick-access navigation.
+
+#### My profile
+
+- **I** Personal information.
+- **I** Contact details.
+- **I** Saved addresses.
+- **N** Default delivery address.
+- **N** Saved clothing sizes.
+- **N** Communication preferences.
+- **N** Password management.
+- **N** Account security.
+- **N** Active session management where appropriate.
+- **N** Account deletion and privacy requests.
+
+#### My orders
+
+- **I** Complete order history.
+- **I** Individual order details.
+- **N** Product images and variants.
+- **I** Payment status.
+- **I** Delivery status.
+- **N** Downloadable invoices.
+- **N** Buy Again functionality.
+- **N** Cancellation requests before eligible dispatch stages.
+- **N** Order tracking.
+- **I** Payment screenshot submission and resubmission where required.
+- **I** Returns and exchange requests.
+
+#### Order tracking
+
+
+Create a professional visual order timeline covering relevant stages:
+
+- **I** Order placed.
+- **I** Payment pending.
+- **I** Payment verified.
+- **I** Order confirmed.
+- **I** Processing.
+- **N** Packed.
+- **N** Handed to courier.
+- **I** Shipped.
+- **N** Out for delivery.
+- **I** Delivered.
+- **N** Display tracking numbers and courier information.
+- **N** Support manual tracking updates through the admin panel until a real courier API is integrated.
+- **R** Never display fabricated live tracking information.
+
+#### Wishlist
+
+- **N** Save and remove products.
+- **N** Move available products into the shopping bag.
+- **N** Display current prices.
+- **N** Display stock availability.
+- **N** Synchronise wishlist across devices for registered customers.
+
+#### Notifications
+
+
+Create an in-website notification centre for:
+
+- **N** Order confirmations.
+- **N** Payment approvals or rejections.
+- **N** Shipping updates.
+- **N** Delivery updates.
+- **N** Return and exchange updates.
+- **N** Refund updates.
+- **N** Support ticket replies.
+- **N** Loyalty rewards.
+- **N** Back-in-stock notifications.
+- **N** Membership announcements.
+- **N** Include read and unread states.
+
+### 8. WA Circle loyalty and membership programme
+
+- **N** Expand the existing loyalty system into a professional membership programme.
+
+Suggested membership tiers:
+
+- **N** WA Classic.
+- **N** WA Signature.
+- **N** WA Privé.
+- **N** Create premium digital membership cards consistent with the brand identity.
+
+Support:
+
+- **I** Loyalty points.
+- **I** Points earning history.
+- **N** Points redemption.
+- **N** Membership progress.
+- **N** Lifetime spending.
+- **N** Membership upgrades.
+- **N** Exclusive collection access.
+- **N** Early access to new releases.
+- **N** Complimentary shipping eligibility.
+- **N** Birthday rewards where appropriate and consented to.
+- **N** Exclusive invitations.
+- **N** Special membership benefits.
+- **D** All points earning rates, redemption rates, membership thresholds, expiry rules and benefits must be configurable from the admin panel.
+- **R** Do not invent permanent financial commitments or activate unapproved reward rates.
+- **N** Prevent points abuse, duplicate redemption and incorrect rewards on cancelled or refunded orders.
+
+### 9. Complete returns, refunds and exchanges system
+
+- **N** Review and improve the existing returns and exchanges functionality.
+- **N** This is a critical requirement.
+- **N** Customers must be able to manage returns and exchanges without contacting us on WhatsApp.
+
+#### Request creation
+
+
+Customers should be able to:
+
+- **V** Select an eligible delivered order.
+- **V** Select individual products and quantities from that order.
+- **V** Choose refund or exchange.
+- **I** Select a reason.
+- **N** Provide additional information.
+- **V** Upload a front photograph and back photograph of each returned product, with the tags clearly visible.
+- **V** Review and submit the request.
+- **I** The return request must remain pending until reviewed by an authorised administrator.
+- **I** The return eligibility period should initially be seven days after delivery and configurable from the admin panel.
+
+#### Refund process
+
+- **N** Customer submits the request.
+- **I** Admin reviews photographs and details.
+- **I** Admin approves, rejects or requests additional information.
+- **N** Customer receives return instructions.
+- **I** Returned item is physically received and inspected.
+- **I** Refund is authorised.
+- **I** Refund is processed within 7–10 days after receipt and successful inspection.
+- **I** Customer receives confirmation and can track refund progress.
+- **I** Support partial refunds and individual product returns.
+- **I** Refund calculations must use the actual amount paid for the returned items, accounting for applicable discounts and credits.
+- **R** Never mark a real refund as completed without an actual refund transaction or authorised manual confirmation.
+
+#### Exchange process
+
+- **I** Customers must be able to select replacement products from the available catalogue.
+
+Automatically calculate:
+
+- **I** Original eligible item credit.
+- **I** Replacement product total.
+- **I** Applicable shipping charges.
+- **N** Additional amount payable.
+- **I** Remaining credit or refund if the replacement costs less.
+
+Example:
+
+- **N** Original returned product: PKR 5,000.
+- **I** New replacement product: PKR 7,000.
+- **N** Additional amount payable: PKR 2,000, excluding applicable delivery charges.
+- **N** The customer must see the adjusted amount before submitting the request.
+- **I** The replacement order must remain pending until approved by an authorised administrator.
+- **V** Allow customers to exchange one item from a multi-item order without affecting unrelated products.
+- **I** Support appropriate stock reservation, reservation expiry, physical inspection, payment difference verification and final replacement order confirmation.
+- **I** Prevent duplicate refunds, duplicate exchange credits and unauthorised stock changes.
+
+#### Admin returns management
+
+
+Include:
+
+- **I** Pending requests.
+- **I** Request details.
+- **I** Original order details.
+- **I** Individual returned products.
+- **I** Front and back product photographs.
+- **I** Replacement products.
+- **I** Financial calculations.
+- **I** Approval and rejection controls.
+- **N** Requests for additional information.
+- **I** Return shipping instructions.
+- **I** Physical inspection status.
+- **I** Refund processing status.
+- **I** Exchange order status.
+- **I** Internal notes.
+- **I** Customer-visible notes.
+- **I** Complete activity history.
+- **I** Keep customer-uploaded photographs private and accessible only to authorised parties.
+
+### 10. Customer support — WA Client Services
+
+- **N** Build a complete customer support system inside the website.
+- **N** Customers should not need WhatsApp for routine support.
+
+Include:
+
+- **N** Dedicated Help Centre.
+- **N** Searchable frequently asked questions.
+- **N** Support ticket creation.
+- **N** Order-linked support requests.
+- **N** Support categories.
+- **N** Image and document attachments.
+- **N** Conversation history.
+- **N** Customer replies.
+- **N** Ticket status tracking.
+- **N** Notifications for new replies.
+- **N** Resolution confirmation.
+
+Support categories should include:
+
+- **N** Order enquiries.
+- **N** Payment issues.
+- **N** Delivery issues.
+- **N** Product enquiries.
+- **N** Returns.
+- **N** Exchanges.
+- **N** Refunds.
+- **N** Account issues.
+- **N** General assistance.
+
+The admin panel should contain a central customer support inbox with:
+
+- **N** New tickets.
+- **N** Open tickets.
+- **N** Pending tickets.
+- **N** Resolved tickets.
+- **N** Staff assignment.
+- **N** Priority levels.
+- **N** Internal notes.
+- **N** Reply templates.
+- **N** Search and filters.
+- **N** Response time tracking.
+- **N** WhatsApp can remain an optional contact channel, but the website must be capable of independently handling normal customer service operations.
+
+### 11. Admin panel — WA Control Room
+
+- **I** Transform the existing admin panel into a complete, professional and easy-to-use business management platform.
+- **N** The admin panel must prioritise simplicity, efficiency and usability.
+- **N** I am a business owner, not a software developer. I should be able to manage the entire business without touching code.
+- **R** Do not make the admin panel unnecessarily creative or complicated.
+
+Use:
+
+- **I** Clean sidebar navigation.
+- **N** Clearly labelled icons.
+- **N** Logical module grouping.
+- **I** Search functionality.
+- **I** Simple forms.
+- **I** Clear action buttons.
+- **I** Consistent tables.
+- **N** Helpful descriptions.
+- **I** Confirmation dialogs for sensitive actions.
+- **I** Clear success and error messages.
+- **I** Responsive desktop, tablet and mobile layouts.
+- **I** Appropriate pagination.
+- **N** Date filters.
+- **N** Export options.
+- **I** Useful keyboard navigation.
+- **I** Clear permission restrictions.
+- **N** Use burgundy as a restrained brand accent while prioritising readability.
+
+#### Recommended admin navigation
+
+- **N** Overview
+
+Commerce:
+
+- **I** Orders.
+- **I** Payments.
+- **I** Returns and exchanges.
+- **N** Shipping.
+
+Products:
+
+- **I** Product catalogue.
+- **N** Collections.
+- **I** Inventory.
+- **N** Media library.
+- **N** Suppliers.
+
+Customers:
+
+- **I** Customer records.
+- **N** WA Circle.
+- **N** Store credits.
+- **N** Customer support.
+
+Business:
+
+- **N** Finance.
+- **N** Expenses.
+- **N** Reports.
+- **N** Analytics.
+
+Marketing:
+
+- **N** Campaigns.
+- **N** Discount codes.
+- **N** Gift vouchers.
+- **I** Newsletter.
+- **N** Customer segments.
+
+Website:
+
+- **N** Homepage editor.
+- **N** Content and pages.
+- **I** Navigation.
+- **N** Policies.
+- **N** SEO settings.
+
+Administration:
+
+- **I** Staff and permissions.
+- **N** Store settings.
+- **N** Notifications.
+- **I** Activity logs.
+- **N** Security.
+- **I** Group related modules into collapsible navigation sections to prevent clutter.
+
+### 12. Admin overview dashboard
+
+- **N** Create an actionable business dashboard.
+
+Display accurate information from the database, including:
+
+- **N** Today's sales.
+- **N** Weekly sales.
+- **N** Monthly sales.
+- **I** Gross revenue.
+- **N** Net sales.
+- **N** Gross profit.
+- **N** Net profit where sufficient expense data exists.
+- **I** Total orders.
+- **N** Average order value.
+- **N** New customers.
+- **N** Returning customers.
+- **N** Refund totals.
+- **I** Pending payments.
+- **N** Pending return requests.
+- **N** Pending exchange requests.
+- **I** Orders awaiting dispatch.
+- **I** Low-stock products.
+- **N** Open support tickets.
+- **N** Best-selling products.
+- **I** Recent activity.
+- **N** Sales performance charts.
+- **N** Allow date range selection and period comparison.
+- **N** Create a “Requires Your Attention” section that directly links to pending tasks.
+- **R** Never present invented financial figures as actual business data.
+
+### 13. Product and inventory management
+
+- **N** Create a complete product management system.
+
+Allow authorised administrators to:
+
+- **I** Create, edit, archive and publish products.
+- **N** Create product categories and collections.
+- **N** Manage product names and descriptions.
+- **I** Set product prices.
+- **N** Set product costs.
+- **I** Manage sizes and colours.
+- **I** Generate or enter SKUs.
+- **I** Upload product photographs.
+- **I** Assign photographs to specific colours.
+- **N** Manage fabric information.
+- **N** Manage care instructions.
+- **N** Manage size guides.
+- **N** Schedule product launches.
+- **N** Feature products on the homepage.
+- **N** Configure related products.
+- **N** Configure Complete the Look recommendations.
+- **N** Bulk edit products.
+- **N** Import and export product data.
+- **N** Duplicate product records safely.
+
+Inventory functionality should include:
+
+- **I** Variant-level stock quantities.
+- **I** Available stock.
+- **I** Reserved stock.
+- **N** Sold stock.
+- **N** Returned stock.
+- **N** Damaged stock.
+- **I** Stock adjustments.
+- **I** Low-stock alerts.
+- **N** Inventory movement history.
+- **I** Restocking.
+- **N** Inventory valuation.
+- **N** Warehouse locations.
+- **N** Stock transfers where applicable.
+- **N** Prepare the system for multiple warehouses and international expansion without unnecessarily complicating current Pakistan operations.
+- **I** Maintain accurate stock records and prevent negative inventory.
+
+### 14. Media library
+
+- **N** Create a professional media management system.
+- **N** I should be able to upload photographs directly from the admin panel without using GitHub or external image URLs.
+
+Include:
+
+- **N** Drag-and-drop uploads.
+- **N** Multiple image uploads.
+- **N** Image previews.
+- **N** Image organisation.
+- **N** Product assignment.
+- **N** Colour variant assignment.
+- **N** Image reordering.
+- **N** Alt text.
+- **N** Image optimisation.
+- **N** Appropriate image compression.
+- **N** Responsive image formats.
+- **N** Safe deletion.
+- **N** Duplicate detection where practical.
+- **N** Use secure, persistent object storage suitable for production.
+- **R** Do not store customer return photographs or payment screenshots in publicly accessible product media storage.
+
+### 15. Website content management system
+
+- **N** Create a simple visual website editor inside the admin panel.
+
+I should be able to manage:
+
+- **N** Homepage banners.
+- **N** Hero images.
+- **N** Hero text.
+- **N** Announcement bars.
+- **N** Featured products.
+- **N** Featured collections.
+- **N** Lookbook images.
+- **N** Promotional content.
+- **N** Brand story.
+- **N** Frequently asked questions.
+- **N** Footer content.
+- **N** Social media links.
+- **N** Contact information.
+- **N** Shipping policies.
+- **N** Return policies.
+- **N** Privacy policy.
+- **N** Terms and conditions.
+- **N** Navigation menus.
+- **N** SEO metadata.
+- **N** Include preview, draft and publish functionality where appropriate.
+- **N** Provide safe, predefined editable sections instead of an unnecessarily complicated page builder.
+- **N** Allow me to update content without accidentally breaking the website layout.
+
+### 16. Order and payment management
+
+- **N** Create an efficient order management workflow.
+
+Include:
+
+- **I** All orders.
+- **I** Order search.
+- **I** Order filters.
+- **I** Order details.
+- **I** Payment status.
+- **I** Customer details.
+- **I** Delivery details.
+- **I** Product variants.
+- **N** Internal notes.
+- **N** Customer-visible updates.
+- **I** Payment proof review.
+- **I** Payment approval and rejection.
+- **I** Order confirmation.
+- **I** Packing status.
+- **I** Dispatch status.
+- **N** Tracking number assignment.
+- **I** Cancellation management.
+- **N** Invoice generation.
+- **N** Packing slips.
+- **N** Shipping labels where supported.
+- **N** Bulk order processing.
+- **N** Order export.
+- **I** Order activity history.
+- **I** Ensure all order and payment transitions are validated and authorised.
+- **I** Keep payment screenshot uploads private and protected.
+- **I** Prevent duplicate approvals and invalid status changes.
+
+### 17. Finance and accounting manager
+
+- **N** Create an integrated finance management module suitable for operating a growing clothing brand.
+
+Include:
+
+- **N** Sales revenue.
+- **N** Discounts.
+- **N** Refunds.
+- **N** Shipping income.
+- **N** Cost of goods sold.
+- **N** Product manufacturing costs.
+- **N** Packaging costs.
+- **N** Courier expenses.
+- **N** Marketing expenses.
+- **N** Salaries.
+- **N** Operational expenses.
+- **N** Other income and expenses.
+- **N** Outstanding payments.
+- **N** Supplier payments.
+- **N** Payment reconciliation.
+- **N** Gross profit.
+- **N** Net profit.
+- **N** Profit margins.
+- **N** Monthly financial summaries.
+- **N** Cash flow reporting where sufficient data exists.
+- **N** Allow expense categories, expense entry, receipt attachments, date filters and financial exports.
+- **N** Support downloadable PDF and CSV reports.
+- **N** Use actual transaction records and historical product costs for financial calculations.
+- **N** Avoid double-counting exchanges, refunds, credits or cancelled orders.
+- **N** Keep finance permissions separate from ordinary order management permissions.
+- **R** Do not represent this module as certified accounting or tax software unless the relevant requirements have actually been met.
+
+### 18. Shipping and courier management
+
+
+Include:
+
+- **N** Shipping zones.
+- **N** City-based delivery charges.
+- **N** Country-based shipping charges.
+- **N** Estimated delivery times.
+- **I** Free shipping rules.
+- **N** Courier company records.
+- **N** Tracking numbers.
+- **N** Dispatch records.
+- **N** Delivery status.
+- **N** Failed delivery management.
+- **N** Return-to-origin management.
+- **N** Cash-on-delivery reconciliation if enabled.
+- **N** Return shipping management.
+- **N** Prepare a modular courier integration system.
+- **R** Do not invent courier API credentials or claim live integrations are working when they are not.
+
+### 19. Marketing and promotional management
+
+
+Include:
+
+- **N** Discount code creation.
+- **N** Percentage and fixed-value discounts.
+- **N** Minimum spending requirements.
+- **N** Product-specific discounts.
+- **N** Collection-specific discounts.
+- **N** Membership-specific offers.
+- **N** Usage limits.
+- **N** Expiry dates.
+- **N** Gift vouchers.
+- **N** Store credit.
+- **N** Scheduled campaigns.
+- **I** Newsletter subscriber management.
+- **N** Customer segmentation.
+- **N** Back-in-stock notifications.
+- **N** Abandoned shopping bag recovery with appropriate consent.
+- **N** Campaign performance tracking.
+- **N** Make every promotional rule configurable.
+- **N** Protect the premium brand positioning by avoiding aggressive or misleading sales techniques.
+- **R** Do not send real marketing emails until the official email service is configured and approved.
+
+### 20. Analytics and reporting
+
+- **N** Create meaningful analytics that help me make business decisions.
+
+Include:
+
+- **N** Sales by day, week, month and year.
+- **N** Sales by product.
+- **N** Sales by category.
+- **N** Sales by colour.
+- **N** Sales by size.
+- **N** Best-selling products.
+- **N** Slow-moving products.
+- **N** Product profitability.
+- **N** Inventory turnover.
+- **N** Customer lifetime value.
+- **N** New versus returning customers.
+- **N** Average order value.
+- **N** Conversion rate where reliable tracking is available.
+- **N** Shopping bag abandonment.
+- **N** Return rates.
+- **N** Refund reasons.
+- **N** Exchange reasons.
+- **N** Discount performance.
+- **N** Loyalty programme performance.
+- **N** Customer support performance.
+- **N** Sales by city and country.
+- **N** Allow filtering, period comparisons and appropriate report exports.
+- **N** Respect customer privacy and consent requirements.
+
+### 21. Supplier management
+
+
+Include:
+
+- **N** Supplier records.
+- **N** Manufacturer information.
+- **N** Contact information.
+- **N** Product sourcing information.
+- **N** Purchase orders.
+- **N** Ordered quantities.
+- **N** Received quantities.
+- **N** Manufacturing costs.
+- **N** Outstanding supplier payments.
+- **N** Supplier invoices.
+- **N** Restocking history.
+- **N** Internal notes.
+- **N** Integrate received inventory with the stock management system.
+
+### 22. Staff management and permissions
+
+- **N** Create secure role-based access control.
+
+Support roles such as:
+
+- **I** Owner.
+- **I** Administrator.
+- **N** Store manager.
+- **N** Finance manager.
+- **N** Inventory manager.
+- **N** Order fulfilment staff.
+- **N** Customer support staff.
+- **N** Marketing manager.
+- **I** Allow configurable permissions where practical.
+- **N** Employees should only see and manage information relevant to their responsibilities.
+- **N** Protect sensitive financial information, customer information and administrative settings.
+- **I** Record important administrative actions in an audit log.
+- **N** Require appropriate confirmation for destructive or financially sensitive actions.
+- **N** Support secure staff account creation, password management, account deactivation and session revocation.
+
+### 23. Store settings
+
+
+Create a central settings module for managing:
+
+- **N** Store information.
+- **N** Business contact information.
+- **N** Country availability.
+- **N** Currencies.
+- **N** Shipping rules.
+- **N** Tax configuration.
+- **N** Payment methods.
+- **N** Bank transfer information.
+- **N** Return eligibility periods.
+- **N** Refund processing rules.
+- **N** Loyalty programme rules.
+- **N** Membership benefits.
+- **N** Inventory alert thresholds.
+- **N** Order numbering.
+- **N** Invoice information.
+- **N** Notification preferences.
+- **N** Customer account settings.
+- **N** Maintenance and launch controls.
+- **N** Sensitive credentials must remain securely managed through appropriate deployment secrets and must never be exposed through ordinary admin settings.
+
+### 24. International expansion readiness
+
+- **N** Prepare the architecture for future operations in Pakistan, Australia, the United States and additional countries.
+
+Support configurable:
+
+- **N** Countries and markets.
+- **N** Local currencies.
+- **N** Country-specific pricing.
+- **N** Regional product availability.
+- **N** Shipping zones.
+- **N** Regional inventory.
+- **N** Warehouse locations.
+- **N** Country-specific tax settings.
+- **N** Local payment methods.
+- **N** Local address formats.
+- **N** Country-specific policies.
+- **R** Keep Pakistan as the active initial market unless I approve additional markets.
+- **R** Do not activate international selling until the relevant payment, tax, shipping and legal requirements are verified.
+
+### 25. Mobile-first experience
+
+- **I** Treat mobile usability as a critical requirement.
+
+Test and improve:
+
+- **I** Homepage.
+- **I** Navigation.
+- **I** Product grids.
+- **I** Product image galleries.
+- **I** Search.
+- **I** Filters.
+- **I** Size and colour selection.
+- **I** Shopping bag.
+- **I** Checkout.
+- **I** Customer dashboard.
+- **I** Returns and exchanges.
+- **I** Support tickets.
+- **I** Admin dashboard.
+- **I** Product management.
+- **I** Order management.
+
+Ensure:
+
+- **I** No horizontal overflow.
+- **I** No overlapping text.
+- **I** No inaccessible buttons.
+- **I** No broken layouts.
+- **I** No hidden important information.
+- **I** No unnecessary scrolling.
+- **I** Appropriate touch target sizes.
+- **I** Responsive typography.
+- **I** Smooth interactions.
+- **I** Fast loading.
+- **I** Accessible forms.
+- **I** Correct keyboard behaviour.
+- **I** Test common mobile, tablet and desktop viewport sizes.
+
+### 26. Performance, accessibility and SEO
+
+
+Improve:
+
+- **N** Core Web Vitals.
+- **N** Image optimisation.
+- **N** Lazy loading.
+- **N** JavaScript efficiency.
+- **N** CSS efficiency.
+- **N** Caching.
+- **N** Database query performance.
+- **N** API response performance.
+- **N** Font loading.
+- **N** Search engine-friendly URLs.
+- **N** Page titles.
+- **N** Meta descriptions.
+- **N** Product structured data.
+- **N** Open Graph sharing previews.
+- **N** Sitemap.
+- **N** Canonical URLs.
+- **I** Accessible navigation.
+- **N** Keyboard accessibility.
+- **N** Screen reader compatibility.
+- **I** Colour contrast.
+- **I** Reduced-motion preferences.
+- **I** Helpful form validation.
+- **N** Target WCAG 2.2 AA accessibility where practical and verify it through testing.
+- **I** Keep the development preview excluded from search engine indexing.
+- **N** Prepare production SEO settings without activating the public launch.
+
+### 27. Security and data protection
+
+- **N** Conduct a comprehensive security review.
+
+Implement or verify:
+
+- **I** Secure authentication.
+- **I** Secure password hashing.
+- **I** Administrative role enforcement.
+- **I** Server-side authorisation.
+- **I** Session security.
+- **I** Rate limiting.
+- **I** Input validation.
+- **I** SQL injection protection.
+- **I** Cross-site scripting protection.
+- **I** CSRF protection.
+- **I** Secure cookies.
+- **I** Appropriate CORS settings.
+- **I** Secure file uploads.
+- **I** File type and size validation.
+- **I** Private customer documents.
+- **I** Payment proof security.
+- **I** Protection against duplicate transactions.
+- **I** Protection against price manipulation.
+- **I** Protection against stock manipulation.
+- **N** Protection against loyalty points abuse.
+- **I** Protection against duplicate refunds.
+- **I** Secure environment variables.
+- **I** Dependency security.
+- **I** Safe error messages.
+- **I** Audit logs.
+- **N** Database backup and recovery procedures.
+- **N** Customer privacy controls.
+- **R** Never expose passwords, database credentials, API keys or other secrets in GitHub, browser code, logs or public responses.
+- **R** Do not weaken security simply to make preview testing easier.
+
+### 28. Backend and database architecture
+
+- **N** All major functionality must operate through a properly integrated backend and database.
+- **R** Do not create disconnected frontend-only demonstrations for important business functionality.
+
+Ensure:
+
+- **N** Storefront, customer panel and admin panel share consistent database records.
+- **I** Orders created through checkout appear in the admin panel.
+- **I** Customer order history reflects actual database records.
+- **I** Inventory changes synchronise correctly.
+- **I** Return and exchange requests appear in the admin panel.
+- **I** Admin decisions appear in the customer panel.
+- **I** Loyalty balances remain consistent.
+- **I** Finance records reflect valid transactions.
+- **N** Support messages synchronise correctly.
+- **I** Data persists across browsers and devices where appropriate.
+- **I** Database migrations are safe and reproducible.
+- **N** API contracts are documented.
+- **I** Concurrent operations are handled safely.
+- **I** Database transactions protect critical financial and inventory operations.
+- **N** Review existing backend functionality before adding duplicate services.
+- **N** Use maintainable architecture and avoid unnecessary infrastructure costs.
+
+### 29. Development and deployment restrictions
+
+
+These instructions are mandatory:
+
+- **R** Work exclusively on the storefront-preview branch.
+- **R** Do not merge into main.
+- **R** Do not modify the current public landing page.
+- **R** Do not activate the official domain.
+- **R** Do not enable real payments.
+- **R** Do not send real customer emails or marketing messages.
+- **R** Do not use real customer information for testing.
+- **R** Do not expose credentials.
+- **R** Do not change the official logo.
+- **R** Do not replace the existing Gen-Z-inspired design.
+- **R** Do not remove working functionality without a justified replacement.
+- **R** Do not introduce paid subscriptions or infrastructure costs without my approval.
+- **R** Do not perform destructive database operations without appropriate backups and approval.
+- **R** Use GitHub, Cloudflare, Render and the cloud browser where available and authorised.
+- **R** Request my assistance only for essential authentication, permissions, external service configuration or business decisions.
+- **R** I do not want to manually edit code or execute terminal commands unless absolutely unavoidable.
+
+### 30. Execution methodology
+
+- **R** Do not attempt to add every feature in a single uncontrolled change.
+- **R** First, perform a complete audit of the current implementation and establish a baseline.
+- **R** Create a persistent implementation tracker containing every requirement in this document.
+
+Classify each requirement as:
+
+- **R** Already implemented and verified.
+- **R** Implemented but requires improvement.
+- **R** Not implemented.
+- **R** Blocked by external configuration.
+- **R** Requires a business decision.
+- **R** Then execute the project in controlled phases.
+
+#### Phase 1 — Foundation
+
+- **R** Audit the existing code and deployment.
+- **R** Fix existing bugs.
+- **R** Verify database connectivity.
+- **R** Verify API connectivity.
+- **R** Establish reliable preview checkout.
+- **R** Resolve authentication and synchronisation issues.
+- **R** Establish safe database migrations and automated testing.
+
+#### Phase 2 — Storefront
+
+- **R** Refine the existing Gen-Z design.
+- **R** Improve mobile responsiveness.
+- **R** Implement product pages.
+- **R** Improve collections, search and filtering.
+- **R** Add wishlist, size guides and product recommendations.
+- **R** Improve shopping bag and checkout.
+
+#### Phase 3 — Customer experience
+
+- **R** Improve WA Circle.
+- **R** Implement complete order tracking.
+- **R** Improve returns, refunds and exchanges.
+- **R** Implement notifications.
+- **R** Implement support tickets.
+- **R** Implement loyalty and store credit management.
+
+#### Phase 4 — Admin and business operations
+
+- **R** Simplify and improve the admin interface.
+- **R** Implement product and media management.
+- **R** Implement website content management.
+- **R** Improve inventory and order management.
+- **R** Implement finance, supplier and shipping management.
+- **R** Implement marketing, analytics and reporting.
+- **R** Implement staff permissions.
+
+#### Phase 5 — Security and quality assurance
+
+- **R** Conduct security testing.
+- **R** Conduct accessibility testing.
+- **R** Conduct performance testing.
+- **R** Conduct mobile and desktop testing.
+- **R** Conduct database integrity testing.
+- **R** Conduct end-to-end testing.
+- **R** Fix all discovered critical and high-priority issues.
+
+#### Phase 6 — Preview deployment and final review
+
+- **R** Deploy the verified preview.
+- **R** Prepare synthetic demo data.
+- **R** Verify customer and admin login.
+- **R** Verify all completed workflows.
+- **R** Provide a final feature checklist.
+- **R** Provide a simple owner operating guide.
+- **R** Identify remaining external dependencies.
+- **R** Prepare the website for my final approval.
+- **R** Commit changes in logical, reviewable increments.
+- **R** Run relevant automated tests and builds after each major phase.
+- **R** Do not repeatedly ask me whether to continue to the next phase. Continue independently within the approved scope unless blocked by a genuine decision, permission or security requirement.
+
+### 31. Mandatory end-to-end testing
+
+- **N** Test complete scenarios rather than only checking individual pages.
+
+At minimum, verify:
+
+- **V** Guest checkout.
+- **V** Customer registration.
+- **V** Customer login.
+- **E** Password recovery in the supported test environment.
+- **I** Product creation.
+- **I** Product editing.
+- **N** Product image upload.
+- **I** Stock management.
+- **V** Customer order placement.
+- **V** Admin order visibility.
+- **V** Payment proof submission.
+- **I** Payment approval and rejection.
+- **I** Order fulfilment.
+- **N** Customer order tracking.
+- **N** Invoice generation.
+- **V** Single-item return from a multi-item order.
+- **N** Multiple-item return.
+- **N** Partial refund.
+- **V** Exchange for a more expensive product.
+- **N** Exchange for a less expensive product.
+- **N** Exchange for an equally priced product.
+- **V** Front and back photograph submission.
+- **I** Admin return approval and rejection.
+- **N** Stock restoration following eligible returns.
+- **N** Duplicate refund prevention.
+- **I** Loyalty points earning and redemption.
+- **N** Store credit transactions.
+- **N** Support ticket creation and replies.
+- **N** Staff permission restrictions.
+- **N** Finance calculations.
+- **N** Website content editing.
+- **I** Mobile responsiveness.
+- **I** Data persistence across devices.
+- **R** Use synthetic test accounts, products, orders, payments and financial records.
+- **N** Clearly distinguish automated tests, manually verified workflows and features that remain untested.
+- **R** Do not claim that a feature works simply because its interface exists.
+
+### 32. Final delivery requirements
+
+
+At the end of the project, provide:
+
+- **I** Working storefront preview URL.
+- **I** Working customer panel access instructions.
+- **I** Working admin panel URL.
+- **I** Secure instructions for establishing my owner account.
+- **I** Complete implemented feature checklist.
+- **I** Automated and manual testing results.
+- **I** Known limitations and remaining blockers.
+- **N** External integrations still required.
+- **N** Simple business owner operating guide.
+- **I** Final launch-readiness checklist.
+
+My ideal outcome is that the website is fully prepared and only the following external launch requirements remain:
+
+- **E** Uploading final product photographs and approved product information.
+- **E** Configuring official email delivery.
+- **E** Integrating and approving real card payments.
+- **E** Connecting courier services where required.
+- **D** Completing necessary business and legal settings.
+- **D** My final approval to connect the official domain.
+- **R** Do not mark the project as launch-ready if critical functionality is incomplete or unverified.
+
+## Final instruction
+
+- **N** I want Waqar Al Anabi to deliver an exceptional online fashion shopping experience while giving me a complete, simple and powerful business management platform.
+- **N** Preserve the original Gen-Z-inspired storefront personality. Make it cleaner, faster, more polished and easier to use.
+- **N** Make WA Circle feel premium and exclusive.
+- **N** Make WA Control Room professional, intuitive and practical enough for a non-technical business owner and employees to operate confidently.
+- **R** Do not merely explain how these features could be developed. Perform the development, implementation, integration, testing and deployment using the available authorised tools.
+- **N** Take ownership of the project, work systematically and prioritise quality, reliability, security and user experience over rushing to completion.
+- **N** Begin with the current implementation audit and proceed with execution.
