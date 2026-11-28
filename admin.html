@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=qa-contrast-1">
+<link rel="stylesheet" href="admin.css?v=circle-tiers-1">
 <link rel="stylesheet" href="returns.css?v=dispatch-tracking-1">
 </head>
 <body>
@@ -23,6 +23,7 @@
       <button class="nav-item" data-view="orders"><span>▤</span>Orders</button>
       <button class="nav-item" data-view="returns"><span aria-hidden="true">↶</span>Returns &amp; exchanges</button>
       <button class="nav-item" data-view="support"><span aria-hidden="true">✉</span>Client Services</button>
+      <button class="nav-item" data-view="circle" hidden><span aria-hidden="true">◉</span>WA Circle</button>
       <button class="nav-item" data-view="content" hidden><span aria-hidden="true">✎</span>Storefront copy</button>
       <button class="nav-item" data-view="finance" hidden><span aria-hidden="true">₨</span>Finance</button>
       <button class="nav-item" data-view="activity"><span>◷</span>Activity log</button>
@@ -144,6 +145,18 @@
         <div id="supportInbox" aria-live="polite"></div>
       </div>
     </section>
+    <section class="view" id="view-circle">
+      <div class="panel">
+        <h2>WA Circle membership</h2>
+        <p>Set tiers using lifetime points. Benefit descriptions appear in customer accounts.</p>
+        <form id="circleSettings" class="inventory-form" hidden>
+          <div id="circleTierRows"></div>
+          <button type="button" id="circleAddTier" class="row-action">Add a tier</button>
+          <button type="submit" class="primary-button">Save membership tiers</button>
+        </form>
+        <p id="circleFeedback" role="status"></p>
+      </div>
+    </section>
     <section class="view" id="view-content">
       <div class="panel">
         <h2>Storefront copy</h2>
@@ -196,6 +209,6 @@
     <p class="login-feedback" id="loginFeedback" aria-live="polite"></p><small class="login-foot">WAQAR AL ANABI · PEOPLE NOT TRENDS</small>
   </form>
 </section>
-<script src="admin.js?v=product-specs-1"></script>
+<script src="admin.js?v=circle-tiers-1"></script>
 </body>
 </html>

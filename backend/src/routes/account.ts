@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { db } from "../db/pool.js";
+import { env } from "../config/env.js";
 
 const SESSION_COOKIE = "wa_customer_session";
 
@@ -168,9 +169,17 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
     );
     const account = result.rows[0];
     if (!account) return reply.code(404).send({ error: "LOYALTY_ACCOUNT_NOT_FOUND", message: "Your loyalty account is not available yet." });
+    const configured = env.PREVIEW_CHECKOUT_ENABLED
+      ? (await db.query<{tiers:{name:string;minimumPoints:number;benefits:string}[]}>(
+        "SELECT tiers FROM circle_membership_settings WHERE id",
+      )).rows[0]?.tiers ?? [] : [];
+    const earned = BigInt(account.lifetime_earned);
+    const next = configured.find(item => BigInt(item.minimumPoints) > earned) ?? null;
+    const current = configured.filter(item => BigInt(item.minimumPoints) <= earned).at(-1) ?? null;
     return {
       loyalty: {
         balance: account.points_balance, lifetimeEarned: account.lifetime_earned,
+        membership: { current, next },
         pendingPoints: account.pending_points, availableEarned: account.available_earned,
         redeemedPoints: account.redeemed_points, expiredPoints: account.expired_points,
       },

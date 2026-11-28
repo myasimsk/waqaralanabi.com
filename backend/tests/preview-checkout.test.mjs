@@ -136,6 +136,24 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const adminCookie = signIn.cookies.find((cookie) => cookie.name === "wa_admin_session");
       assert.ok(adminCookie?.httpOnly);
       const adminCookies = { [adminCookie.name]: adminCookie.value };
+      const circleSettings = (method, cookies, payload) => app.inject({
+        remoteAddress: "192.0.2.44", method, url: "/admin/circle", cookies, payload,
+      });
+      assert.equal((await circleSettings("GET", customerCookies)).statusCode, 401);
+      const initialCircle = (await circleSettings("GET", adminCookies)).json();
+      const tiers = [
+        { name: "Synthetic Member", minimumPoints: 0, benefits: "Member updates" },
+        { name: "Synthetic Plus", minimumPoints: 100000, benefits: "Early access" },
+      ];
+      const tierSettings = { revision: initialCircle.revision, tiers };
+      assert.equal((await circleSettings("PATCH", adminCookies, {
+        ...tierSettings, tiers: tiers.toReversed(),
+      })).statusCode, 400);
+      const savedTierSettings = await circleSettings("PATCH", adminCookies, tierSettings);
+      assert.equal(savedTierSettings.statusCode, 200, savedTierSettings.body);
+      assert.deepEqual(savedTierSettings.json().tiers, tiers);
+      assert.equal((await circleSettings("PATCH", adminCookies, tierSettings)).statusCode, 409);
+
       const draftImages = [
         { colour: "Black", mime: "image/png", alt: "Synthetic Black photograph", data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQEREBAAB8AD2SgCfbAAAAAElFTkSuQmCC" },
         { colour: "Burgundy", mime: "image/png", alt: "Synthetic Burgundy photograph", data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNI4VIGAAFnAJIiIRouAAAAAElFTkSuQmCC" },
@@ -285,6 +303,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal((await update("delivered")).statusCode, 409);
 
       const loyalty = await app.inject({ url: "/account/loyalty", cookies: customerCookies });
+      assert.deepEqual(loyalty.json().loyalty.membership, { current: tiers[0], next: tiers[1] });
       assert.equal(loyalty.statusCode, 200);
       assert.equal(Number(loyalty.json().loyalty.balance), Math.floor(Number(order.json().order.totalMinor) / 10_000));
       const payment = await db.query("SELECT payment_status FROM orders WHERE order_number=$1", [registration.orderNumber]);

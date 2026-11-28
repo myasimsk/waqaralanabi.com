@@ -12,6 +12,7 @@ import { adminRoutes } from "./routes/admin.js";
 import { catalogRoutes, inventoryRoutes } from "./routes/catalog.js";
 import { newsletterRoutes } from "./routes/newsletter.js";
 import { checkoutRoutes, orderAdminRoutes } from "./routes/checkout.js";
+import { circleRoutes } from "./routes/circle.js";
 import { financeRoutes } from "./routes/finance.js";
 import { catalogPhotoRoutes } from "./routes/catalog-photos.js";
 import { notificationRoutes } from "./routes/notifications.js";
@@ -127,6 +128,7 @@ export async function buildApp() {
 
   if (env.PREVIEW_CHECKOUT_ENABLED) {
     await app.register(storefrontContentRoutes);
+    await app.register(circleRoutes, { prefix: "/admin/circle" });
     await app.register(financeRoutes, { prefix: "/admin/finance" });
     await app.register(notificationRoutes, { prefix: "/account/notifications" });
     await app.register(wishlistRoutes, { prefix: "/account/wishlist" });

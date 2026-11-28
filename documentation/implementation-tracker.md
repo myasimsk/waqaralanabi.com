@@ -394,6 +394,9 @@ Create an in-website notification centre for:
 
 ### 8. WA Circle loyalty and membership programme
 
+- **I** Owners can configure membership tier names, lifetime-point thresholds and benefit descriptions in WA Control Room. Members can see their current and next tier and progress in WA Circle. Covered by PostgreSQL integration tests.
+- **D** The owner chooses the tier names, thresholds and benefits. The preview starts with no configured tiers. Benefit enforcement, redemption, store credit and digital cards remain open.
+
 - **N** Expand the existing loyalty system into a professional membership programme.
 
 Suggested membership tiers:

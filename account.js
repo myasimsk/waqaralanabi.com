@@ -153,7 +153,12 @@
   }
   function renderLoyalty() {
     const l=state.loyalty||{};
-    content.innerHTML='<p class="eyebrow">WA REWARDS</p><h3>Your loyalty.</h3><div class="wa-account-loyalty"><span>POINTS BALANCE</span><strong>'+safe(l.balance||"0")+'</strong><p>Lifetime earned: '+safe(l.lifetimeEarned||"0")+'</p></div><div class="wa-account-loyalty-grid"><div><small>Pending</small><b>'+safe(l.pendingPoints||"0")+'</b></div><div><small>Available earned</small><b>'+safe(l.availableEarned||"0")+'</b></div><div><small>Redeemed</small><b>'+safe(l.redeemedPoints||"0")+'</b></div><div><small>Expired</small><b>'+safe(l.expiredPoints||"0")+'</b></div></div><p class="wa-account-security">'+(previewEnabled?'Preview rewards earn one test point per PKR 100 when a linked order is marked delivered.':'The WA loyalty programme is not active yet.')+'</p>';
+    const member=l.membership?.current,next=l.membership?.next;
+    const membership=member?'<section class="wa-account-loyalty"><span>WA CIRCLE MEMBERSHIP</span><h4>'+safe(member.name)+'</h4>'+
+      (member.benefits?'<p>'+safe(member.benefits)+'</p>':'')+
+      (next?'<p>Next tier: '+safe(next.name)+' at '+safe(next.minimumPoints)+' lifetime points.</p>':'')+'</section>':"";
+
+    content.innerHTML='<p class="eyebrow">WA REWARDS</p><h3>Your loyalty.</h3>'+membership+'<div class="wa-account-loyalty"><span>POINTS BALANCE</span><strong>'+safe(l.balance||"0")+'</strong><p>Lifetime earned: '+safe(l.lifetimeEarned||"0")+'</p></div><div class="wa-account-loyalty-grid"><div><small>Pending</small><b>'+safe(l.pendingPoints||"0")+'</b></div><div><small>Available earned</small><b>'+safe(l.availableEarned||"0")+'</b></div><div><small>Redeemed</small><b>'+safe(l.redeemedPoints||"0")+'</b></div><div><small>Expired</small><b>'+safe(l.expiredPoints||"0")+'</b></div></div><p class="wa-account-security">'+(previewEnabled?'Preview rewards earn one test point per PKR 100 when a linked order is marked delivered.':'The WA loyalty programme is not active yet.')+'</p>';
   }
   function showPanel(){
     root.classList.add("open");panel.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";

@@ -50,3 +50,7 @@ Hosted admin displayed all three orders with SKU `WA-PREVIEW-POLO-2-L`, Burgundy
 - Complete accessibility coverage and a throttled performance audit remain open. Core Web Vitals and accessibility conformance are unverified.
 - Official email delivery and end-to-end password recovery require email configuration. Real payments, production image storage and the remaining tracker features stay open.
 - This report does not certify launch readiness.
+
+## WA Circle membership settings
+
+The PostgreSQL suite passed all eight tests with the new migration. It verified owner updates, rejection of customer access, validation of out-of-order thresholds, stale-edit protection and the tier displayed for a synthetic customer after delivery. Frontend scripts passed syntax checks. The hosted interface and live persistence require separate verification. Membership configuration starts empty and does not apply benefits or credit at checkout.

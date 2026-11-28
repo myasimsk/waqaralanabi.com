@@ -23,7 +23,7 @@ function setView(name) {
   state.currentView=name;
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
   document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===name));
-  const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",orders:"Orders",returns:"Returns & exchanges",support:"Client Services",content:"Storefront copy",finance:"Finance","activity":"Activity log",newsletter:"Newsletter"};
+  const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",orders:"Orders",returns:"Returns & exchanges",support:"Client Services",content:"Storefront copy",circle:"WA Circle",finance:"Finance","activity":"Activity log",newsletter:"Newsletter"};
   $("#pageTitle").textContent=titles[name] || "Overview";
   notice("");
   if(name==="inventory") loadInventory();
@@ -32,6 +32,7 @@ function setView(name) {
   if(name==="returns") void loadReturns();
   if(name==="support") void loadSupportInbox();
   if(name==="content") void loadStorefrontEditor();
+  if(name==="circle") void loadCircleSettings();
   if(name==="finance") void loadFinance();
   if(name==="activity") loadActivity();
   if(name==="newsletter") loadNewsletter();
@@ -472,6 +473,56 @@ async function openSupportTicket(id,offset) {
 }
 $("#supportStatus").addEventListener("change",()=>void loadSupportInbox());
 
+const circleForm=$("#circleSettings"),circleRows=$("#circleTierRows"),circleFeedback=$("#circleFeedback");
+const circleAdd=$("#circleAddTier");
+function addCircleTier(tier={}){
+  const row=document.createElement("fieldset");
+  row.className="circle-tier-fields form-grid";
+  row.innerHTML='<legend>Membership tier</legend><label>Tier name<input name="tierName" maxlength="40" minlength="2" required></label>'+
+    '<label>Lifetime points required<input name="minimumPoints" type="number" min="0" max="1000000000" required></label>'+
+    '<label class="form-wide">Customer benefits<textarea name="benefits" maxlength="500"></textarea></label>'+
+    '<button type="button" class="row-action">Remove tier</button>';
+  row.querySelector('[name="tierName"]').value=tier.name??"";
+  row.querySelector('[name="minimumPoints"]').value=tier.minimumPoints??(circleRows.children.length? "":"0");
+  row.querySelector('[name="benefits"]').value=tier.benefits??"";
+  row.querySelector("button").onclick=()=>{row.remove();circleAdd.disabled=false;};
+  circleRows.append(row);
+  circleAdd.disabled=circleRows.children.length>=5;
+  return row;
+}
+async function loadCircleSettings(){
+  circleForm.hidden=true;
+  circleFeedback.textContent="Loading membership settings…";
+  try{
+    const settings=await api("/admin/circle");
+    circleRows.replaceChildren();
+    circleAdd.disabled=false;
+    settings.tiers.forEach(addCircleTier);
+    circleForm.dataset.revision=settings.revision;
+    circleForm.hidden=false;
+    circleFeedback.textContent="";
+  }catch(error){circleFeedback.textContent=error.message;}
+}
+circleAdd.onclick=()=>addCircleTier().querySelector("input").focus();
+circleForm.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const button=circleForm.querySelector('button[type="submit"]');
+  const tiers=Array.from(circleRows.children,row=>({
+    name:row.querySelector('[name="tierName"]').value,
+    minimumPoints:Number(row.querySelector('[name="minimumPoints"]').value),
+    benefits:row.querySelector('[name="benefits"]').value,
+  }));
+  button.disabled=true;
+  try{
+    const updated=await api("/admin/circle",{method:"PATCH",body:JSON.stringify({
+      tiers,revision:Number(circleForm.dataset.revision),
+    })});
+    circleForm.dataset.revision=updated.revision;
+    circleFeedback.textContent="Membership tiers saved.";
+  }catch(error){circleFeedback.textContent=error.message;}
+  finally{button.disabled=false;}
+});
+
 const copyForm=$("#storefrontCopy"), copyFeedback=$("#copyFeedback");
 async function loadStorefrontEditor() {
   copyForm.hidden=true;
@@ -683,6 +734,7 @@ async function loadActivity() {
 async function enterAdmin(admin) {
   state.admin=admin; $("#adminEmail").textContent=admin.email; $("#adminRole").textContent=admin.role.toUpperCase();
   $('[data-view="support"]').hidden=!["owner","manager","support"].includes(admin.role);
+  $('[data-view="circle"]').hidden=admin.role!=="owner";
   $('[data-view="content"]').hidden=!["owner","manager"].includes(admin.role);
   $('[data-view="finance"]').hidden=!["owner","manager"].includes(admin.role);
   showLogin(false); setView("overview");
