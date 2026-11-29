@@ -61,3 +61,9 @@ th, .login-brand small, .login-foot { color: var(--muted); }
   .mobile-card-table button, .mobile-card-table input { min-height: 44px; }
   .mobile-card-table .stock-adjust { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 }
+#editProductVariants{display:grid;gap:.75rem}
+#editProductVariants details{border-bottom:1px solid currentColor;padding:.35rem 0}
+#editProductVariants summary{cursor:pointer;padding:.65rem 0}
+#editProductVariants .form-grid{padding:.5rem 0}
+#editProductVariants img{object-fit:cover;vertical-align:middle}
+#editProductVariants select{max-width:100%}

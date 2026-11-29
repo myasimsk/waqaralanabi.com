@@ -695,10 +695,36 @@ let WA_DATABASE_PREVIEW=false;
 const WA_API_BASE=window.WA_API_BASE||((location.hostname==="localhost"||location.hostname==="127.0.0.1")?"http://127.0.0.1:4000":"/api");
 const colourHex={"Black":"#111111","Burgundy":"#741F2B","White":"#F7F7F2","Beige":"#DCC9A8","Cream":"#F1E6D2","Chocolate Brown":"#4A2C20","Chocolate":"#4A2C20","Taupe":"#A89A88","Charcoal":"#55514E","Brown":"#49352C","Olive Green":"#4B5135"};
 async function loadStorefrontCopy(){
+ if($("#storefrontAnnouncement").dataset.loaded)return;
  try{
   const response=await fetch(WA_API_BASE+"/storefront/content");
   if(!response.ok)return;
   const {content}=await response.json();
+  if($("#storefrontAnnouncement").dataset.loaded)return;
+  $("#storefrontAnnouncement").dataset.loaded="true";
+  const editorial=content?.editorial||{};
+  const hero=$(".hero-image");
+  if(editorial.heroPhoto){
+   const image=new Image();
+   image.onload=()=>{hero.style.backgroundImage='url("'+image.src+'")';};
+   image.src=WA_API_BASE+"/catalog/photos/"+encodeURIComponent(editorial.heroPhoto);
+  }
+  if(editorial.story)$("#story p").textContent=editorial.story;
+  if(editorial.footer)$(".footer-bottom small").textContent=editorial.footer;
+  if(editorial.collection)$(".storefront-shop-button").dataset.filter=editorial.collection;
+  if(editorial.social&&editorial.social.startsWith("https://"))$(".footer-social-link").href=editorial.social;
+  if(editorial.contact){
+    const link=document.createElement("a");link.textContent=editorial.contact;link.href="mailto:"+editorial.contact;
+    $(".footer-brand-column").append(link);
+  }
+  if(editorial.banner){
+    const banner=document.createElement("p");banner.className="editorial-banner";banner.textContent=editorial.banner;
+    $(".storefront-categories").before(banner);
+  }
+  for(const faq of editorial.faqs||[]){
+    const item=document.createElement("details"),question=document.createElement("summary"),answer=document.createElement("p");
+    question.textContent=faq.question;answer.textContent=faq.answer;item.append(question,answer);$(".wa-faq-list").append(item);
+  }
   if(typeof content?.announcement==="string")$("#storefrontAnnouncement").firstChild.nodeValue=content.announcement+" ";
   for(const [id,field] of [["storefrontHeroFirst","firstLine"],
    ["storefrontHeroSecond","secondLine"],["storefrontHeroAccent","accent"]]){

@@ -310,3 +310,5 @@ html[data-theme="dark"] #shop .product-total,
 html[data-theme="dark"] .site-footer .footer-brand-lockup .brand-name {
   color: #f5f0e6 !important;
 }
+.editorial-banner{text-align:center;padding:1rem clamp(1rem,5vw,4rem);font-weight:600;overflow-wrap:anywhere}
+.footer-brand-column>a,.wa-faq-list p{overflow-wrap:anywhere}

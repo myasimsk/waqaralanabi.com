@@ -120,14 +120,67 @@ function loadEditableProductFields(form,product){
   for(const key of ["fabric","gsm","fit","model","care","sizeGuide"])form.elements[key].value=product.specifications?.[key]??"";
   const list=$("#editProductVariants");
   const rows=inventoryCache.filter(row=>row.product_id===product.product_id&&row.variant_id);
-  list.replaceChildren(...rows.map(row=>{
-    const button=document.createElement("button");
-    button.type="button";
-    button.className="row-action";
-    button.textContent="Edit "+row.colour+" · "+row.size;
-    button.onclick=()=>openVariantEditor(row);
-    return button;
-  }));
+  list.replaceChildren();
+  const records=[];
+  const scopes=[];
+  for (const variant of rows) {
+    const section=document.createElement("details");
+    const title=document.createElement("summary");
+    title.textContent=variant.colour+" · "+variant.size+" · "+variant.sku;
+    section.append(title);
+    const fields=document.createElement("div");
+    fields.className="form-grid";
+    function field(labelText,value,attrs,options){
+      const label=document.createElement("label");
+      label.textContent=labelText;
+      const input=document.createElement(options?"select":"input");
+      if(options)input.replaceChildren(...options.map(x=>new Option(x,x)));
+      Object.assign(input,attrs);
+      input.value=value;
+      label.append(input);
+      fields.append(label);
+      return input;
+    }
+    const sku=field("SKU",variant.sku,{minLength:3,maxLength:80,required:true});
+    const colour=field("Colour",variant.colour,{minLength:2,maxLength:60,required:true});
+    const size=field("Size",variant.size,{},["S","M","L","XL"]);
+    const stock=field("Stock on hand",variant.stock_on_hand,{type:"number",min:variant.reserved_quantity,max:1000000,required:true});
+    const currency={type:"number",min:0,max:1000000,step:"0.01"};
+    const price=field("Selling price (PKR)",variant.variant_price_minor==null?"":Number(variant.variant_price_minor)/100,{...currency,placeholder:"Use product price"});
+    const cost=field("Unit cost (PKR)",variant.cost_minor==null?"":Number(variant.cost_minor)/100,currency);
+    const read=()=>({id:variant.variant_id,revision:variant.variant_revision,sku:sku.value.trim(),colour:colour.value.trim(),
+      size:size.value,stockOnHand:stock.valueAsNumber,priceMinor:optionalMinor(price.value),costMinor:optionalMinor(cost.value)});
+    records.push({read,original:JSON.stringify(read())});
+    section.append(fields);
+    list.append(section);
+  }
+  const photos=product.uploaded_photos||[];
+  for(const photo of photos){
+    const label=document.createElement("label");
+    const thumb=document.createElement("img");
+    thumb.src=API+"/admin/inventory/products/"+product.product_id+"/photos/"+photo.id;
+    thumb.width=48;thumb.height=60;thumb.alt="";thumb.loading="lazy";
+    label.append(thumb,document.createTextNode(" Gallery for "+photo.alt_text));
+    const select=document.createElement("select");
+    const original=photo.variant_id?"v:"+photo.variant_id:photo.colour?"c:"+photo.colour:"";
+    function refresh(){
+      const selected=select.options.length?select.value:original;
+      const variants=records.map(item=>item.read());
+      const colours=new Set(variants.map(v=>v.colour).filter(Boolean));
+      if(selected.startsWith("c:"))colours.add(selected.slice(2));
+      select.replaceChildren(new Option("General gallery",""),...[...colours].map(c=>new Option(c+" · all sizes","c:"+c)),
+        ...variants.map(v=>new Option(v.colour+" · "+v.size,"v:"+v.id)));
+      select.value=selected;
+    }
+    refresh();
+    select.onfocus=refresh;
+    scopes.push(()=>select.value===original?[]:[{id:photo.id,expectedColour:photo.colour,expectedVariant:photo.variant_id,
+      colour:select.value.startsWith("c:")?select.value.slice(2):null,variantId:select.value.startsWith("v:")?select.value.slice(2):null}]);
+    label.append(select);
+    list.append(label);
+  }
+  form.readVariantChanges=()=>({variants:records.map(({read,original})=>({row:read(),original})).filter(({row,original})=>JSON.stringify(row)!==original).map(({row})=>row),
+    assignments:scopes.flatMap(read=>read())});
 }
 const newProductForm=$("#productForm");
 const newVariantRows=$("#newVariantRows");
@@ -296,7 +349,7 @@ newProductForm.addEventListener("submit",async event=>{
   }catch(error){notice(error.message);}
   finally{button.disabled=false;}
 });
-$("#editProductForm").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,v=new FormData(f),b=f.querySelector("button[type=submit]");b.disabled=true;try{await api("/admin/inventory/products/"+encodeURIComponent(v.get("productId")),{method:"PATCH",body:JSON.stringify({name:String(v.get("name")).trim(),slug:String(v.get("slug")).trim(),description:String(v.get("description")||"").trim(),category:v.get("category"),priceMinor:Math.round(Number(v.get("price"))*100),currency:"PKR",imageUrls:String(v.get("imageUrls")||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean),isActive:v.get("isActive")==="on",specifications:readSpecifications(v)})});f.hidden=true;notice("Product details updated.");await loadInventory();}catch(err){notice(err.message);}finally{b.disabled=false;}});
+$("#editProductForm").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,v=new FormData(f),b=f.querySelector("button[type=submit]");b.disabled=true;try{await api("/admin/inventory/products/"+encodeURIComponent(v.get("productId")),{method:"PATCH",body:JSON.stringify({...f.readVariantChanges(),name:String(v.get("name")).trim(),slug:String(v.get("slug")).trim(),description:String(v.get("description")||"").trim(),category:v.get("category"),priceMinor:Math.round(Number(v.get("price"))*100),currency:"PKR",imageUrls:String(v.get("imageUrls")||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean),isActive:v.get("isActive")==="on",specifications:readSpecifications(v)})});f.hidden=true;notice("Product details updated.");await loadInventory();}catch(err){notice(err.message);}finally{b.disabled=false;}});
 $("#cancelProductEdit").addEventListener("click",()=>{$("#editProductForm").hidden=true;});
 $("#editVariantForm").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,v=new FormData(f),b=f.querySelector("button[type=submit]");b.disabled=true;try{await api("/admin/inventory/variants/"+encodeURIComponent(v.get("variantId")),{method:"PATCH",body:JSON.stringify({sku:String(v.get("sku")).trim(),colour:String(v.get("colour")).trim(),size:v.get("size"),lowStockThreshold:Number(v.get("lowStockThreshold")),isActive:v.get("isActive")==="on",priceMinor:optionalMinor(v.get("variantPrice")),costMinor:optionalMinor(v.get("cost")),stockOnHand:Number(v.get("stockOnHand")),expectedStockOnHand:Number(f.dataset.expectedStock)})});f.hidden=true;notice("Variant details and stock saved.");await loadInventory();}catch(err){notice(err.message);}finally{b.disabled=false;}});
 $("#cancelVariantEdit").addEventListener("click",()=>{$("#editVariantForm").hidden=true;});
@@ -682,7 +735,14 @@ async function loadStorefrontEditor() {
   copyForm.hidden=true;
   copyFeedback.textContent="Loading the published copy…";
   try{
-    const {content}=await api("/storefront/content");
+    const [{content},{products}]=await Promise.all([api("/admin/storefront/content"),api("/catalog")]);
+    const data=content.editorial||{};
+    copyForm.elements.heroPhoto.replaceChildren(new Option("Original campaign artwork",""),...products.flatMap(product=>
+      product.uploaded_photos.map(photo=>new Option(product.name+" · "+photo.alt_text,photo.id))));
+    for(const key of ["story","footer","social","contact","banner","heroPhoto","collection"])copyForm.elements[key].value=data[key]||(key==="collection"?"All":"");
+    for(const key of ["privacy","terms"])copyForm.elements[key].value=content.policyDrafts?.[key]||"";
+    $("#editorFaqs").replaceChildren();
+    (data.faqs||[]).forEach(addFaq);
     if(state.currentView!=="content")return;
     for(const key of ["announcement","firstLine","secondLine","accent"])copyForm.elements[key].value=content[key];
     copyForm.dataset.revisedAt=content.revisedAt;
@@ -690,14 +750,28 @@ async function loadStorefrontEditor() {
     copyFeedback.textContent="";
   }catch(error){copyFeedback.textContent=error.message;}
 }
+function addFaq(entry={}){
+  const parent=$("#editorFaqs");
+  if(parent.children.length>=12)return;
+  const row=document.createElement("div");
+  row.innerHTML='<label>Question<input required minlength="2" maxlength="160"></label><label>Answer<textarea required minlength="2" maxlength="800"></textarea></label><button type="button" class="row-action">Remove question</button>';
+  row.querySelector("input").value=entry.question||"";
+  row.querySelector("textarea").value=entry.answer||"";
+  row.querySelector("button").onclick=()=>row.remove();
+  parent.append(row);
+}
+$("#addEditorialFaq").onclick=()=>addFaq();
 copyForm.addEventListener("submit",async event=>{
   event.preventDefault();
-  const button=$("button",copyForm);
+  const button=copyForm.querySelector('[type="submit"]');
   button.disabled=true;
   try{
     const fields=Object.fromEntries(new FormData(copyForm));
     const {content}=await api("/admin/storefront/content",{method:"PATCH",
-      body:JSON.stringify({...fields,revisedAt:copyForm.dataset.revisedAt}),
+      body:JSON.stringify({...fields,editorial:{story:fields.story,footer:fields.footer,contact:fields.contact,social:fields.social,
+        banner:fields.banner,collection:fields.collection,heroPhoto:fields.heroPhoto||null,
+        faqs:[...$("#editorFaqs").children].map(row=>({question:row.querySelector("input").value,answer:row.querySelector("textarea").value}))},
+        policyDrafts:{privacy:fields.privacy,terms:fields.terms},revisedAt:copyForm.dataset.revisedAt}),
     });
     copyForm.dataset.revisedAt=content.revisedAt;
     copyFeedback.textContent="Published to the preview storefront.";

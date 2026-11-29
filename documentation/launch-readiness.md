@@ -24,3 +24,6 @@ The owner deferred R2 activation and new infrastructure spending to the official
 The Control Room milestone adds owner-managed staff access, date-range finance CSV and mobile record cards. Manufacturing costs are captured on new orders and historical missing costs remain visible. Configurable delivery rates, discount redemption, broader content editing, official email and payment integration, final policies and full hosted acceptance remain open.
 
 Control Room release `57954d4` is live on preview. Hosted owner staff listing, finance totals and the CSV download completed. Chromium fixture tests covered 320, 375, 390, 430, 768, 1024, 1280, 1440 and 1920 px for storefront, WA Circle sign-in, admin record layouts and checkout recovery. Gallery checks passed at 320, 768 and 1440 px. Eight PostgreSQL integration tests, TypeScript, the build and GitHub Actions passed. The browser checks used emulation. Physical-device testing and a full signed-in WA Circle matrix remain open.
+
+### Product editor and editorial controls · 29 November
+Eight isolated PostgreSQL integration tests passed, including multi-field editing, gallery reassignment, rollback, stale writes, private drafts and published content. Chromium fixture tests exercised the expanded product editor at the nine requested widths. Device hardware and hosted editing still require separate verification.

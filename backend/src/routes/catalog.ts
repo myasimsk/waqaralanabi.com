@@ -38,6 +38,18 @@ const variantSchema = z.object({
   costMinor: variantMoney.optional(),
   lowStockThreshold: z.number().int().min(0).max(100_000).default(3),
 });
+const variantEdit = variantSchema.pick({sku:true,colour:true,size:true,stockOnHand:true}).extend({
+  id:z.uuid(), revision:z.string().regex(/^\d+$/), priceMinor:variantMoney, costMinor:variantMoney,
+});
+const photoAssignment = z.object({
+  id:z.uuid(), expectedColour:z.string().nullable(), expectedVariant:z.uuid().nullable(),
+  colour:z.string().trim().min(2).max(60).nullable(), variantId:z.uuid().nullable(),
+});
+const productEdit = productSchema.extend({
+  variants:z.array(variantEdit).max(80).default([]),
+  assignments:z.array(photoAssignment).max(80).default([]),
+});
+class EditConflict extends Error {}
 const stockSchema = z.object({
   stockOnHand: z.number().int().min(0).max(1_000_000),
   reason: z.string().trim().min(5).max(500),
@@ -102,7 +114,7 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
     if (!admin) return;
     const result = await db.query(
       `SELECT p.id AS product_id, p.name, p.slug, p.description, p.specifications, p.category, p.price_minor, p.currency, p.image_url, p.image_urls, p.is_active AS product_active,
-              ${catalogPhotos}, v.id AS variant_id, v.price_minor AS variant_price_minor, CASE WHEN $1 THEN v.cost_minor END AS cost_minor, v.sku, v.colour, v.size, v.stock_on_hand, v.reserved_quantity,
+              ${catalogPhotos}, v.id AS variant_id, v.xmin::text AS variant_revision, v.price_minor AS variant_price_minor, CASE WHEN $1 THEN v.cost_minor END AS cost_minor, v.sku, v.colour, v.size, v.stock_on_hand, v.reserved_quantity,
               (v.stock_on_hand - v.reserved_quantity) AS available_quantity,
               v.low_stock_threshold, v.is_active AS variant_active,
               (v.stock_on_hand - v.reserved_quantity) <= v.low_stock_threshold AS low_stock
@@ -169,11 +181,39 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
     const admin = await managerOnly(request, reply);
     if (!admin) return;
     const id = idSchema.safeParse(request.params.productId);
-    const parsed = productSchema.safeParse(request.body);
+    const parsed = productEdit.safeParse(request.body);
     if (!id.success || !parsed.success) return reply.code(400).send({ error: "INVALID_PRODUCT", details: parsed.success ? undefined : parsed.error.flatten() });
     const p = parsed.data;
+    const client = await db.connect();
     try {
-      const result = await db.query(
+      await client.query("BEGIN");
+      for (const row of [...p.variants].sort((a,b)=>a.id.localeCompare(b.id))) {
+        const changed = await client.query(
+          `UPDATE product_variants SET sku=$3,colour=$4,size=$5,stock_on_hand=$6,price_minor=$7,cost_minor=$8,updated_at=now()
+           WHERE id=$1 AND product_id=$2 AND xmin::text=$9 AND $6>=reserved_quantity
+           AND (reserved_quantity=0 OR (colour=$4 AND size=$5)) RETURNING id`,
+          [row.id,id.data,row.sku,row.colour,row.size,row.stockOnHand,row.priceMinor,row.costMinor,row.revision]);
+        if (!changed.rowCount) throw new EditConflict(row.sku+" changed or has reserved units. Reopen the product to review current inventory.");
+      }
+      for (const photo of [...p.assignments].sort((a,b)=>a.id.localeCompare(b.id))) {
+        const assigned = await client.query(
+          `UPDATE catalog_photos SET variant_id=$3, colour=CASE WHEN $3::uuid IS NULL THEN $4
+             ELSE (SELECT colour FROM product_variants WHERE id=$3) END
+           WHERE id=$1 AND product_id=$2 AND colour IS NOT DISTINCT FROM $5
+           AND variant_id IS NOT DISTINCT FROM $6::uuid
+           AND ($3::uuid IS NULL OR EXISTS(SELECT 1 FROM product_variants WHERE id=$3 AND product_id=$2))
+           AND ($3::uuid IS NOT NULL OR $4::text IS NULL OR EXISTS(SELECT 1 FROM product_variants WHERE product_id=$2 AND colour=$4))`,
+          [photo.id,id.data,photo.variantId,photo.colour,photo.expectedColour,photo.expectedVariant]);
+        if (!assigned.rowCount) throw new EditConflict("Check the photo assignment and reopen the product if another editor changed it.");
+      }
+      if (p.variants.length) {
+        await client.query(`UPDATE catalog_photos f SET colour=v.colour FROM product_variants v
+          WHERE f.product_id=$1 AND f.variant_id=v.id AND f.colour IS DISTINCT FROM v.colour`,[id.data]);
+        const orphan=await client.query(`SELECT colour FROM catalog_photos f WHERE product_id=$1 AND colour IS NOT NULL
+          AND NOT EXISTS(SELECT 1 FROM product_variants v WHERE v.product_id=$1 AND v.colour=f.colour) LIMIT 1`,[id.data]);
+        if (orphan.rowCount) throw new EditConflict("Reassign photographs for "+orphan.rows[0].colour+" before removing its last variant.");
+      }
+      const result = await client.query(
         `UPDATE catalog_products
             SET name=$1, slug=$2, description=$3, category=$4, price_minor=$5,
                 currency=$6, image_url=$7, image_urls=$8, is_active=$9, specifications=COALESCE($11::jsonb,specifications), updated_at=now()
@@ -181,14 +221,23 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
           RETURNING id, name, slug, description, category, price_minor, currency, image_url, image_urls, is_active`,
         [p.name,p.slug,p.description,p.category,p.priceMinor,p.currency.toUpperCase(),p.imageUrls[0] ?? p.imageUrl ?? null,p.imageUrls,p.isActive,id.data,p.specifications?JSON.stringify(p.specifications):null],
       );
-      if (!result.rowCount) return reply.code(404).send({ error: "PRODUCT_NOT_FOUND" });
+      if (!result.rowCount) {
+        await client.query("ROLLBACK");
+        return reply.code(404).send({ error:"PRODUCT_NOT_FOUND" });
+      }
+      await client.query(`INSERT INTO admin_audit_logs(admin_user_id,action,entity_type,entity_id,reason,metadata)
+        VALUES ($1,'catalog.product_edited','product',$2,'Product editor saved',$3)`,
+        [admin.id,id.data,JSON.stringify({variantIds:p.variants.map(row=>row.id),photoIds:p.assignments.map(row=>row.id)})]);
+      await client.query("COMMIT");
       return { product: result.rows[0] };
     } catch (error) {
+      await client.query("ROLLBACK");
+      if (error instanceof EditConflict) return reply.code(409).send({message:error.message});
       if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
-        return reply.code(409).send({ error: "PRODUCT_SLUG_EXISTS", message: "A product with this slug already exists." });
+        return reply.code(409).send({ error: "PRODUCT_SLUG_EXISTS", message: "The slug, SKU or colour and size combination is already in use." });
       }
       throw error;
-    }
+    } finally { client.release(); }
   });
 
   app.post<{ Params: { productId: string } }>("/products/:productId/variants", async (request, reply) => {
@@ -200,10 +249,10 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
     const v = parsed.data;
     try {
       const result = await db.query(
-        `INSERT INTO product_variants (product_id, sku, colour, size, stock_on_hand, low_stock_threshold)
-         VALUES ($1,$2,$3,$4,$5,$6)
+        `INSERT INTO product_variants (product_id, sku, colour, size, stock_on_hand, low_stock_threshold,price_minor,cost_minor)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
          RETURNING id, product_id, sku, colour, size, stock_on_hand, reserved_quantity, low_stock_threshold`,
-        [id.data,v.sku,v.colour,v.size,v.stockOnHand,v.lowStockThreshold],
+        [id.data,v.sku,v.colour,v.size,v.stockOnHand,v.lowStockThreshold,v.priceMinor??null,v.costMinor??null],
       );
       return reply.code(201).send({ variant: result.rows[0] });
     } catch (error) {

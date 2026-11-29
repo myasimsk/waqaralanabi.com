@@ -1353,3 +1353,6 @@ The isolated restore can now verify every referenced catalogue original by check
 - Owners can create, change roles, disable, reactivate and reset passwords for non-owner staff. Updates revoke staff sessions and are audited. Catalogue costs remain restricted to owners and managers.
 - Phones use a workspace selector and labelled record cards in Inventory, Orders, Customers and Finance. Larger screens retain the sidebar and tables.
 - Delivery, returns, privacy and terms drafts are in business-policy-drafts.md. The preview retains free standard delivery across Pakistan. Configurable delivery pricing, discount redemption, additional profitability reporting and final policy publication remain open.
+
+### Product editing and editorial management · 29 November
+The product editor saves changed SKU, colour, size, price, cost, stock and photo assignments in one database transaction. Conflicts roll back the entire edit. The content editor supports campaign photos from published products, collection links, banners, additional shopping questions, story, footer, social and contact details. Privacy and terms drafts are restricted to editors.

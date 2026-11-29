@@ -102,7 +102,7 @@
 <details><summary>Product recommendations</summary><p>Choose up to six pieces per group. Published pieces appear on the product page.</p>
 <fieldset><legend>Complete the Look</legend><div data-recommendations="completeLook"></div></fieldset>
 <fieldset><legend>Related products</legend><div data-recommendations="related"></div></fieldset></details>
-</div></fieldset><div id="editProductVariants"></div><button class="primary-button" type="submit">Save product changes</button></form>
+</div></fieldset><h4>Variants and photo galleries</h4><p>Open a size to edit it. Save product changes to apply your edits together.</p><div id="editProductVariants"></div><button class="primary-button" type="submit">Save product changes</button></form>
 <form class="panel inventory-form" id="productPhotoForm" hidden>
   <h3>Product photos</h3>
   <p>Upload JPEG, PNG or WebP photos up to 1 MB each. The first upload appears first in the catalogue gallery.</p>
@@ -185,12 +185,21 @@
     <section class="view" id="view-content">
       <div class="panel">
         <h2>Storefront copy</h2>
-        <p>Edit the announcement and homepage headline for the preview.</p>
+        <p>Manage the homepage, shopping help and footer. Legal drafts are visible only to editors.</p>
         <form id="storefrontCopy" class="return-request inventory-form" hidden>
           <label>Announcement <input name="announcement" minlength="3" maxlength="80" required></label>
           <label>Headline first line <input name="firstLine" minlength="2" maxlength="22" required></label>
           <label>Headline second line <input name="secondLine" minlength="2" maxlength="18" required></label>
           <label>Italic ending <input name="accent" minlength="2" maxlength="14" required></label>
+          <label>Homepage photograph<select name="heroPhoto"><option value="">Original campaign artwork</option></select></label>
+          <label>Homepage shop button collection<select name="collection"><option>All</option><option>Men</option><option>Women</option><option>Unisex</option></select></label>
+          <label>Promotional banner<input name="banner" maxlength="140"></label>
+          <label>Our story<textarea name="story" maxlength="900"></textarea></label>
+          <label>Footer signature<input name="footer" maxlength="150"></label>
+          <label>Customer contact email<input type="email" name="contact"></label>
+          <label>Social profile URL<input type="url" name="social" placeholder="https://"></label>
+          <fieldset><legend>Additional shopping questions</legend><div id="editorFaqs"></div><button type="button" id="addEditorialFaq">Add a question</button></fieldset>
+          <details><summary>Private policy drafts</summary><label>Privacy policy<textarea name="privacy" maxlength="12000" rows="6"></textarea></label><label>Terms of service<textarea name="terms" maxlength="12000" rows="6"></textarea></label></details>
           <button class="primary-button" type="submit">Publish to preview</button>
         </form>
         <p id="copyFeedback" role="status"></p>
@@ -248,6 +257,6 @@
     <p class="login-feedback" id="loginFeedback" aria-live="polite"></p><small class="login-foot">WAQAR AL ANABI · PEOPLE NOT TRENDS</small>
   </form>
 </section>
-<script src="admin.js?v=finance-mobile-1"></script>
+<script src="admin.js?v=product-batch-2"></script>
 </body>
 </html>

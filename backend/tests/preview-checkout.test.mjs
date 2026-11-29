@@ -299,18 +299,42 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal((await createProduct({ ...newProduct, slug: "duplicate-sku-test" })).statusCode, 409);
       assert.equal((await db.query("SELECT id FROM catalog_products WHERE slug='duplicate-sku-test'")).rowCount, 0);
 
+      {
+      const inventory=(await app.inject({remoteAddress:"192.0.2.103",url:"/admin/inventory",cookies:adminCookies})).json().inventory;
+      const variant=inventory.find(row=>row.variant_id===otherSize.id);
+      const batchPayload={...newProduct, variants:[{id:variant.variant_id,revision:variant.variant_revision,
+        colour:"Cinnamon",size:"L",sku:"QA-CIN-L",stockOnHand:14,priceMinor:12345,costMinor:4567}],
+        assignments:[{id:draftPhotoId,expectedColour:"Black",expectedVariant:null,colour:null,variantId:variant.variant_id}]};
+      const bulkEdit=body=>app.inject({remoteAddress:"192.0.2.103",method:"PATCH",url:"/admin/inventory/products/"+publishedProduct.id,cookies:adminCookies,payload:body});
+      const rejected=await bulkEdit({...batchPayload,assignments:[{...batchPayload.assignments[0],expectedColour:"Missing"}]});
+      assert.equal(rejected.statusCode,409,rejected.body);
+      const photoBefore=(await db.query("SELECT colour,variant_id FROM catalog_photos WHERE id=$1",[draftPhotoId])).rows[0];
+      Object.assign(batchPayload.assignments[0],{expectedColour:photoBefore.colour,expectedVariant:photoBefore.variant_id});
+      const saved=await bulkEdit(batchPayload);
+      assert.equal(saved.statusCode,200,saved.body);
+      assert.equal((await bulkEdit(batchPayload)).statusCode,409);
+      assert.deepEqual((await db.query("SELECT sku,colour,stock_on_hand,price_minor,cost_minor FROM product_variants WHERE id=$1",[variant.variant_id])).rows[0],
+        {sku:"QA-CIN-L",colour:"Cinnamon",stock_on_hand:14,price_minor:"12345",cost_minor:"4567"});
+      assert.deepEqual((await db.query("SELECT colour,variant_id FROM catalog_photos WHERE id=$1",[draftPhotoId])).rows[0],
+        {colour:"Cinnamon",variant_id:variant.variant_id});
+
+      }
       const copy = (await app.inject("/storefront/content")).json().content;
       assert.equal(copy.firstLine, "Not made");
-      const updateCopy = (cookies, payload) => app.inject({
+      const updateCopy = (cookies, payload) => app.inject({remoteAddress:"192.0.2.103",
         method: "PATCH", url: "/admin/storefront/content", cookies, payload,
       });
-      const proposedCopy = { ...copy, firstLine: "Preview headline" };
+      const proposedCopy = { ...copy, firstLine: "Preview headline",editorial:{story:"Our preview story",footer:"",contact:"",social:"",banner:"",collection:"All",heroPhoto:null,faqs:[]},policyDrafts:{privacy:"Private draft",terms:"Pending review"} };
       assert.equal((await updateCopy(customerCookies, proposedCopy)).statusCode, 401);
       assert.equal((await updateCopy(adminCookies, { ...proposedCopy, accent: "a".repeat(15) })).statusCode, 400);
       const published = await updateCopy(adminCookies, proposedCopy);
       assert.equal(published.statusCode, 200, published.body);
       assert.equal((await app.inject("/storefront/content")).json().content.firstLine, proposedCopy.firstLine);
       assert.equal((await updateCopy(adminCookies, proposedCopy)).statusCode, 409);
+      const publicCopy=(await app.inject("/storefront/content")).json().content;
+      assert.equal(publicCopy.editorial.story,"Our preview story");
+      assert.equal(publicCopy.policyDrafts,undefined);
+      assert.equal((await app.inject({remoteAddress:"192.0.2.103",url:"/admin/storefront/content",cookies:adminCookies})).json().content.policyDrafts.privacy,"Private draft");
 
       const support = (method, url, cookies, payload) => app.inject({ method, url, cookies, payload });
       const newTicket = { subject: "Synthetic order question", body: "Can you check my order?" };

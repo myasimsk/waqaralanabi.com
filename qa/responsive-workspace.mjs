@@ -12,7 +12,7 @@ const replies={
   "/api/admin/orders":{orders:[],pagination:{total:0}},
   "/api/admin/customers":{customers:[{id:"customer",full_name:"Synthetic Customer",email:"customer@example.test",status:"active"}],pagination:{total:1}},
   "/api/admin/overview":{orders:{},revenue:{},inventory:{}},
-  "/api/admin/inventory":{inventory:[{product_id:"qa-product",variant_id:"qa-variant",name:"QA Premium Tee",sku:"QA-TEE-BURGUNDY-M",category:"Unisex",colour:"Burgundy",size:"M",product_active:true,variant_active:true,stock_on_hand:30,reserved_quantity:2,available_quantity:28,low_stock_threshold:4}]},
+  "/api/admin/inventory":{inventory:[{product_id:"qa-product",variant_id:"qa-variant",name:"QA Premium Tee",slug:"qa-premium-tee",variant_revision:"1",sku:"QA-TEE-BURGUNDY-M",category:"Unisex",colour:"Burgundy",size:"M",product_active:true,variant_active:true,stock_on_hand:30,reserved_quantity:2,available_quantity:28,low_stock_threshold:4}]},
   "/api/admin/finance":{summary:{paid:"10000",known_item_cost:"3000",cash_after_known_costs:"6500",units_without_cost:"1"},expenses:[{id:"test-expense",expense_date:"2026-11-29",category:"shipping",description:"Synthetic courier expense",amount_minor:"500"}]},
   "/api/admin/staff":{staff:[{...owner,is_active:true}]},
 };
@@ -54,6 +54,12 @@ try {
         const first=page.getByRole("spinbutton",{name:"New total stock quantity"}).first();
         assert.equal(await first.inputValue(),"30");
         if(width<=720)assert.ok((await first.boundingBox()).width<=width);
+        await page.getByRole("button",{name:"Edit product",exact:true}).click();
+        await page.locator("#editProductVariants summary").click();
+        await page.locator("#editProductVariants").getByLabel("Unit cost (PKR)").fill("1500.50");
+        const changes=await page.locator("#editProductForm").evaluate(form=>form.readVariantChanges());
+        assert.equal(changes.variants[0].costMinor,150050);
+        await fit("Bulk variant editor");
       }
     }
     assert.deepEqual(errors,[],`Runtime errors at ${width}px`);

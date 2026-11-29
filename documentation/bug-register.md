@@ -21,3 +21,5 @@ Inventory's numeric inputs used locale formatting, which could blank counts of 1
 - The store’s exchange FAQ promised a doorstep swap while approved replacements require receipt and inspection. The FAQ now follows the active workflow.
 - Staff outside the owner and manager roles no longer receive catalogue cost figures through the inventory response.
 - Small Control Room screens now present key tables as labelled cards so stock controls and record actions can be reached vertically.
+
+The add-variant API accepted price and manufacturing cost but discarded both. The insert now persists the supplied values. Bulk editing checks the inventory row revision and prevents renaming reserved colours and sizes.
