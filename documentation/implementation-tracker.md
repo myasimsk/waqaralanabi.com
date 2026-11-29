@@ -1340,3 +1340,5 @@ The recovery rehearsal in backend/tests/recovery creates two temporary local dat
 ## Product image delivery
 
 Published product photos can serve optimised WebP thumbnails and card images. The full original is available in the zoom viewer. Migration 028 stores reusable renditions and invalidates them when a photo is replaced. Each public read checks current publication before honouring a conditional request. Admin photo and customer evidence routes retain private access. The Add Product photo queue can assign a photo to one generated colour and size before saving. Production object storage and provider backup configuration remain outstanding.
+
+Saved bag reconciliation now preserves published product identity across inventory refreshes. The preview Render blueprint explicitly selects storefront-preview. Regression checks run with node --test qa/bag-identity.test.mjs.

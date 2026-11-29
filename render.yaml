@@ -3,6 +3,7 @@ services:
     name: waqar-al-anabi-preview-api
     runtime: node
     plan: free
+    branch: storefront-preview
     rootDir: backend
     buildCommand: npm ci --include=dev --no-audit --no-fund && npm run typecheck && npm run build
     startCommand: npm start

@@ -13,3 +13,5 @@ The evidence and original order identifiers for earlier checkout, accessibility 
 | --- | --- | --- | --- |
 | High | Fractional PKR prices displayed as rounded rupees while checkout used the exact minor-unit price. | Display up to two decimal places consistently across the storefront and checkout. | Nine Chromium widths, including a lost-response retry and a simulated wallet payment. |
 | Medium | Bag controls allowed quantities above the API limit. | Limit new bag entries to ten units per variant and twenty distinct options. Older oversized bags receive an actionable message. | Chromium verified the quantity limit and decreasing the count at 390 px. |
+
+A catalogue refresh could replace a saved product with a different product bearing the same name. Checkout now preserves published product IDs. Legacy numeric items migrate only when the name identifies exactly one published product. Two regression cases cover duplicates, removal and legacy migration.

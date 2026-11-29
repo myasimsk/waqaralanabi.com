@@ -111,6 +111,18 @@ function renderProducts(){
  });
  $$("#productGrid [data-swatch-product]").forEach(button=>button.addEventListener("click",()=>openProductOptions(button.dataset.swatchProduct,button.dataset.swatchColor)));
 }
+function reconcileBag(previousBag,previousProducts,catalogue){
+ return previousBag.flatMap(item=>{
+  let current=catalogue.find(product=>String(product.id)===String(item.id));
+  if(!current&&typeof item.id==="number"){
+   const reference=previousProducts.find(product=>product.id===item.id);
+   const matches=catalogue.filter(product=>product.name===reference?.name);
+   if(matches.length===1)current=matches[0];
+  }
+  return current?.variants.some(variant=>variant.colour===item.color&&variant.size===item.size&&variant.available)
+   ? [{...item,id:current.id}] : [];
+ });
+}
 function saveBag(){storage.setItem("wa-preview-bag",JSON.stringify(bag));renderBag()}
 let optionProduct=null,optionColor="",optionSize="M";
 function productPhotoUrl(url,size){
@@ -733,12 +745,8 @@ function applyPendingCatalogue(){
   const image=galleryImages[0]||"/product-photo-pending.svg";
   return {id:String(item.id),slug:item.slug,name:item.name,category:item.category,price:Number(item.price_minor)/100,description:item.description||"",specifications:item.specifications,image,galleryImages,uploadedImages,imageAlt:Object.fromEntries(uploadedImages.map(photo=>[photo.url,photo.alt])),badge:"WA EDIT",colors:(colours.length?colours:["Black"]).map(name=>[name,colourHex[name]||"#B8A99A"]),sizes:sizes.length?sizes:["S","M","L","XL"],variants};
  });
- bag=previousBag.flatMap(item=>{
-  const previous=previousProducts.find(p=>String(p.id)===String(item.id));
-  const current=products.find(p=>String(p.id)===String(item.id)||p.name===previous?.name);
-  return current?.variants.some(v=>v.colour===item.color&&v.size===item.size&&v.available)
-   ? [{...item,id:current.id}] : [];
- });
+ bag=reconcileBag(previousBag,previousProducts,products);
+ if(bag.length<previousBag.length)toast("Your bag was updated because an option is no longer available.");
  WA_DATABASE_PREVIEW=true;
  $("#bagDrawer .wa-test-mode-warning").textContent="TEST MODE · Preview orders are saved for testing. No payment is collected.";
  $("#checkoutPreviewModal .wa-test-mode-banner").textContent="TEST MODE ACTIVE · Use an example.test or example.invalid email. Orders are saved to the preview database.";
