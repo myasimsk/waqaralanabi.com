@@ -18,3 +18,5 @@ The implementation tracker lists partial modules and outstanding engineering wor
 The local PostgreSQL restore rehearsal passed on 29 November. The outstanding recovery gate is verification of the hosting provider’s actual backup, retention and restore process for the intended production environment.
 
 The catalogue adapter and storage runbook are in place. Production media sign-off still requires a private bucket, a hosted synthetic upload-to-checkout walkthrough and an isolated provider restore reconciled against the order and original-image checksums.
+
+The owner deferred R2 activation and new infrastructure spending to the official launch. Preview acceptance uses existing PostgreSQL catalogue storage and simulated checkout. A fresh synthetic product was published with a Burgundy M-specific original, zoomed, checked out as WAT-20261129-307434CC68 and returned to draft. The hosted replacement and 160 px and 640 px WebP outputs were verified. Hosted deletion and the isolated Neon restore remain open. Production storage, usage alerts and recovery still require separate launch verification.
