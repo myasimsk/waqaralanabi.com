@@ -137,6 +137,26 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const adminCookie = signIn.cookies.find((cookie) => cookie.name === "wa_admin_session");
       assert.ok(adminCookie?.httpOnly);
       const adminCookies = { [adminCookie.name]: adminCookie.value };
+      const staffCreate=await app.inject({method:"POST",url:"/admin/staff",cookies:adminCookies,
+        payload:{email:"support-acceptance@example.test",password:adminPassword,role:"support"}});
+      assert.equal(staffCreate.statusCode,201,staffCreate.body);
+      const staffLogin=await app.inject({method:"POST",url:"/admin/login",
+        payload:{email:"support-acceptance@example.test",password:adminPassword}});
+      assert.equal(staffLogin.statusCode,200,staffLogin.body);
+      const staffCookie=staffLogin.cookies.find(cookie=>cookie.name==="wa_admin_session");
+      const staffCookies={[staffCookie.name]:staffCookie.value};
+      assert.equal((await app.inject({url:"/admin/staff",cookies:staffCookies})).statusCode,403);
+      assert.equal((await app.inject({url:"/admin/finance/summary.csv?from=2000-01-01&to=2099-12-31",cookies:staffCookies})).statusCode,403);
+      assert.equal((await app.inject({method:"PATCH",url:"/admin/staff/"+staffCreate.json().id,cookies:adminCookies,
+        payload:{role:"support",active:false,reason:"Synthetic session revocation"}})).statusCode,200);
+      assert.equal((await app.inject({url:"/admin/me",cookies:staffCookies})).statusCode,401);
+      const replacementPassword=randomUUID();
+      assert.equal((await app.inject({method:"PATCH",url:"/admin/staff/"+staffCreate.json().id,cookies:adminCookies,
+        payload:{role:"support",active:true,reason:"Synthetic password replacement",password:replacementPassword}})).statusCode,200);
+      const loginWith=password=>app.inject({method:"POST",url:"/admin/login",remoteAddress:"192.0.2.46",
+        payload:{email:"support-acceptance@example.test",password}});
+      assert.equal((await loginWith(adminPassword)).statusCode,401);
+      assert.equal((await loginWith(replacementPassword)).statusCode,200);
       const circleSettings = (method, cookies, payload) => app.inject({
         remoteAddress: "192.0.2.44", method, url: "/admin/circle", cookies, payload,
       });
@@ -237,6 +257,9 @@ test("preview checkout advertises test mode and rejects real contact and payment
         ...fixture,email:"variant-price@example.test",idempotencyKey:randomUUID(),items:[{variantId:burgundyL.id,quantity:1}],
       }});
       assert.equal(pricedOrder.statusCode,201,pricedOrder.body);
+      const snapshot=await db.query("SELECT unit_cost_minor FROM order_items i JOIN orders o ON o.id=i.order_id WHERE o.order_number=$1",
+        [pricedOrder.json().order.orderNumber]);
+      assert.equal(Number(snapshot.rows[0].unit_cost_minor),6500);
       const secondPassword=randomUUID();
       assert.equal((await app.inject({remoteAddress:"192.0.2.23",method:"POST",url:"/auth/register/preview",payload:{email:"variant-price@example.test",fullName:"Synthetic Second Customer",
         password:secondPassword,orderNumber:pricedOrder.json().order.orderNumber,accessToken:pricedOrder.json().accessToken}})).statusCode,201);
@@ -626,6 +649,10 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal((await finance("POST", expensePath, adminCookies, demoExpense)).statusCode, 201);
       assert.equal((await finance("POST", expensePath, adminCookies, demoExpense)).statusCode, 200);
       assert.equal((await finance("POST", expensePath, adminCookies, { ...demoExpense, amountMinor: 13000 })).statusCode, 409);
+      const report=await finance("GET",period.replace("?","/summary.csv?"),adminCookies);
+      assert.equal(report.statusCode,200,report.body);
+      assert.match(report.headers["content-disposition"],/attachment/);
+      assert.match(report.body,/units_without_cost/);
       const statement = await finance("GET", period, adminCookies);
       assert.equal(statement.statusCode, 200, statement.body);
       assert.equal(statement.json().summary.expenses, "12500");

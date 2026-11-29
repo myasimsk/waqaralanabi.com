@@ -120,10 +120,10 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
       const ids = input.items.map((item) => item.variantId);
       const variants = await client.query<{
         id:string; product_id:string; sku:string; colour:string; size:string; stock_on_hand:number;
-        reserved_quantity:number; price_minor:string; currency:string; product_name:string; product_active:boolean; variant_active:boolean;
+        reserved_quantity:number; price_minor:string; cost_minor:string|null; currency:string; product_name:string; product_active:boolean; variant_active:boolean;
       }>(
         `SELECT v.id,v.product_id,v.sku,v.colour,v.size,v.stock_on_hand,v.reserved_quantity,
-                COALESCE(v.price_minor,p.price_minor)::text AS price_minor,p.currency,p.name AS product_name,p.is_active AS product_active,
+                COALESCE(v.price_minor,p.price_minor)::text AS price_minor,v.cost_minor,p.currency,p.name AS product_name,p.is_active AS product_active,
                 v.is_active AS variant_active
            FROM product_variants v JOIN catalog_products p ON p.id=v.product_id
           WHERE v.id=ANY($1::uuid[]) ORDER BY v.id FOR UPDATE OF v`,
@@ -192,9 +192,9 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
         const variant = byId.get(item.variantId)!;
         const unit = Number(variant.price_minor);
         await client.query(
-          `INSERT INTO order_items (order_id,product_id,variant_id,product_name_snapshot,sku_snapshot,size_snapshot,color_snapshot,quantity,unit_price_minor,line_total_minor)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-          [order.id,variant.product_id,variant.id,variant.product_name,variant.sku,variant.size,variant.colour,item.quantity,unit,unit*item.quantity],
+          `INSERT INTO order_items (order_id,product_id,variant_id,product_name_snapshot,sku_snapshot,size_snapshot,color_snapshot,quantity,unit_price_minor,line_total_minor,unit_cost_minor)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+          [order.id,variant.product_id,variant.id,variant.product_name,variant.sku,variant.size,variant.colour,item.quantity,unit,unit*item.quantity,variant.cost_minor],
         );
         await client.query("UPDATE product_variants SET reserved_quantity=reserved_quantity+$1,updated_at=now() WHERE id=$2",[item.quantity,variant.id]);
       }

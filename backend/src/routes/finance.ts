@@ -14,17 +14,9 @@ const expense = z.object({
   amountMinor: z.number().int().min(1).max(10_000_000_000),
 });
 
-export async function financeRoutes(app: FastifyInstance) {
-  app.get("/", async (request, reply) => {
-    const admin = await requireAdmin(request, reply);
-    if (!admin) return;
-    if (!["owner","manager"].includes(admin.role)) return reply.code(403).send({ message: "Finance access is restricted." });
-    const dates = dateRange.safeParse(request.query);
-    if (!dates.success) return reply.code(400).send({ message: "Enter a valid date range." });
-    const {from,to,offset}=dates.data;
-    const [summary, expenses] = await Promise.all([
-      db.query(
-        `SELECT
+async function readSummary(from: string, to: string) {
+  const { rows:[summary] } = await db.query(
+    `SELECT
            (SELECT COALESCE(sum(p.amount_minor),0) FROM payments p JOIN orders o ON o.id=p.order_id
             WHERE o.order_number LIKE 'WAT-%' AND p.currency='PKR' AND p.status='paid'
             AND (p.paid_at AT TIME ZONE 'Asia/Karachi')::date BETWEEN $1 AND $2)::text AS paid,
@@ -34,16 +26,55 @@ export async function financeRoutes(app: FastifyInstance) {
            (SELECT COALESCE(sum(r.store_credit_issued_minor),0) FROM order_return_requests r JOIN orders o ON o.id=r.order_id
             WHERE o.order_number LIKE 'WAT-%' AND o.currency='PKR' AND r.status='completed'
             AND (r.completed_at AT TIME ZONE 'Asia/Karachi')::date BETWEEN $1 AND $2)::text AS return_credit,
+           (SELECT COALESCE(sum(i.unit_cost_minor*i.quantity),0) FROM order_items i JOIN orders o ON o.id=i.order_id
+            JOIN payments p ON p.order_id=o.id WHERE o.order_number LIKE 'WAT-%' AND p.currency='PKR' AND p.status='paid'
+            AND (p.paid_at AT TIME ZONE 'Asia/Karachi')::date BETWEEN $1 AND $2)::text AS known_item_cost,
+           (SELECT COALESCE(sum(i.quantity),0) FROM order_items i JOIN orders o ON o.id=i.order_id
+            JOIN payments p ON p.order_id=o.id WHERE o.order_number LIKE 'WAT-%' AND p.currency='PKR' AND p.status='paid'
+            AND i.unit_cost_minor IS NULL AND (p.paid_at AT TIME ZONE 'Asia/Karachi')::date BETWEEN $1 AND $2)::text AS units_without_cost,
            (SELECT COALESCE(sum(amount_minor),0) FROM preview_expenses
             WHERE voided_at IS NULL AND expense_date BETWEEN $1 AND $2)::text AS expenses`, [from,to],
-      ),
+  );
+  return {
+    ...summary,
+    cash_after_known_costs: (BigInt(summary.paid)-BigInt(summary.refunded)-BigInt(summary.expenses)-BigInt(summary.known_item_cost)).toString(),
+  };
+}
+
+export async function financeRoutes(app: FastifyInstance) {
+  app.get("/", async (request, reply) => {
+    const admin = await requireAdmin(request, reply);
+    if (!admin) return;
+    if (!["owner","manager"].includes(admin.role)) return reply.code(403).send({ message: "Finance access is restricted." });
+    const dates = dateRange.safeParse(request.query);
+    if (!dates.success) return reply.code(400).send({ message: "Enter a valid date range." });
+    const {from,to,offset}=dates.data;
+    const [summary, expenses] = await Promise.all([
+      readSummary(from,to),
       db.query(
         `SELECT id,description,category,expense_date::text,amount_minor,voided_at,void_reason
          FROM preview_expenses WHERE expense_date BETWEEN $1 AND $2
          ORDER BY expense_date DESC,recorded_at DESC,id LIMIT 51 OFFSET $3`, [from,to,offset],
       ),
     ]);
-    return { summary:summary.rows[0], expenses:expenses.rows.slice(0,50), hasMore:expenses.rows.length>50 };
+    return { summary, expenses:expenses.rows.slice(0,50), hasMore:expenses.rows.length>50 };
+  });
+
+  app.get("/summary.csv", async (request, reply) => {
+    const admin = await requireAdmin(request,reply);
+    if (!admin) return;
+    if (!["owner","manager"].includes(admin.role)) return reply.code(403).send({ message:"Finance access is restricted." });
+    const dates=dateRange.safeParse(request.query);
+    if (!dates.success) return reply.code(400).send({ message:"Enter a valid date range." });
+    const {from,to}=dates.data;
+    const summary=await readSummary(from,to);
+    const columns=["paid","refunded","return_credit","expenses","known_item_cost","units_without_cost","cash_after_known_costs"] as const;
+    const csv=[
+      "from,to,currency,mode,"+columns.map(key=>key==="units_without_cost"?key:key+"_minor").join(","),
+      [from,to,"PKR","simulated",...columns.map(key=>summary[key])].join(","),
+    ].join("\r\n")+"\r\n";
+    return reply.header("Content-Disposition", 'attachment; filename="wa-finance-'+from+'-to-'+to+'.csv"')
+      .header("Cache-Control","private, no-store").type("text/csv; charset=utf-8").send(csv);
   });
 
   app.post("/expenses", async (request, reply) => {

@@ -19,11 +19,24 @@ async function api(path, options={}) {
   return body;
 }
 function showLogin(show) { $("#loginScreen").classList.toggle("hidden",!show); }
+const mobileWorkspace=$("#mobileWorkspace");
+function syncMobileWorkspace(){
+  const buttons=[...document.querySelectorAll(".side-nav [data-view]:not([hidden])")];
+  mobileWorkspace.replaceChildren(...buttons.map(button=>{
+    const label=button.cloneNode(true);
+    label.querySelector("span")?.remove();
+    return new Option(label.textContent.trim(),button.dataset.view);
+  }));
+  mobileWorkspace.value=state.currentView;
+}
+mobileWorkspace.addEventListener("change",()=>setView(mobileWorkspace.value));
+
 function setView(name) {
   state.currentView=name;
+  syncMobileWorkspace();
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
   document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===name));
-  const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",orders:"Orders",returns:"Returns & exchanges",support:"Client Services",content:"Storefront copy",circle:"WA Circle",finance:"Finance","activity":"Activity log",newsletter:"Newsletter"};
+  const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",orders:"Orders",returns:"Returns & exchanges",support:"Client Services",content:"Storefront copy",circle:"WA Circle",finance:"Finance",staff:"Staff access","activity":"Activity log",newsletter:"Newsletter"};
   $("#pageTitle").textContent=titles[name] || "Overview";
   notice("");
   if(name==="inventory") loadInventory();
@@ -34,6 +47,7 @@ function setView(name) {
   if(name==="content") void loadStorefrontEditor();
   if(name==="circle") void loadCircleSettings();
   if(name==="finance") void loadFinance();
+  if(name==="staff") void loadStaff();
   if(name==="activity") loadActivity();
   if(name==="newsletter") loadNewsletter();
 }
@@ -820,8 +834,9 @@ async function loadFinance(offset=0){
     const {summary,expenses,hasMore}=await api("/admin/finance?"+params);
     if(!loading.isConnected||state.currentView!=="finance")return;
     area.innerHTML='<div class="detail-grid">'+
-      [["Payments recorded",summary.paid],["Simulated cash refunds",summary.refunded],["Returns settled in credit",summary.return_credit],["Recorded expenses",summary.expenses]].map(([label,value])=>
+      [["Payments recorded",summary.paid],["Simulated cash refunds",summary.refunded],["Returns settled in credit",summary.return_credit],["Recorded expenses",summary.expenses],["Known item costs",summary.known_item_cost],["Cash after known costs",summary.cash_after_known_costs]].map(([label,value])=>
         '<div class="detail-item"><small>'+label+'</small><b>'+money(value)+'</b></div>').join("")+'</div>'+
+      '<p>Units missing a recorded cost: '+number(summary.units_without_cost)+'. The cash figure subtracts simulated cash refunds, recorded expenses and known item costs from payments received.</p>'+
       (expenses.length?'<div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th>Status</th></tr></thead><tbody>'+
         expenses.map(row=>'<tr><td>'+escapeHtml(row.expense_date)+'</td><td>'+escapeHtml(row.description)+'</td><td>'+escapeHtml(row.category)+'</td><td>'+money(row.amount_minor)+'</td><td>'+
           (row.voided_at?'Voided · '+escapeHtml(row.void_reason):
@@ -842,7 +857,18 @@ async function loadFinance(offset=0){
     });
   }catch(error){if(loading.isConnected)loading.textContent=error.message;}
 }
-financeFilter.addEventListener("submit",event=>{event.preventDefault();void loadFinance();});
+financeFilter.addEventListener("submit",event=>{
+  event.preventDefault();
+  if(event.submitter?.id!=="downloadFinance"){
+    void loadFinance();
+    return;
+  }
+  const dates=new URLSearchParams(new FormData(financeFilter));
+  const link=document.createElement("a");
+  link.href=API+"/admin/finance/summary.csv?"+dates;
+  link.download="";
+  link.click();
+});
 let pendingExpense;
 expenseForm.addEventListener("submit",async event=>{
   event.preventDefault();
@@ -864,6 +890,63 @@ expenseForm.addEventListener("submit",async event=>{
   finally{button.disabled=false;}
 });
 
+async function loadStaff(){
+  const area=$("#staffResults");
+  area.textContent="Loading staff accounts…";
+  try{
+    const {staff}=await api("/admin/staff");
+    area.replaceChildren();
+    for(const person of staff){
+      const section=document.createElement("section");
+      section.className="detail-item";
+      const heading=document.createElement("h3");
+      heading.textContent=person.email;
+      section.append(heading);
+      if(person.role==="owner"){
+        section.append("Owner");
+      }else{
+        const form=document.createElement("form");
+        form.className="form-grid";
+        form.innerHTML='<label>Role<select name="role"><option value="manager">Manager</option><option value="support">Support</option><option value="fulfilment">Fulfilment</option></select></label>'+
+          '<label class="check-label"><input name="active" type="checkbox"> Active account</label>'+
+          '<label>New password (optional)<input name="password" type="password" autocomplete="new-password" minlength="14" maxlength="128"></label>'+
+          '<label>Reason<input name="reason" minlength="5" maxlength="500" required></label><button class="row-action" type="submit">Save access</button>';
+        form.elements.role.value=person.role;
+        form.elements.active.checked=person.is_active;
+        form.addEventListener("submit",async event=>{
+          event.preventDefault();
+          const button=form.querySelector("button");
+          button.disabled=true;
+          try{
+            await api("/admin/staff/"+encodeURIComponent(person.id),{method:"PATCH",body:JSON.stringify({
+              role:form.elements.role.value,active:form.elements.active.checked,reason:form.elements.reason.value,
+              password:form.elements.password.value||undefined,
+            })});
+            notice("Staff access updated.");
+            await loadStaff();
+          }catch(error){notice(error.message);}
+          finally{form.elements.password.value="";button.disabled=false;}
+        });
+        section.append(form);
+      }
+      area.append(section);
+    }
+  }catch(error){area.textContent=error.message;}
+}
+$("#staffForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const form=event.currentTarget;
+  const button=form.querySelector("button");
+  button.disabled=true;
+  try{
+    await api("/admin/staff",{method:"POST",body:JSON.stringify(Object.fromEntries(new FormData(form)))});
+    form.reset();
+    notice("Staff account created.");
+    await loadStaff();
+  }catch(error){notice(error.message);}
+  finally{form.elements.password.value="";button.disabled=false;}
+});
+
 async function loadActivity() {
   $("#activityRows").innerHTML='<tr><td colspan="4" class="empty-cell">Loading activity…</td></tr>';
   try {
@@ -877,6 +960,7 @@ async function enterAdmin(admin) {
   $('[data-view="circle"]').hidden=admin.role!=="owner";
   $('[data-view="content"]').hidden=!["owner","manager"].includes(admin.role);
   $('[data-view="finance"]').hidden=!["owner","manager"].includes(admin.role);
+  $('[data-view="staff"]').hidden=admin.role!=="owner";
   showLogin(false); setView("overview");
   try { await loadOverview(); } catch(e) { notice(e.message); }
 }
@@ -902,5 +986,24 @@ $("#newsletterSearch").addEventListener("keydown",e=>{if(e.key==="Enter")$("#new
 $("#newsletterPrev").addEventListener("click",()=>{state.newsletterOffset=Math.max(0,state.newsletterOffset-state.limit);loadNewsletter();});
 $("#newsletterNext").addEventListener("click",()=>{state.newsletterOffset+=state.limit;loadNewsletter();});
 $("#refreshNewsletter").addEventListener("click",loadNewsletter);
+function labelMobileRows(){
+  for (const table of document.querySelectorAll("#view-inventory .inventory-panel table,#view-orders .table-wrap table,#view-customers .table-wrap table,#view-finance .table-wrap table")){
+    if(!table.tHead||table.tHead.rows.length!==1)continue;
+    const labels=Array.from(table.tHead.rows[0].cells,cell=>cell.textContent.trim());
+    table.classList.add("mobile-card-table");
+    table.setAttribute("role","table");
+    for(const section of [table.tHead,...table.tBodies])section.setAttribute("role","rowgroup");
+    for(const row of table.rows){
+      row.setAttribute("role","row");
+      for(const [index,cell] of Array.from(row.cells).entries()){
+        cell.setAttribute("role",cell.tagName==="TH"?"columnheader":"cell");
+        if(cell.tagName==="TD"&&cell.colSpan===1&&labels[index])cell.dataset.column=labels[index];
+      }
+    }
+  }
+}
+new MutationObserver(labelMobileRows).observe($(".main"),{childList:true,subtree:true});
+labelMobileRows();
+
 (async()=>{try{const data=await api("/admin/me");await enterAdmin(data.admin);}catch{showLogin(true);}})();
 })();

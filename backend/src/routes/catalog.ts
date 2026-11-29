@@ -102,12 +102,12 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
     if (!admin) return;
     const result = await db.query(
       `SELECT p.id AS product_id, p.name, p.slug, p.description, p.specifications, p.category, p.price_minor, p.currency, p.image_url, p.image_urls, p.is_active AS product_active,
-              ${catalogPhotos}, v.id AS variant_id, v.price_minor AS variant_price_minor, v.cost_minor, v.sku, v.colour, v.size, v.stock_on_hand, v.reserved_quantity,
+              ${catalogPhotos}, v.id AS variant_id, v.price_minor AS variant_price_minor, CASE WHEN $1 THEN v.cost_minor END AS cost_minor, v.sku, v.colour, v.size, v.stock_on_hand, v.reserved_quantity,
               (v.stock_on_hand - v.reserved_quantity) AS available_quantity,
               v.low_stock_threshold, v.is_active AS variant_active,
               (v.stock_on_hand - v.reserved_quantity) <= v.low_stock_threshold AS low_stock
          FROM catalog_products p LEFT JOIN product_variants v ON v.product_id = p.id
-        ORDER BY p.created_at DESC, p.name, v.colour, v.size`,
+        ORDER BY p.created_at DESC, p.name, v.colour, v.size`, [["owner","manager"].includes(admin.role)],
     );
     return { inventory: result.rows };
   });

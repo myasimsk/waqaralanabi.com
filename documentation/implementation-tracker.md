@@ -1346,3 +1346,10 @@ Saved bag reconciliation now preserves published product identity across invento
 Catalogue originals can now use a private R2 bucket when the four Render settings are supplied. Content-addressed keys let replacements preserve prior originals for historical recovery. Existing database images remain readable. Inventory can save up to 80 visible stock edits as one audited operation. Preview bucket activation and Neon recovery verification are tracked in catalogue-storage-recovery.md.
 
 The isolated restore can now verify every referenced catalogue original by checksum with `npm run catalogue:verify-recovery` from the backend. See the storage runbook for provider access, monitoring and validation.
+
+## Control Room launch milestone
+
+- Finance now preserves unit costs on new order lines and exchange replacements. The report shows missing cost coverage, known item costs and cash after recorded refunds, expenses and known costs. The date-range CSV is available to owners and managers. Historical orders with no snapshot remain unknown.
+- Owners can create, change roles, disable, reactivate and reset passwords for non-owner staff. Updates revoke staff sessions and are audited. Catalogue costs remain restricted to owners and managers.
+- Phones use a workspace selector and labelled record cards in Inventory, Orders, Customers and Finance. Larger screens retain the sidebar and tables.
+- Delivery, returns, privacy and terms drafts are in business-policy-drafts.md. The preview retains free standard delivery across Pakistan. Configurable delivery pricing, discount redemption, additional profitability reporting and final policy publication remain open.

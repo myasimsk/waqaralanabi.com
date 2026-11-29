@@ -26,6 +26,12 @@ async function derivePasswordKey(password: string, salt: Buffer): Promise<Buffer
   });
 }
 
+async function hashStaffPassword(password: string) {
+  const salt=randomBytes(16);
+  const key=await derivePasswordKey(password,salt);
+  return ["scrypt","16384","8","1",salt.toString("hex"),key.toString("hex")].join("$");
+}
+
 async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
   const [algorithm, n, r, p, saltHex, keyHex] = storedHash.split("$");
   if (algorithm !== "scrypt" || n !== "16384" || r !== "8" || p !== "1" || !saltHex || !keyHex) return false;
@@ -94,7 +100,64 @@ const statusSchema = z.object({
   reason: z.string().trim().min(5).max(500),
 });
 
+const staffRole = z.enum(["manager","support","fulfilment"]);
+async function requireOwner(request: FastifyRequest, reply: FastifyReply) {
+  const admin = await requireAdmin(request, reply);
+  if (!admin) return null;
+  if (admin.role === "owner") return admin;
+  reply.code(403).send({message:"Only the owner can manage staff access."});
+  return null;
+}
+
 export async function adminRoutes(app: FastifyInstance): Promise<void> {
+  app.get("/staff",async(request,reply)=>{
+    if (!await requireOwner(request,reply)) return;
+    const result=await db.query("SELECT id,email,role,is_active,created_at FROM admin_users ORDER BY is_active DESC,email");
+    return {staff:result.rows};
+  });
+
+  app.post("/staff",async(request,reply)=>{
+    const owner=await requireOwner(request,reply);
+    if (!owner) return;
+    const parsed=loginSchema.extend({role:staffRole,password:z.string().min(14).max(128)}).safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({message:"Enter a valid email, role and password of 14–128 characters."});
+    const email=parsed.data.email.toLowerCase();
+    const passwordHash=await hashStaffPassword(parsed.data.password);
+    const result=await db.query(
+      `WITH created AS (
+         INSERT INTO admin_users(email,role,password_hash) VALUES ($1,$2,$3)
+         ON CONFLICT (email) DO NOTHING RETURNING id
+       ), logged AS (
+         INSERT INTO admin_audit_logs(admin_user_id,action,entity_type,entity_id,reason)
+         SELECT $4,'staff.created','admin_user',id,'Staff account created' FROM created
+       ) SELECT id FROM created`,[email,parsed.data.role,passwordHash,owner.id],
+    );
+    if (!result.rowCount) return reply.code(409).send({message:"That email already belongs to a staff account."});
+    return reply.code(201).send({id:result.rows[0].id});
+  });
+
+  app.patch<{Params:{id:string}}>("/staff/:id",async(request,reply)=>{
+    const owner=await requireOwner(request,reply);
+    if (!owner) return;
+    const id=z.uuid().safeParse(request.params.id);
+    const parsed=z.object({role:staffRole,active:z.boolean(),reason:z.string().trim().min(5).max(500),password:z.string().min(14).max(128).optional()}).safeParse(request.body);
+    if (!id.success||!parsed.success) return reply.code(400).send({message:"Select a role and enter a reason."});
+    const {role,active,reason,password}=parsed.data;
+    const passwordHash=password?await hashStaffPassword(password):null;
+    const result=await db.query(
+      `WITH changed AS (
+         UPDATE admin_users SET role=$2,is_active=$3,password_hash=COALESCE($6,password_hash) WHERE id=$1 AND role<>'owner' RETURNING id
+       ), revoked AS (
+         UPDATE admin_sessions SET revoked_at=now() WHERE revoked_at IS NULL AND admin_user_id IN (SELECT id FROM changed)
+       ), logged AS (
+         INSERT INTO admin_audit_logs(admin_user_id,action,entity_type,entity_id,reason,metadata)
+         SELECT $4,'staff.access_updated','admin_user',id,$5,jsonb_build_object('role',$2::text,'active',$3::boolean,'passwordReset',$6::text IS NOT NULL) FROM changed
+       ) SELECT id FROM changed`,[id.data,role,active,owner.id,reason,passwordHash],
+    );
+    if (!result.rowCount) return reply.code(404).send({message:"Staff account not found."});
+    return {updated:true};
+  });
+
   app.post("/login", { config: { rateLimit: { max: 5, timeWindow: "15 minutes" } } }, async (request, reply) => {
     const parsed = loginSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "INVALID_REQUEST", message: "Enter a valid email and password." });
@@ -304,7 +367,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         WHERE o.order_number = $1 LIMIT 1`, [orderNumber.data]);
     if (order.rowCount !== 1) return reply.code(404).send({ error: "ORDER_NOT_FOUND" });
     const [items, payments] = await Promise.all([
-      db.query("SELECT * FROM order_items WHERE order_id = $1 ORDER BY id", [order.rows[0]!.id]),
+      db.query("SELECT id,order_id,product_id,variant_id,product_name_snapshot,sku_snapshot,size_snapshot,color_snapshot,quantity,unit_price_minor,line_total_minor FROM order_items WHERE order_id = $1 ORDER BY id", [order.rows[0]!.id]),
       db.query("SELECT id, provider, amount_minor, currency, status, paid_at, created_at FROM payments WHERE order_id = $1 ORDER BY created_at DESC", [order.rows[0]!.id]),
     ]);
     return { order: order.rows[0], items: items.rows, payments: payments.rows };

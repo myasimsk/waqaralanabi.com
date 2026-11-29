@@ -244,8 +244,8 @@ export async function customerReturnRoutes(app: FastifyInstance) {
 
 async function createReplacementOrder(client: PoolClient, request: ReturnRequest, shipping: number) {
   const lines = request.replacement_items;
-  const stock = await client.query<{ id: string; available: number }>(
-    `SELECT v.id, v.stock_on_hand-v.reserved_quantity AS available
+  const stock = await client.query<{ id: string; available: number; cost_minor: string | null }>(
+    `SELECT v.id, v.cost_minor, v.stock_on_hand-v.reserved_quantity AS available
      FROM product_variants v JOIN catalog_products p ON p.id=v.product_id
      WHERE v.id=ANY($1::uuid[]) AND v.is_active AND p.is_active ORDER BY v.id FOR UPDATE OF v`,
     [lines.map((line) => line.id)],
@@ -267,10 +267,10 @@ async function createReplacementOrder(client: PoolClient, request: ReturnRequest
   for (const line of lines) {
     await client.query(
       `INSERT INTO order_items (order_id,product_id,variant_id,product_name_snapshot,sku_snapshot,
-        size_snapshot,color_snapshot,quantity,unit_price_minor,line_total_minor)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        size_snapshot,color_snapshot,quantity,unit_price_minor,line_total_minor,unit_cost_minor)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
       [orderId, line.product_id, line.id, line.name, line.sku, line.size, line.colour, line.quantity, line.price_minor,
-        (BigInt(line.price_minor)*BigInt(line.quantity)).toString()],
+        (BigInt(line.price_minor)*BigInt(line.quantity)).toString(),stock.rows.find(item=>item.id===line.id)?.cost_minor ?? null],
     );
     await client.query("UPDATE product_variants SET reserved_quantity=reserved_quantity+$1, updated_at=now() WHERE id=$2", [line.quantity, line.id]);
   }

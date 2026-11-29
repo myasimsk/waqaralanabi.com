@@ -17,3 +17,7 @@ The evidence and original order identifiers for earlier checkout, accessibility 
 A catalogue refresh could replace a saved product with a different product bearing the same name. Checkout now preserves published product IDs. Legacy numeric items migrate only when the name identifies exactly one published product. Two regression cases cover duplicates, removal and legacy migration.
 
 Inventory's numeric inputs used locale formatting, which could blank counts of 1,000 or more. Inputs now use raw integers. Bulk stock editing verifies expected counts and reservations inside one transaction.
+
+- The store’s exchange FAQ promised a doorstep swap while approved replacements require receipt and inspection. The FAQ now follows the active workflow.
+- Staff outside the owner and manager roles no longer receive catalogue cost figures through the inventory response.
+- Small Control Room screens now present key tables as labelled cards so stock controls and record actions can be reached vertically.
