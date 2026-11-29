@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "../db/pool.js";
 import { env } from "../config/env.js";
 import { creditEnabled, lockWallet, recordCredit, reverseOrderCredit } from "./store-credit.js";
+import { calculateQuote, QuoteConflict } from "./commercial.js";
 import { requireAdmin } from "./admin.js";
 
 const checkoutSchema = z.object({
@@ -18,6 +19,9 @@ const checkoutSchema = z.object({
   countryCode: z.literal("PK"),
   paymentMethod: z.enum(["cod","bank_transfer","card"]),
   idempotencyKey: z.string().uuid(),
+  discountCode:z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{3,32}$/).optional(),
+  expectedShippingMinor:z.number().int().nonnegative().optional(),
+  expectedDiscountMinor:z.number().int().nonnegative().optional(),
   useStoreCredit: z.literal(true).optional(),
   expectedSubtotalMinor: z.number().int().nonnegative().max(2_000_000_000).optional(),
   expectedStoreCreditMinor: z.number().int().positive().max(2_000_000_000).optional(),
@@ -95,8 +99,8 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
       await client.query("BEGIN");
       // Serialize requests sharing a key so simultaneous retries resolve to one order.
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [input.idempotencyKey]);
-      const prior = await client.query<{order_number:string;status:string;payment_status:string;total_minor:string;subtotal_minor:string;store_credit_minor:string;payment_method:string;checkout_request_hash:string|null;checkout_token_hash:string|null}>(
-        "SELECT order_number,status,payment_status,total_minor::text,subtotal_minor::text,store_credit_minor::text,payment_method,checkout_request_hash,checkout_token_hash FROM orders WHERE idempotency_key=$1",
+      const prior = await client.query<{order_number:string;status:string;payment_status:string;total_minor:string;shipping_minor:string;discount_minor:string;delivery_estimate:string;subtotal_minor:string;store_credit_minor:string;payment_method:string;checkout_request_hash:string|null;checkout_token_hash:string|null}>(
+        "SELECT order_number,status,payment_status,shipping_minor::text,discount_minor::text,delivery_estimate,total_minor::text,subtotal_minor::text,store_credit_minor::text,payment_method,checkout_request_hash,checkout_token_hash FROM orders WHERE idempotency_key=$1",
         [input.idempotencyKey],
       );
       if (prior.rowCount) {
@@ -106,7 +110,7 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
         }
         const existing = prior.rows[0]!;
         return reply.code(200).send({
-          order:{orderNumber:existing.order_number,status:existing.status,paymentStatus:existing.payment_status,totalMinor:existing.total_minor,subtotalMinor:existing.subtotal_minor,storeCreditMinor:existing.store_credit_minor,paymentMethod:existing.payment_method,currency:"PKR"},
+          order:{orderNumber:existing.order_number,status:existing.status,paymentStatus:existing.payment_status,totalMinor:existing.total_minor,subtotalMinor:existing.subtotal_minor,shippingMinor:existing.shipping_minor,discountMinor:existing.discount_minor,deliveryEstimate:existing.delivery_estimate,storeCreditMinor:existing.store_credit_minor,paymentMethod:existing.payment_method,currency:"PKR"},
           reused:true,
           previewClaimAccepted: Boolean(previewClaim && existing.checkout_token_hash === hash(previewClaim)),
           message:"This checkout request was already recorded. Use the original order confirmation.",
@@ -120,10 +124,10 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
       const ids = input.items.map((item) => item.variantId);
       const variants = await client.query<{
         id:string; product_id:string; sku:string; colour:string; size:string; stock_on_hand:number;
-        reserved_quantity:number; price_minor:string; cost_minor:string|null; currency:string; product_name:string; product_active:boolean; variant_active:boolean;
+        reserved_quantity:number; category:string; price_minor:string; cost_minor:string|null; currency:string; product_name:string; product_active:boolean; variant_active:boolean;
       }>(
         `SELECT v.id,v.product_id,v.sku,v.colour,v.size,v.stock_on_hand,v.reserved_quantity,
-                COALESCE(v.price_minor,p.price_minor)::text AS price_minor,v.cost_minor,p.currency,p.name AS product_name,p.is_active AS product_active,
+                COALESCE(v.price_minor,p.price_minor)::text AS price_minor,v.cost_minor,p.currency,p.category,p.name AS product_name,p.is_active AS product_active,
                 v.is_active AS variant_active
            FROM product_variants v JOIN catalog_products p ON p.id=v.product_id
           WHERE v.id=ANY($1::uuid[]) ORDER BY v.id FOR UPDATE OF v`,
@@ -158,16 +162,27 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
         await client.query("ROLLBACK");
         return reply.code(409).send({error:"PRICE_CHANGED",message:"A price has changed. Review the updated bag before placing your order."});
       }
+      const lines=input.items.map(item=>{
+        const v=byId.get(item.variantId)!;
+        return {id:v.id,category:v.category,product_id:v.product_id,value:Number(v.price_minor)*item.quantity};
+      });
+      const quote=preview?await calculateQuote(client,input.region,input.discountCode||"",lines,true):
+        {shipping:0,discount:0,eta:"",allocations:new Map<string,number>()};
+      if ((!preview&&input.discountCode)||quote.shipping!==(input.expectedShippingMinor??0)||quote.discount!==(input.expectedDiscountMinor??0)){
+        await client.query("ROLLBACK");
+        return reply.code(409).send({error:"QUOTE_CHANGED",message:"Review the updated delivery charge and discount before placing the order.",quote:{shipping:quote.shipping,discount:quote.discount,eta:quote.eta}});
+      }
+      const merchandise=subtotal-quote.discount;
       let credit = 0;
       if (input.useStoreCredit && customerId) {
         const available = await lockWallet(client, customerId);
-        credit = Number(available < BigInt(subtotal) ? available : BigInt(subtotal));
+        credit = Number(available < BigInt(merchandise) ? available : BigInt(merchandise));
         if (!credit || input.expectedStoreCreditMinor !== credit) {
           await client.query("ROLLBACK");
           return reply.code(409).send({ error: "STORE_CREDIT_CHANGED", message: "The available credit or order total changed. Review the updated total before trying again." });
         }
       }
-      const due = subtotal - credit;
+      const due = merchandise + quote.shipping - credit;
       const method = credit && due === 0 ? "cod" : input.paymentMethod;
       const status = method === "cod" ? "confirmed" : "pending_payment";
       const address = preview ? {
@@ -182,19 +197,20 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
       const inserted = await client.query(
         `INSERT INTO orders
           (order_number,customer_id,guest_email,currency,subtotal_minor,discount_minor,shipping_minor,tax_minor,total_minor,
-           status,payment_status,shipping_address_snapshot,payment_method,shipping_quote_required,checkout_token_hash,idempotency_key,checkout_request_hash,store_credit_minor)
-         VALUES ($1,$2,$3,'PKR',$4,0,0,0,$11,$5,'pending',$6::jsonb,$7,false,$8,$9,$10,$12)
+           status,payment_status,shipping_address_snapshot,payment_method,shipping_quote_required,checkout_token_hash,idempotency_key,checkout_request_hash,store_credit_minor,discount_code,delivery_estimate)
+         VALUES ($1,$2,$3,'PKR',$4,$13,$14,0,$11,$5,'pending',$6::jsonb,$7,false,$8,$9,$10,$12,$15,$16)
          RETURNING id,order_number,status,payment_status,total_minor::text`,
-        [number,customerId,input.email.toLowerCase(),subtotal,status,JSON.stringify(address),method,hash(accessToken),input.idempotencyKey,requestFingerprint,due,credit],
+        [number,customerId,input.email.toLowerCase(),subtotal,status,JSON.stringify(address),method,hash(accessToken),input.idempotencyKey,requestFingerprint,due,credit,quote.discount,quote.shipping,input.discountCode??null,quote.eta],
       );
       const order = inserted.rows[0]!;
+      if(input.discountCode)await client.query("UPDATE preview_discounts SET uses=uses+1 WHERE code=$1",[input.discountCode]);
       for (const item of input.items) {
         const variant = byId.get(item.variantId)!;
         const unit = Number(variant.price_minor);
         await client.query(
-          `INSERT INTO order_items (order_id,product_id,variant_id,product_name_snapshot,sku_snapshot,size_snapshot,color_snapshot,quantity,unit_price_minor,line_total_minor,unit_cost_minor)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-          [order.id,variant.product_id,variant.id,variant.product_name,variant.sku,variant.size,variant.colour,item.quantity,unit,unit*item.quantity,variant.cost_minor],
+          `INSERT INTO order_items (order_id,product_id,variant_id,product_name_snapshot,sku_snapshot,size_snapshot,color_snapshot,quantity,unit_price_minor,line_total_minor,unit_cost_minor,promotion_minor)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+          [order.id,variant.product_id,variant.id,variant.product_name,variant.sku,variant.size,variant.colour,item.quantity,unit,unit*item.quantity,variant.cost_minor,quote.allocations.get(variant.id)??0],
         );
         await client.query("UPDATE product_variants SET reserved_quantity=reserved_quantity+$1,updated_at=now() WHERE id=$2",[item.quantity,variant.id]);
       }
@@ -212,9 +228,9 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
       await client.query("COMMIT");
       return reply.code(201).send({
         testOnly: preview,
-        order:{orderNumber:order.order_number,status:order.status,paymentStatus:order.payment_status,totalMinor:order.total_minor,subtotalMinor:String(subtotal),storeCreditMinor:String(credit),currency:"PKR",paymentMethod:method},
+        order:{orderNumber:order.order_number,status:order.status,paymentStatus:order.payment_status,totalMinor:order.total_minor,subtotalMinor:String(subtotal),shippingMinor:String(quote.shipping),discountMinor:String(quote.discount),deliveryEstimate:quote.eta,storeCreditMinor:String(credit),currency:"PKR",paymentMethod:method},
         ...(previewClaim ? { previewClaimAccepted: true } : { accessToken }),
-        shipping:{quoteRequired:false,chargeMinor:0,message:preview ? "Test order only. No delivery or payment will occur." : "Free shipping within Pakistan. No delivery fee will be added to this order."},
+        shipping:{quoteRequired:false,chargeMinor:quote.shipping,message:preview ? "Test order only. No delivery or payment will occur." : "Free shipping within Pakistan. No delivery fee will be added to this order."},
         payment:{
           status:"pending",
           bankInstructionsAvailable:!preview&&method==="bank_transfer",
@@ -232,9 +248,10 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
       });
     } catch (error) {
       await client.query("ROLLBACK").catch(()=>undefined);
+      if (error instanceof QuoteConflict)return reply.code(409).send({error:"CODE_UNAVAILABLE",message:error.message});
       if (typeof error==="object" && error!==null && "code" in error && error.code==="23505") {
-        const existing = await db.query<{order_number:string;status:string;payment_status:string;total_minor:string;subtotal_minor:string;store_credit_minor:string;payment_method:string;checkout_request_hash:string|null;checkout_token_hash:string|null}>(
-          "SELECT order_number,status,payment_status,total_minor::text,subtotal_minor::text,store_credit_minor::text,payment_method,checkout_request_hash,checkout_token_hash FROM orders WHERE idempotency_key=$1",
+        const existing = await db.query<{order_number:string;status:string;payment_status:string;total_minor:string;shipping_minor:string;discount_minor:string;delivery_estimate:string;subtotal_minor:string;store_credit_minor:string;payment_method:string;checkout_request_hash:string|null;checkout_token_hash:string|null}>(
+          "SELECT order_number,status,payment_status,shipping_minor::text,discount_minor::text,delivery_estimate,total_minor::text,subtotal_minor::text,store_credit_minor::text,payment_method,checkout_request_hash,checkout_token_hash FROM orders WHERE idempotency_key=$1",
           [input.idempotencyKey],
         ).catch(() => ({ rows: [], rowCount: 0 } as any));
         if (existing.rowCount) {
@@ -243,7 +260,7 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
             return reply.code(409).send({error:"IDEMPOTENCY_KEY_REUSED",message:"This checkout key has already been used for different order details."});
           }
           return reply.code(200).send({
-            order:{orderNumber:prior.order_number,status:prior.status,paymentStatus:prior.payment_status,totalMinor:prior.total_minor,subtotalMinor:prior.subtotal_minor,storeCreditMinor:prior.store_credit_minor,paymentMethod:prior.payment_method,currency:"PKR"},
+            order:{orderNumber:prior.order_number,status:prior.status,paymentStatus:prior.payment_status,totalMinor:prior.total_minor,subtotalMinor:prior.subtotal_minor,shippingMinor:prior.shipping_minor,discountMinor:prior.discount_minor,deliveryEstimate:prior.delivery_estimate,storeCreditMinor:prior.store_credit_minor,paymentMethod:prior.payment_method,currency:"PKR"},
             reused:true,
             previewClaimAccepted: Boolean(previewClaim && prior.checkout_token_hash === hash(previewClaim)),
             message:"This checkout request was already recorded. Use the original order confirmation.",

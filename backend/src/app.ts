@@ -16,6 +16,7 @@ import { storeCreditRoutes } from "./routes/store-credit.js";
 import { replacementExpiryRoutes } from "./routes/replacement-expiry.js";
 import { orderDocumentRoutes } from "./routes/order-documents.js";
 import { circleRoutes } from "./routes/circle.js";
+import { commercialRoutes } from "./routes/commercial.js";
 import { financeRoutes } from "./routes/finance.js";
 import { catalogPhotoRoutes } from "./routes/catalog-photos.js";
 import { notificationRoutes } from "./routes/notifications.js";
@@ -135,6 +136,7 @@ export async function buildApp() {
     await app.register(orderDocumentRoutes);
     await app.register(replacementExpiryRoutes, { prefix: "/admin/replacement-expiry" });
     await app.register(circleRoutes, { prefix: "/admin/circle" });
+    await app.register(commercialRoutes);
     await app.register(financeRoutes, { prefix: "/admin/finance" });
     await app.register(notificationRoutes, { prefix: "/account/notifications" });
     await app.register(wishlistRoutes, { prefix: "/account/wishlist" });

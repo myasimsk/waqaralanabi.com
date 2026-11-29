@@ -79,8 +79,8 @@ type ReturnRequest = {
 
 const returnableItems = `
   WITH priced AS (
-    SELECT i.*, SUM(i.line_total_minor) OVER (PARTITION BY i.order_id ORDER BY i.id) AS running,
-           o.subtotal_minor, LEAST(o.discount_minor + o.store_credit_minor, o.subtotal_minor) AS discount, o.store_credit_minor
+    SELECT i.*, i.line_total_minor-COALESCE(i.promotion_minor,0) AS net_line, SUM(i.line_total_minor-COALESCE(i.promotion_minor,0)) OVER (PARTITION BY i.order_id ORDER BY i.id) AS running,
+           o.subtotal_minor-CASE WHEN o.discount_code IS NOT NULL THEN o.discount_minor ELSE 0 END AS subtotal_minor, LEAST(CASE WHEN o.discount_code IS NULL THEN o.discount_minor ELSE 0 END + o.store_credit_minor, o.subtotal_minor) AS discount, o.store_credit_minor
     FROM order_items i JOIN orders o ON o.id=i.order_id
     WHERE o.customer_id=$1 AND ($2::uuid IS NULL OR o.id=$2)
       AND o.status='delivered' AND o.payment_status='paid'
@@ -90,12 +90,12 @@ const returnableItems = `
     i.color_snapshot AS colour, i.size_snapshot AS size, i.quantity,
     i.line_total_minor AS "lineMinor",
     (i.quantity-COALESCE(a.quantity,0))::int AS "remainingQuantity",
-    (i.line_total_minor
+    (i.net_line
       - COALESCE(floor(i.running*i.discount/NULLIF(i.subtotal_minor,0)),0)
-      + COALESCE(floor((i.running-i.line_total_minor)*i.discount/NULLIF(i.subtotal_minor,0)),0)
+      + COALESCE(floor((i.running-i.net_line)*i.discount/NULLIF(i.subtotal_minor,0)),0)
       - COALESCE(a.credit,0))::bigint AS "remainingMinor",
     (COALESCE(floor(i.running*i.store_credit_minor/NULLIF(i.subtotal_minor,0)),0)
-      - COALESCE(floor((i.running-i.line_total_minor)*i.store_credit_minor/NULLIF(i.subtotal_minor,0)),0)
+      - COALESCE(floor((i.running-i.net_line)*i.store_credit_minor/NULLIF(i.subtotal_minor,0)),0)
       - COALESCE(a.wallet,0))::bigint AS "remainingWalletMinor"
   FROM priced i
   LEFT JOIN LATERAL (

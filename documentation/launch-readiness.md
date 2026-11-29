@@ -27,3 +27,6 @@ Control Room release `57954d4` is live on preview. Hosted owner staff listing, f
 
 ### Product editor and editorial controls · 29 November
 Eight isolated PostgreSQL integration tests passed, including multi-field editing, gallery reassignment, rollback, stale writes, private drafts and published content. Chromium fixture tests exercised the expanded product editor at the nine requested widths. Device hardware and hosted editing still require separate verification.
+
+### Commercial rules and signed-in layout acceptance
+Isolated PostgreSQL integration tests cover synthetic draft and enabled rates, product eligibility, thresholds, percentage and fixed discounts, contention for a final redemption, lost-confirmation replay, invoice totals and missing cost handling. Chromium fixture checks passed for eight WA Circle tabs and Control Room workspaces at 320, 375, 390, 430, 768, 1024, 1280, 1440 and 1920 pixels in light and dark mode. Checkout recovery passed all nine widths. Axe smoke checks passed for both storefront and admin sign-in themes. These are emulated viewports. Commercial acceptance requires an owner-approved rule before any hosted activation. Physical-device signoff, final collection assets and approved legal text remain open.

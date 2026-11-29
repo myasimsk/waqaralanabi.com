@@ -23,3 +23,5 @@ Inventory's numeric inputs used locale formatting, which could blank counts of 1
 - Small Control Room screens now present key tables as labelled cards so stock controls and record actions can be reached vertically.
 
 The add-variant API accepted price and manufacturing cost but discarded both. The insert now persists the supplied values. Bulk editing checks the inventory row revision and prevents renaming reserved colours and sizes.
+
+Fixed dark admin sign-in contrast and keyboard access to the dashboard behind the login form. Added a dark sign-in accessibility check. Checkout now stores eligible line-level promotion allocations so partial returns exclude the discount on the actual selected item. Unknown historical manufacturing costs suppress the gross profit figure.

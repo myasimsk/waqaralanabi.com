@@ -7,7 +7,16 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTA
 const origin="https://waqar-al-anabi-preview.pages.dev";
 const mediaTypes={html:"text/html",js:"application/javascript",css:"text/css",svg:"image/svg+xml"};
 const owner={id:"preview-owner",email:"owner@example.test",role:"owner"};
+const customer={fullName:"QA Member",email:"qa-member@example.test"};
 const replies={
+  "/api/checkout/config":{previewOrdersEnabled:true},"/api/catalog":{products:[]},
+  "/api/auth/me":{customer},"/api/account/profile":{customer},"/api/account/orders":{orders:[]},
+  "/api/account/addresses":{addresses:[]},"/api/account/loyalty":{loyalty:{balance:"0"}},
+  "/api/account/loyalty/transactions":{transactions:[]},"/api/account/store-credit":{balanceMinor:0,enabled:false,entries:[]},
+  "/api/account/returns":{orders:[],requests:[]},"/api/account/support":{tickets:[]},
+  "/api/account/wishlist":{products:[]},"/api/account/notifications":{notifications:[]},
+  "/api/admin/commercial":{zones:[],discounts:[]},
+  "/api/admin/storefront/content":{content:{announcement:"QA announcement",editorial:{},policyDrafts:{}}},
   "/api/admin/me":{admin:owner},
   "/api/admin/orders":{orders:[],pagination:{total:0}},
   "/api/admin/customers":{customers:[{id:"customer",full_name:"Synthetic Customer",email:"customer@example.test",status:"active"}],pagination:{total:1}},
@@ -26,7 +35,7 @@ try {
       const url=new URL(route.request().url());
       if(url.origin!==origin)return route.abort();
       if(url.pathname.startsWith("/api/")){
-        if(url.pathname.startsWith("/api/auth/"))return route.fulfill({status:401,json:{}});
+
         return route.fulfill({json:replies[url.pathname]||{}});
       }
       const file=url.pathname==="/"? "index.html":basename(url.pathname);
@@ -36,16 +45,24 @@ try {
       }catch{return route.abort();}
     });
     const fit=async label=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${label} at ${width}px`);
+    await page.addInitScript(theme=>localStorage.setItem("wa-theme",theme),process.env.WA_THEME||"light");
     await page.goto(origin+"/?store=pk");
     await fit("Storefront");
     await page.locator(".wa-account-trigger:visible,.wa-mobile-account:visible").first().click();
     await page.locator("#waAccountRoot.open .wa-account-panel").waitFor();
-    await fit("WA Circle sign-in");
+    await page.locator("#waProfileForm").waitFor();
+    const account=page.locator("#waAccountContent");
+    for(const [tab,expected] of [["orders","Your first order is waiting."],["addresses","Saved addresses."],["loyalty","No points transactions yet."],["returns","No delivered, paid orders are eligible right now."],["wishlist","Save a piece from its product options to keep it here."],["updates","Your order, return, and support updates will appear here."],["support","Start a ticket"]]){
+      await page.locator('#waAccountTabs [data-tab="'+tab+'"]').click();
+      await account.getByText(expected,{exact:true}).waitFor();
+      await fit("WA Circle "+tab);
+      assert.ok(await account.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Account content overflow on "+tab+" at "+width);
+    }
     const panel=await page.locator("#waAccountRoot.open .wa-account-panel").boundingBox();
     assert.ok(panel.x>=-1&&panel.x+panel.width<=width+1,`Account bounds at ${width}px`);
     await page.goto(origin+"/admin.html");
     await page.getByText(owner.email,{exact:true}).waitFor();
-    for(const [view,label,anchor] of [["inventory","Inventory","QA Premium Tee"],["customers","Customers","Synthetic Customer"],["finance","Finance","Synthetic courier expense"],["staff","Staff access","Create staff account"]]){
+    for(const [view,label,anchor] of [["inventory","Inventory","QA Premium Tee"],["customers","Customers","Synthetic Customer"],["finance","Finance","Synthetic courier expense"],["staff","Staff access","Create staff account"],["commercial","Delivery and discounts","Save delivery zone"],["content","Storefront copy","Promotional banner"]]){
       if(width<=720)await page.getByLabel("Workspace",{exact:true}).selectOption(view);
       else await page.locator('.side-nav [data-view="'+view+'"]').click();
       await page.locator("#view-"+view).getByText(anchor,{exact:true}).filter({visible:true}).first().waitFor();
@@ -63,7 +80,7 @@ try {
       }
     }
     assert.deepEqual(errors,[],`Runtime errors at ${width}px`);
-    console.log(`${width}px passed storefront, WA Circle sign-in and admin workspace checks`);
+    console.log(`${width}px passed storefront, signed-in WA Circle and admin workspace checks`);
     await page.close();
   }
 }finally{await browser.close();}

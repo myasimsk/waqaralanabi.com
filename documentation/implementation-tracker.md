@@ -1356,3 +1356,6 @@ The isolated restore can now verify every referenced catalogue original by check
 
 ### Product editing and editorial management · 29 November
 The product editor saves changed SKU, colour, size, price, cost, stock and photo assignments in one database transaction. Conflicts roll back the entire edit. The content editor supports campaign photos from published products, collection links, banners, additional shopping questions, story, footer, social and contact details. Privacy and terms drafts are restricted to editors.
+
+### Commercial settings, finance and WA Circle
+Owner-only Delivery & discounts saves versioned regional charges, thresholds and delivery estimates. Percentage and fixed discounts support dates, minimum spend, usage caps and product/collection eligibility. Rules start disabled. Preview checkout checks totals and records eligible line allocations, shipping, delivery estimate and discount in the database. A redemption counts once at order placement, including orders later cancelled. WA Circle supports address editing and paged points history. Finance separates delivered sales and shipping, discounts, settled returns, recorded payments, expenses, historical costs and gross profit.

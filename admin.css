@@ -67,3 +67,12 @@ th, .login-brand small, .login-foot { color: var(--muted); }
 #editProductVariants .form-grid{padding:.5rem 0}
 #editProductVariants img{object-fit:cover;vertical-align:middle}
 #editProductVariants select{max-width:100%}
+html[data-theme=dark]{color-scheme:dark;--paper:#201b1d;--white:#2b2326;--ink:#f8f0ea;--muted:#c8babe;--line:#524249;--soft:#382d32;--shadow:0 12px 42px #120d1080}
+html[data-theme=dark] :is(.panel,.topbar,.detail-item,.metric,.stat-card,.mobile-workspace,table,td,th,fieldset,details,input,select,textarea){background-color:var(--white);color:var(--ink);border-color:var(--line)}
+html[data-theme=dark] :is(.row-action,.text-action,.eyebrow,.table-subline,.inventory-form label){color:#f1becd}
+html[data-theme=dark] :is(.row-action,.stock-adjust,.low-stock-row,.toolbar){background-color:var(--soft)}
+html[data-theme=dark] :is(.primary-button,.login-card button){color:#fff}
+html[data-theme=dark] :is(input,textarea)::placeholder{color:#c2b4ba}
+@media(max-width:720px){.topbar .admin-identity{flex-wrap:wrap;justify-content:flex-end}#adminTheme{min-height:36px}}
+
+html[data-theme=dark] :is(.login-card h1 em,#adminRole){color:#efb8c9}

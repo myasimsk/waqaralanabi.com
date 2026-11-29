@@ -688,6 +688,48 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const refundDetails = await db.query("SELECT status, refund_minor FROM order_return_requests WHERE id=$1", [refund.requestId]);
       assert.deepEqual(refundDetails.rows[0], { status: "completed", refund_minor: filed.json().creditMinor });
 
+      {
+        const remoteAddress="192.0.2.154";
+        const request=(method,url,payload,cookies=adminCookies)=>app.inject({method,url,payload,cookies,remoteAddress});
+        const zone={revision:0,region:"Synthetic province",fee:1200,freeFrom:2000000,eta:"Three test days",enabled:false};
+        const base=catalogue.json().products[0];
+        const total=Number(base.price_minor);
+        const items=[{variantId:base.variants[1].id,quantity:1}];
+        const rule={revision:0,code:"WA-SYNTH",kind:"percent",amount:1250,minimum:0,starts:"2020-01-01",ends:"2099-12-31",maxUses:1,
+          productIds:[base.id],collection:base.category,enabled:false};
+        const quote=(code="",selection=items)=>request("POST","/checkout/quote",{region:zone.region,code,items:selection},{});
+        const currentStaff=(await loginWith(replacementPassword)).cookies.find(c=>c.name==="wa_admin_session");
+        assert.equal((await request("PUT","/admin/commercial/zone",zone,{[currentStaff.name]:currentStaff.value})).statusCode,403);
+        assert.equal((await request("PUT","/admin/commercial/zone",zone)).statusCode,200);
+        assert.equal((await request("PUT","/admin/commercial/discount",rule)).statusCode,200);
+        assert.equal((await quote()).json().shipping,0);
+        assert.equal((await quote(rule.code)).statusCode,409);
+        assert.equal((await request("PUT","/admin/commercial/zone",{...zone,revision:1,enabled:true})).statusCode,200);
+        assert.equal((await request("PUT","/admin/commercial/discount",{...rule,revision:1,enabled:true})).statusCode,200);
+        assert.equal((await quote(rule.code,[{variantId:catalogue.json().products[1].variants[0].id,quantity:1}])).statusCode,409);
+        const approved=(await quote(rule.code)).json();
+        assert.deepEqual(approved,{shipping:1200,discount:Math.floor(total/8),eta:zone.eta});
+        const submit=key=>({...fixture,idempotencyKey:key,region:zone.region,items,discountCode:rule.code,expectedDiscountMinor:approved.discount,expectedShippingMinor:1200});
+        const unchanged=await request("POST","/checkout/orders",{...submit(randomUUID()),expectedShippingMinor:0});
+        assert.equal(unchanged.json().error,"QUOTE_CHANGED");
+        const bodies=[submit(randomUUID()),submit(randomUUID())];
+        const race=await Promise.all(bodies.map(body=>request("POST","/checkout/orders",body)));
+        assert.deepEqual(race.map(r=>r.statusCode).sort(),[201,409]);
+        const success=race.findIndex(r=>r.statusCode===201);
+        const confirmed=race[success].json().order;
+        assert.equal(Number(confirmed.totalMinor),total-approved.discount+1200);
+        assert.equal(confirmed.deliveryEstimate,zone.eta);
+        assert.equal((await request("POST","/checkout/orders",bodies[success])).json().order.orderNumber,confirmed.orderNumber);
+        assert.equal((await db.query("SELECT uses FROM preview_discounts WHERE code=$1",[rule.code])).rows[0].uses,1);
+        assert.equal((await request("PUT","/admin/commercial/discount",{...rule,revision:2,kind:"fixed",amount:101,maxUses:2,enabled:true})).statusCode,200);
+        assert.equal((await quote(rule.code)).json().discount,101);
+        assert.equal((await request("PUT","/admin/commercial/zone",{...zone,revision:2,enabled:true,freeFrom:1})).statusCode,200);
+        assert.equal((await quote()).json().shipping,0);
+        assert.match((await request("GET","/admin/orders/"+confirmed.orderNumber+"/documents/invoice")).body,/Three test days/);
+        assert.equal(statement.json().summary.gross_profit,null);
+        assert.equal(BigInt(statement.json().summary.net_revenue),BigInt(statement.json().summary.merchandise)-BigInt(statement.json().summary.discounts)+BigInt(statement.json().summary.shipping)-BigInt(statement.json().summary.returned));
+      }
+
       // Wallet issuance, simultaneous checkout, order views and cancellation reversal.
       const customerId = (await db.query("SELECT id FROM customers WHERE email=$1", [fixture.email])).rows[0].id;
       const adminWalletPath = "/admin/customers/" + customerId + "/store-credit";

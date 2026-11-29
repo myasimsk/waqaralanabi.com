@@ -8,7 +8,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXE
 const origin = "http://127.0.0.1:8763";
 const mime = { html:"text/html", js:"application/javascript", css:"text/css" };
 try {
-  for (const [view, theme] of [["/?store=pk","light"], ["/?store=pk","dark"], ["/admin.html","light"]]) {
+  for (const [view, theme] of [["/?store=pk","light"], ["/?store=pk","dark"], ["/admin.html","light"],["/admin.html","dark"]]) {
     const page = await browser.newPage({ viewport:{ width:390, height:900 }, hasTouch:true, isMobile:true });
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());

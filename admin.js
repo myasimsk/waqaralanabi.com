@@ -1,6 +1,15 @@
 (() => {
 "use strict";
 const $ = (selector, root=document) => root.querySelector(selector);
+const setTheme=dark=>{
+  document.documentElement.dataset.theme=dark?"dark":"light";
+  $("#adminTheme").textContent=dark?"Light mode":"Dark mode";
+};
+try{setTheme(localStorage.getItem("wa-theme")==="dark");}catch{setTheme(false);}
+$("#adminTheme").onclick=()=>{
+  setTheme(document.documentElement.dataset.theme!=="dark");
+  try{localStorage.setItem("wa-theme",document.documentElement.dataset.theme);}catch{}
+};
 const API = window.WA_API_BASE || ((location.hostname === "localhost" || location.hostname === "127.0.0.1") ? "http://127.0.0.1:4000" : "/api");
 const state = {admin:null,customerOffset:0,orderOffset:0,limit:20,customerSearch:"",orderSearch:"",orderStatus:"",newsletterOffset:0,newsletterSearch:"",currentView:"overview"};
 const escapeHtml = value => String(value == null ? "" : value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -18,7 +27,7 @@ async function api(path, options={}) {
   if (!response.ok) { const error = new Error(body.message || body.error || "The request could not be completed."); error.status=response.status; throw error; }
   return body;
 }
-function showLogin(show) { $("#loginScreen").classList.toggle("hidden",!show); }
+function showLogin(show) { $(".admin-shell").inert=show; $("#loginScreen").classList.toggle("hidden",!show); }
 const mobileWorkspace=$("#mobileWorkspace");
 function syncMobileWorkspace(){
   const buttons=[...document.querySelectorAll(".side-nav [data-view]:not([hidden])")];
@@ -36,7 +45,7 @@ function setView(name) {
   syncMobileWorkspace();
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
   document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===name));
-  const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",orders:"Orders",returns:"Returns & exchanges",support:"Client Services",content:"Storefront copy",circle:"WA Circle",finance:"Finance",staff:"Staff access","activity":"Activity log",newsletter:"Newsletter"};
+  const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",orders:"Orders",returns:"Returns & exchanges",support:"Client Services",content:"Storefront copy",circle:"WA Circle",commercial:"Delivery & discounts",finance:"Finance",staff:"Staff access","activity":"Activity log",newsletter:"Newsletter"};
   $("#pageTitle").textContent=titles[name] || "Overview";
   notice("");
   if(name==="inventory") loadInventory();
@@ -46,6 +55,7 @@ function setView(name) {
   if(name==="support") void loadSupportInbox();
   if(name==="content") void loadStorefrontEditor();
   if(name==="circle") void loadCircleSettings();
+  if(name==="commercial") void loadCommercial();
   if(name==="finance") void loadFinance();
   if(name==="staff") void loadStaff();
   if(name==="activity") loadActivity();
@@ -463,7 +473,7 @@ async function loadOrderDetail(orderNumber) {
         receiptActions+='<button class="row-action" id="approveTransfer" type="button">Approve payment</button><button class="row-action" id="rejectTransfer" type="button">Reject proof</button>';
       }
     }
-    panel.innerHTML='<div class="detail-head"><div><p class="eyebrow">ORDER DETAILS</p><h3>'+escapeHtml(o.order_number)+'</h3><p>'+escapeHtml(o.customer_name || o.customer_email || "Guest")+'</p></div><button class="detail-close" id="closeOrderDetail">Close ×</button></div><div class="detail-grid"><div class="detail-item"><small>ORDER STATUS</small><b>'+status(o.status)+'</b></div><div class="detail-item"><small>PAYMENT STATUS</small><b>'+status(o.payment_status)+'</b></div><div class="detail-item"><small>AMOUNT PAYABLE</small><b>'+money(o.total_minor,o.currency)+'</b></div>'+(Number(o.store_credit_minor)>0?'<div class="detail-item"><small>STORE CREDIT APPLIED</small><b>'+money(o.store_credit_minor,o.currency)+'</b></div>':"")+'<div class="detail-item"><small>PAYMENT METHOD</small><b>'+escapeHtml(o.payment_method||"Not recorded")+'</b></div><div class="detail-item"><small>DELIVERY CHARGE</small><b>'+(o.shipping_quote_required?"To be confirmed":money(o.shipping_minor,o.currency))+'</b></div><div class="detail-item"><small>PLACED</small><b>'+escapeHtml(date(o.placed_at))+'</b></div></div><div class="order-payment-actions">'+receiptActions+'</div><div class="order-payment-actions"><p class="table-subline">'+(o.order_number.startsWith("WAT-")?"Simulated fulfilment · no shipment or payment collection":"Order fulfilment")+'</p>'+(o.status==="pending_payment"?'<button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="confirmed"?'<button class="row-action" data-order-status="processing" type="button">Mark processing</button><button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="processing"?'<button class="row-action" data-order-status="shipped" type="button">Mark shipped</button><button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="shipped"?'<button class="row-action" data-order-status="delivered" type="button">Mark delivered</button>':'<span class="table-subline">No further fulfilment actions.</span>')+'</div><h3 style="margin:22px 0 10px">Items</h3><div class="table-wrap"><table><thead><tr><th>PRODUCT</th><th>SKU</th><th>SIZE</th><th>COLOUR</th><th>QTY</th><th>LINE TOTAL</th></tr></thead><tbody>'+(data.items.length?data.items.map(i=>'<tr><td>'+escapeHtml(i.product_name_snapshot)+'</td><td>'+escapeHtml(i.sku_snapshot || "—")+'</td><td>'+escapeHtml(i.size_snapshot || "—")+'</td><td>'+escapeHtml(i.color_snapshot || "—")+'</td><td>'+number(i.quantity)+'</td><td>'+money(i.line_total_minor,o.currency)+'</td></tr>').join(""):'<tr><td colspan="6" class="empty-cell">No line items recorded.</td></tr>')+'</tbody></table></div>';
+    panel.innerHTML='<div class="detail-head"><div><p class="eyebrow">ORDER DETAILS</p><h3>'+escapeHtml(o.order_number)+'</h3><p>'+escapeHtml(o.customer_name || o.customer_email || "Guest")+'</p></div><button class="detail-close" id="closeOrderDetail">Close ×</button></div><div class="detail-grid"><div class="detail-item"><small>ORDER STATUS</small><b>'+status(o.status)+'</b></div><div class="detail-item"><small>PAYMENT STATUS</small><b>'+status(o.payment_status)+'</b></div><div class="detail-item"><small>AMOUNT PAYABLE</small><b>'+money(o.total_minor,o.currency)+'</b></div>'+(Number(o.store_credit_minor)>0?'<div class="detail-item"><small>STORE CREDIT APPLIED</small><b>'+money(o.store_credit_minor,o.currency)+'</b></div>':"")+'<div class="detail-item"><small>PAYMENT METHOD</small><b>'+escapeHtml(o.payment_method||"Not recorded")+'</b></div><div class="detail-item"><small>DELIVERY CHARGE</small><b>'+(o.shipping_quote_required?"To be confirmed":money(o.shipping_minor,o.currency))+'</b></div><div class="detail-item"><small>DISCOUNT</small><b>'+money(o.discount_minor,o.currency)+'</b></div>'+(o.delivery_estimate?'<div class="detail-item"><small>ESTIMATED DELIVERY</small><b>'+escapeHtml(o.delivery_estimate)+'</b></div>':'')+'<div class="detail-item"><small>PLACED</small><b>'+escapeHtml(date(o.placed_at))+'</b></div></div><div class="order-payment-actions">'+receiptActions+'</div><div class="order-payment-actions"><p class="table-subline">'+(o.order_number.startsWith("WAT-")?"Simulated fulfilment · no shipment or payment collection":"Order fulfilment")+'</p>'+(o.status==="pending_payment"?'<button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="confirmed"?'<button class="row-action" data-order-status="processing" type="button">Mark processing</button><button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="processing"?'<button class="row-action" data-order-status="shipped" type="button">Mark shipped</button><button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="shipped"?'<button class="row-action" data-order-status="delivered" type="button">Mark delivered</button>':'<span class="table-subline">No further fulfilment actions.</span>')+'</div><h3 style="margin:22px 0 10px">Items</h3><div class="table-wrap"><table><thead><tr><th>PRODUCT</th><th>SKU</th><th>SIZE</th><th>COLOUR</th><th>QTY</th><th>LINE TOTAL</th></tr></thead><tbody>'+(data.items.length?data.items.map(i=>'<tr><td>'+escapeHtml(i.product_name_snapshot)+'</td><td>'+escapeHtml(i.sku_snapshot || "—")+'</td><td>'+escapeHtml(i.size_snapshot || "—")+'</td><td>'+escapeHtml(i.color_snapshot || "—")+'</td><td>'+number(i.quantity)+'</td><td>'+money(i.line_total_minor,o.currency)+'</td></tr>').join(""):'<tr><td colspan="6" class="empty-cell">No line items recorded.</td></tr>')+'</tbody></table></div>';
     if(o.status==="processing"){
       const dispatch=panel.querySelector('[data-order-status="shipped"]');
       if(dispatch){
@@ -890,6 +900,64 @@ photoForm.addEventListener("submit",async event=>{
 });
 $("#cancelProductEdit").addEventListener("click",()=>{photoForm.hidden=true;});
 
+async function loadCommercial(){
+  const feedback=$("#commercialFeedback");
+  const forms=[$("#zoneRule"),$("#discountRule")];
+  forms.forEach(form=>form.querySelector('[type="submit"]').disabled=true);
+  try{
+    const [{zones,discounts},{products}]=await Promise.all([api("/admin/commercial"),api("/catalog")]);
+    forms.forEach((form,index)=>{
+      const isZone=index===0;
+      const rows=isZone?zones:discounts,key=isZone?"region":"code";
+      const picker=form.querySelector("[data-existing]");
+      picker.replaceChildren(new Option(isZone?"New zone":"New code",""),...rows.map(row=>new Option(row[key]+(row.enabled?" · enabled":" · draft"),row[key])));
+      function edit(){
+        const selected=picker.value;
+        const row=rows.find(item=>item[key]===selected);
+        form.reset();picker.value=selected;
+        form.dataset.revision=row?.revision||0;
+        form.elements[key].readOnly=Boolean(row);
+        form.elements.enabled.checked=Boolean(row?.enabled);
+        if(isZone){
+          form.elements.region.value=row?.region||"";
+          form.elements.fee.value=row?row.fee/100:"";
+          form.elements.freeFrom.value=row?.free_from==null?"":row.free_from/100;
+          form.elements.eta.value=row?.eta||"";
+        }else{
+          for(const name of ["code","starts","ends","collection"])form.elements[name].value=row?.[name]||"";
+          form.elements.kind.value=row?.kind||"percent";
+          form.elements.amount.value=row?row.amount/100:"";
+          form.elements.minimum.value=(row?.minimum||0)/100;
+          form.elements.maxUses.value=row?.max_uses||"";
+          form.querySelector("[data-uses]").textContent=row?row.uses+" redemptions recorded.":"";
+          const selectedIds=new Set(row?.product_ids||[]);
+          const choices=new Map(products.map(p=>[p.id,p.name]));
+          selectedIds.forEach(id=>{if(!choices.has(id))choices.set(id,"Unpublished product · "+id);});
+          const list=form.querySelector("[data-products]");list.replaceChildren();
+          for(const [id,name] of choices){
+            const label=document.createElement("label"),input=document.createElement("input");
+            input.type="checkbox";input.name="products";input.value=id;input.checked=selectedIds.has(id);label.append(input,name);list.append(label);
+          }
+        }
+      }
+      picker.onchange=edit;edit();
+      const save=form.querySelector('[type="submit"]');save.disabled=false;
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        const data=new FormData(form);
+        const common={enabled:data.has("enabled"),revision:Number(form.dataset.revision)};
+        const payload=isZone?{...common,region:data.get("region"),fee:optionalMinor(data.get("fee")),freeFrom:optionalMinor(data.get("freeFrom")),eta:data.get("eta")}:
+          {...common,code:data.get("code"),kind:data.get("kind"),amount:optionalMinor(data.get("amount")),minimum:optionalMinor(data.get("minimum")),starts:data.get("starts"),
+          ends:data.get("ends"),maxUses:Number(data.get("maxUses")),collection:data.get("collection")||null,productIds:data.getAll("products")};
+        save.disabled=true;
+        try{
+          await api("/admin/commercial/"+(isZone?"zone":"discount"),{method:"PUT",body:JSON.stringify(payload)});
+          await loadCommercial();feedback.textContent=common.enabled?"Rule enabled for preview orders.":"Draft saved.";
+        }catch(error){feedback.textContent=error.message;}finally{save.disabled=false;}
+      };
+    });
+  }catch(error){feedback.textContent=error.message;}
+}
 const financeFilter=$("#financeFilter"), expenseForm=$("#expenseForm");
 function initializeFinanceDates(){
   const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Karachi",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -908,9 +976,9 @@ async function loadFinance(offset=0){
     const {summary,expenses,hasMore}=await api("/admin/finance?"+params);
     if(!loading.isConnected||state.currentView!=="finance")return;
     area.innerHTML='<div class="detail-grid">'+
-      [["Payments recorded",summary.paid],["Simulated cash refunds",summary.refunded],["Returns settled in credit",summary.return_credit],["Recorded expenses",summary.expenses],["Known item costs",summary.known_item_cost],["Cash after known costs",summary.cash_after_known_costs]].map(([label,value])=>
-        '<div class="detail-item"><small>'+label+'</small><b>'+money(value)+'</b></div>').join("")+'</div>'+
-      '<p>Units missing a recorded cost: '+number(summary.units_without_cost)+'. The cash figure subtracts simulated cash refunds, recorded expenses and known item costs from payments received.</p>'+
+      [["Delivered merchandise",summary.merchandise],["Discounts on sales",summary.discounts],["Shipping income",summary.shipping],["Settled returns",summary.returned],["Net revenue",summary.net_revenue],["Delivered item costs (known)",summary.delivered_cost],["Cost returned to stock (known)",summary.recovered_cost],["Gross profit",summary.gross_profit],["Payments recorded",summary.paid],["Simulated cash refunds",summary.refunded],["Returns settled in credit",summary.return_credit],["Recorded expenses",summary.expenses],["Known item costs",summary.known_item_cost],["Cash after known costs",summary.cash_after_known_costs]].map(([label,value])=>
+        '<div class="detail-item"><small>'+label+'</small><b>'+(label==="Gross profit"&&value==null?"Incomplete costs":money(value))+'</b></div>').join("")+'</div>'+
+      '<p>Sales use the delivery date, returns use settlement, and recovered costs use the restock date. Gross profit excludes operating expenses. Missing cost snapshots on delivered or restocked units: '+number(Number(summary.missing_delivered||0)+Number(summary.missing_recovered||0))+'.</p><p>Paid units missing a recorded cost: '+number(summary.units_without_cost)+'. The cash figure subtracts simulated cash refunds, recorded expenses and known item costs from payments received.</p>'+
       (expenses.length?'<div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th>Status</th></tr></thead><tbody>'+
         expenses.map(row=>'<tr><td>'+escapeHtml(row.expense_date)+'</td><td>'+escapeHtml(row.description)+'</td><td>'+escapeHtml(row.category)+'</td><td>'+money(row.amount_minor)+'</td><td>'+
           (row.voided_at?'Voided · '+escapeHtml(row.void_reason):
@@ -1033,6 +1101,7 @@ async function enterAdmin(admin) {
   $('[data-view="support"]').hidden=!["owner","manager","support"].includes(admin.role);
   $('[data-view="circle"]').hidden=admin.role!=="owner";
   $('[data-view="content"]').hidden=!["owner","manager"].includes(admin.role);
+  $('[data-view="commercial"]').hidden=admin.role!=="owner";
   $('[data-view="finance"]').hidden=!["owner","manager"].includes(admin.role);
   $('[data-view="staff"]').hidden=admin.role!=="owner";
   showLogin(false); setView("overview");

@@ -397,6 +397,26 @@ function createCheckoutKey(){
  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join("-");
 }
 function currentBagSubtotal(){return bag.reduce((sum,item)=>sum+variantPrice(products.find(p=>String(p.id)===String(item.id)),item.color,item.size)*item.qty,0);}
+let checkoutQuote={shipping:0,discount:0,eta:""},quoteSequence=0;
+function quoteInput(){
+ const fields=$("#waCheckoutForm").elements;
+ return {code:fields.discountCode.value.trim().toUpperCase(),region:fields.region.value.trim(),items:checkoutVariantItems()};
+}
+async function reviewQuote(){
+ const version=++quoteSequence,feedback=$("#waQuoteFeedback");
+ try{
+  const input=quoteInput();
+  const response=await fetch(WA_API_BASE+"/checkout/quote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(input),signal:AbortSignal.timeout(15000)});
+  const result=await response.json();
+  if(version!==quoteSequence||JSON.stringify(input)!==JSON.stringify(quoteInput()))return;
+  if(!response.ok)throw new Error(result.message||"Unable to price this bag.");
+  if(!Number.isSafeInteger(result.shipping)||!Number.isSafeInteger(result.discount))throw new Error("Unable to confirm the quote. Please try again.");
+  checkoutQuote=result;feedback.textContent=result.eta?"Estimated delivery: "+result.eta:"Delivery and discount reviewed.";
+  syncCheckoutReceipt();
+ }catch(error){if(version===quoteSequence)feedback.textContent=error.message;}
+}
+$("#waReviewQuote").onclick=reviewQuote;
+$("#waCheckoutForm").elements.region.addEventListener("change",()=>{if(!previewCheckoutAttempt)void reviewQuote();});
 let checkoutCreditMinor=0;
 let checkoutCreditRequest=0;
 async function refreshCheckoutCredit(){
@@ -464,7 +484,9 @@ function escapeTestHtml(value){return String(value??"").replace(/[&<>"']/g,char=
 function showTestCheckoutResult(order, claim=null, receiptFile=null){
  const form=$("#waCheckoutForm"),result=$("#waCheckoutResult");
  form.hidden=true;result.hidden=false;
- result.innerHTML='<p class="eyebrow">TEST ORDER / NOT REAL</p><h3>Test order<br><em>recorded.</em></h3><p class="wa-order-number">TEST ORDER NUMBER <strong>'+escapeTestHtml(order.orderNumber)+'</strong></p><div class="wa-order-summary"><div><span>Merchandise subtotal</span><strong>'+money(order.subtotal)+'</strong></div>'+(order.credit?'<div><span>Store credit applied</span><strong>−'+money(order.credit)+'</strong></div><div><span>Remaining simulated payment</span><strong>'+money(order.due)+'</strong></div>':"")+'<div><span>Shipping simulation</span><strong>FREE</strong></div><div class="wa-order-total"><span>Payment</span><strong>NOT COLLECTED</strong></div></div><p class="wa-test-mode-warning">'+"This test order was saved to the preview database. No payment or delivery will occur."+'</p><button type="button" class="button button-burgundy" id="waFinishCheckout">Continue exploring</button>';
+ result.innerHTML='<p class="eyebrow">TEST ORDER / NOT REAL</p><h3>Test order<br><em>recorded.</em></h3><p class="wa-order-number">TEST ORDER NUMBER <strong>'+escapeTestHtml(order.orderNumber)+'</strong></p><div class="wa-order-summary"><div><span>Merchandise subtotal</span><strong>'+money(order.subtotal)+'</strong></div>'+(order.credit?'<div><span>Store credit applied</span><strong>−'+money(order.credit)+'</strong></div><div><span>Remaining simulated payment</span><strong>'+money(order.due)+'</strong></div>':"")+'<div><span>Shipping simulation</span><strong>'+money(order.shipping||0)+'</strong></div>'+(order.discount?'<div><span>Discount</span><strong>−'+money(order.discount)+'</strong></div>':'')+(order.eta?'<div><span>Estimated delivery</span><strong>'+escapeTestHtml(order.eta)+'</strong></div>':'')+'<div><span>Order total after credit</span><strong>'+money(order.due)+'</strong></div><div class="wa-order-total"><span>Payment</span><strong>NOT COLLECTED</strong></div></div><p class="wa-test-mode-warning">'+"This test order was saved to the preview database. No payment or delivery will occur."+'</p><button type="button" class="button button-burgundy" id="waFinishCheckout">Continue exploring</button>';
+ checkoutQuote={shipping:0,discount:0,eta:""};++quoteSequence;
+ $("#waCheckoutForm").elements.discountCode.value="";$("#waQuoteFeedback").textContent="";
  if(order.paymentMethod==="bank_transfer"){
   const upload=document.createElement("div");
   upload.className="wa-bank-instructions";
@@ -529,7 +551,13 @@ window.WAUploadTransferReceipt=async function(orderNumber,file,accessToken){
 
 function syncCheckoutReceipt(){
  const useCredit=$("#waCheckoutCredit input").checked;
- const remaining=Math.max(0,Math.round(currentBagSubtotal()*100)-(useCredit?checkoutCreditMinor:0));
+ const merchandise=Math.max(0,Math.round(currentBagSubtotal()*100)-checkoutQuote.discount);
+ const applied=useCredit?Math.min(merchandise,checkoutCreditMinor):0;
+ const remaining=merchandise-applied+checkoutQuote.shipping;
+ $("#waShippingAmount").textContent=checkoutQuote.shipping?money(checkoutQuote.shipping/100):"FREE";
+ $("#waDiscountLine").hidden=!checkoutQuote.discount;
+ $("#waDiscountLine strong").textContent="−"+money(checkoutQuote.discount/100);
+ if(checkoutCreditMinor)$("#waCheckoutCreditAmount").textContent=money(Math.min(merchandise,checkoutCreditMinor)/100)+" can be applied to this order.";
  $("#waCheckoutTotal").textContent=money(remaining/100);
  const bank=remaining>0&&$("#waCheckoutForm input[value=bank_transfer]").checked;
  $("#waCheckoutReceipt").hidden=!bank;
@@ -551,9 +579,14 @@ $("#waCheckoutForm").addEventListener("submit",async event=>{
   const items=checkoutVariantItems();
   const body={fullName:String(data.get("fullName")).trim(),email:String(data.get("email")).trim(),phone:String(data.get("phone")).trim(),addressLine1:String(data.get("addressLine1")).trim(),addressLine2:String(data.get("addressLine2")).trim(),city:String(data.get("city")).trim(),region:String(data.get("region")).trim(),postalCode:String(data.get("postalCode")).trim(),countryCode:"PK",paymentMethod:String(data.get("paymentMethod")),items};
   body.expectedSubtotalMinor=Math.round(currentBagSubtotal()*100);
-  if(data.has("useStoreCredit")&&checkoutCreditMinor>0){
+  const code=String(data.get("discountCode")||"").trim().toUpperCase();
+  if(code)body.discountCode=code;
+  if(checkoutQuote.shipping)body.expectedShippingMinor=checkoutQuote.shipping;
+  if(checkoutQuote.discount)body.expectedDiscountMinor=checkoutQuote.discount;
+  const applicableCredit=Math.min(checkoutCreditMinor,body.expectedSubtotalMinor-checkoutQuote.discount);
+  if(data.has("useStoreCredit")&&applicableCredit>0){
    body.useStoreCredit=true;
-   body.expectedStoreCreditMinor=checkoutCreditMinor;
+   body.expectedStoreCreditMinor=applicableCredit;
   }
   const fingerprint=JSON.stringify(body);
   if(previewCheckoutAttempt?.fingerprint!==fingerprint){
@@ -565,6 +598,10 @@ $("#waCheckoutForm").addEventListener("submit",async event=>{
   const response=await fetch(WA_API_BASE+"/checkout/orders",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)});
   const payload=await response.json().catch(()=>({}));
   if(!response.ok){
+   if(payload.error==="QUOTE_CHANGED"&&payload.quote){
+    ++quoteSequence;checkoutQuote=payload.quote;syncCheckoutReceipt();previewCheckoutAttempt=null;
+    $("#waQuoteFeedback").textContent=checkoutQuote.eta||"Updated totals are shown below.";
+   }
    if(payload.error==="PRICE_CHANGED"){
     previewCheckoutAttempt=null;
     closeCheckoutPreview();
@@ -583,7 +620,7 @@ $("#waCheckoutForm").addEventListener("submit",async event=>{
   previewCheckoutAttempt=null;
   const claim=accessToken?{orderNumber:payload.order.orderNumber,email:body.email,accessToken}:null;
   if(claim)document.dispatchEvent(new CustomEvent("wa-preview-order",{detail:claim}));
-  showTestCheckoutResult({orderNumber:payload.order.orderNumber,subtotal:Number(payload.order.subtotalMinor??payload.order.totalMinor)/100,credit:Number(payload.order.storeCreditMinor||0)/100,due:total,paymentMethod:payload.order.paymentMethod||body.paymentMethod},claim,receiptFile);
+  showTestCheckoutResult({orderNumber:payload.order.orderNumber,shipping:Number(payload.order.shippingMinor||0)/100,discount:Number(payload.order.discountMinor||0)/100,eta:payload.order.deliveryEstimate||"",subtotal:Number(payload.order.subtotalMinor??payload.order.totalMinor)/100,credit:Number(payload.order.storeCreditMinor||0)/100,due:total,paymentMethod:payload.order.paymentMethod||body.paymentMethod},claim,receiptFile);
  }catch(err){
   error.textContent=err.name==="TimeoutError"||err instanceof TypeError
    ?"The connection was interrupted. Submit again with the same details to check or safely retry this order."

@@ -10,7 +10,7 @@ async function download(reply: FastifyReply, number: string, customerId: string 
   if (!/^WAT-[A-Z0-9-]{3,60}$/.test(number)) return reply.code(404).send({ message:"Order not found." });
   const result = await db.query(
     `SELECT o.order_number,o.placed_at,o.status,o.payment_status,o.currency,o.subtotal_minor,o.discount_minor,
-       o.store_credit_minor,o.tax_minor,o.shipping_minor,o.total_minor,o.shipping_address_snapshot,
+       o.delivery_estimate,o.store_credit_minor,o.tax_minor,o.shipping_minor,o.total_minor,o.shipping_address_snapshot,
        (SELECT jsonb_agg(jsonb_build_object('name',i.product_name_snapshot,'sku',i.sku_snapshot,
          'colour',i.color_snapshot,'size',i.size_snapshot,'quantity',i.quantity,'line',i.line_total_minor)
          ORDER BY i.id) FROM order_items i WHERE i.order_id=o.id) AS items
@@ -33,7 +33,7 @@ async function download(reply: FastifyReply, number: string, customerId: string 
     '<title>'+title+' '+escape(number)+'</title><style>body{margin:3em auto;padding:0 1.25em;max-width:48em;font:16px system-ui;color:#231a1e}h1{color:#640a23}table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid #ddd;padding:.5em}dl{display:grid;grid-template-columns:1fr auto}dd{text-align:right}small{color:#55464b}</style>'+
     '<header>WAQAR AL ANABI · People not trends<h1>'+title+'</h1></header><p>Preview document · simulated order</p><b>'+escape(number)+'</b><p>'+
     escape(new Intl.DateTimeFormat("en-GB",{dateStyle:"long",timeZone:"Asia/Karachi"}).format(order.placed_at))+' · Order '+escape(order.status)+' · Payment '+escape(order.payment_status)+'</p>'+
-    '<h2>Delivery details</h2><p>'+addressLines.map(escape).join('<br>')+'</p><table><thead><tr><th>Piece / SKU</th><th>Colour / size</th><th>Qty</th>'+
+    '<h2>Delivery details</h2><p>'+[...addressLines,order.delivery_estimate].filter(Boolean).map(escape).join('<br>')+'</p><table><thead><tr><th>Piece / SKU</th><th>Colour / size</th><th>Qty</th>'+
     (packing?'':'<th>Amount</th>')+'</tr></thead><tbody>'+rows+'</tbody></table>'+totals+'</html>';
   return reply.header("Content-Disposition",'attachment; filename="'+number+'-'+(packing?'packing-slip':'invoice')+'.html"')
     .header("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'").type("text/html; charset=utf-8").send(html);
