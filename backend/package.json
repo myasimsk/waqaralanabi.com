@@ -13,7 +13,8 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "admin:create": "tsx src/scripts/create-admin.ts",
-    "db:seed-demo": "tsx src/scripts/seed-demo-data.ts"
+    "db:seed-demo": "tsx src/scripts/seed-demo-data.ts",
+    "catalogue:verify-recovery": "tsx src/scripts/verify-catalogue-recovery.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1179.0",

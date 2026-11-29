@@ -1344,3 +1344,5 @@ Published product photos can serve optimised WebP thumbnails and card images. Th
 Saved bag reconciliation now preserves published product identity across inventory refreshes. The preview Render blueprint explicitly selects storefront-preview. Regression checks run with node --test qa/bag-identity.test.mjs.
 
 Catalogue originals can now use a private R2 bucket when the four Render settings are supplied. Content-addressed keys let replacements preserve prior originals for historical recovery. Existing database images remain readable. Inventory can save up to 80 visible stock edits as one audited operation. Preview bucket activation and Neon recovery verification are tracked in catalogue-storage-recovery.md.
+
+The isolated restore can now verify every referenced catalogue original by checksum with `npm run catalogue:verify-recovery` from the backend. See the storage runbook for provider access, monitoring and validation.

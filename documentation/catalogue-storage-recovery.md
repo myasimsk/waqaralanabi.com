@@ -19,3 +19,9 @@ R2 Standard offers 10 GB-month, 1 million Class A operations and 10 million Clas
 4. Compare the restored product, photo references, order, payment and reservations with the recorded fixture. Copy the referenced R2 originals into a separate restore bucket and confirm their checksums match the PostgreSQL references. Verify zoom uses a restored original. Record the recovery time, plan limits and output in the QA report. The active branch and application connection remain in service during this exercise.
 
 See [Neon restore history](https://neon.com/docs/postgres/backup-restore/history-window). The GitHub recovery rehearsal validates PostgreSQL dumps with synthetic data. Provider retention and isolated hosted restoration need separate sign-off.
+
+## Monitor usage and verify restored originals
+
+In Cloudflare Billing, open **Spending limits and alerts** and create an account-wide budget alert for the first US$1 of usage-based spend. Verify the billing email can receive it. Review the R2 bucket's Metrics page for storage, writes and reads, alongside account billing. Budget alerts are email notifications and usage can continue after the threshold. See [Cloudflare budget alerts](https://developers.cloudflare.com/billing/manage/budget-alerts/).
+
+On an isolated restore, set the direct connection in `DATABASE_URL`, keep `DATABASE_SSL=true`, and supply the restore bucket settings and its restricted read token. From `backend`, run `npm run catalogue:verify-recovery`. It reads every distinct original referenced by the restored catalogue and verifies the SHA-256 key against the retrieved bytes. It exits unsuccessfully on missing or corrupt originals, database errors or an empty object-backed catalogue. It makes no writes and does not query customer documents. Record the number of verified objects and compare it with the restored gallery counts before checking the order and inventory fixture.
