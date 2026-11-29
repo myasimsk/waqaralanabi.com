@@ -107,3 +107,7 @@ Chromium checkout fixtures at all nine target widths displayed PKR 6,250.49 and 
 PostgreSQL integration tests verified a WebP rendition, conditional 304 response, invalidation on replacement and loss of access after deletion. The draft creation test assigned the Cream photo directly to the M variant. Truncated uploads with a valid PNG signature were rejected. The backend typecheck, build and eight database tests passed locally.
 
 The first CI recovery run used a newer pg_restore than PostgreSQL 16 and failed on transaction_timeout. The recovery step now runs the client tools from the PostgreSQL service container so its client and server major versions match.
+
+## Catalogue storage and bulk inventory
+
+All eight PostgreSQL integration cases passed with migration 029 locally. The synthetic product case verifies gallery publication, draft privacy, thumbnail generation, reordering, replacement and deletion. It also checks successful batch edits, rejection of stale inventory and rollback when one row conflicts. TypeScript and the backend build passed. R2 activation and Neon provider recovery are pending account configuration.

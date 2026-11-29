@@ -15,3 +15,5 @@ The evidence and original order identifiers for earlier checkout, accessibility 
 | Medium | Bag controls allowed quantities above the API limit. | Limit new bag entries to ten units per variant and twenty distinct options. Older oversized bags receive an actionable message. | Chromium verified the quantity limit and decreasing the count at 390 px. |
 
 A catalogue refresh could replace a saved product with a different product bearing the same name. Checkout now preserves published product IDs. Legacy numeric items migrate only when the name identifies exactly one published product. Two regression cases cover duplicates, removal and legacy migration.
+
+Inventory's numeric inputs used locale formatting, which could blank counts of 1,000 or more. Inputs now use raw integers. Bulk stock editing verifies expected counts and reservations inside one transaction.

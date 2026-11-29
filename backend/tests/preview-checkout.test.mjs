@@ -198,6 +198,19 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const editVariant=payload=>app.inject({method:"PATCH",url:variantUrl,cookies:adminCookies,payload});
       assert.equal((await editVariant({...variantUpdate,expectedStockOnHand:8})).statusCode,409);
       assert.equal((await editVariant(variantUpdate)).statusCode,200);
+      const stockBatch = (rows) => app.inject({
+        method:"PATCH",url:"/admin/inventory/variants/bulk-stock",cookies:adminCookies,
+        payload:{rows,reason:"Synthetic delivery count"},
+      });
+      const otherSize=publishedProduct.variants.find(row=>row.colour==="Burgundy"&&row.size==="M");
+      const first={id:burgundyL.id,stockOnHand:10,expectedStockOnHand:9};
+      const second={id:otherSize.id,stockOnHand:10,expectedStockOnHand:9};
+      assert.equal((await stockBatch([first,{...second,expectedStockOnHand:8}])).statusCode,409);
+      const successfulBatch=await stockBatch([first,second]);
+      assert.equal(successfulBatch.statusCode,200,successfulBatch.body);
+      assert.equal(successfulBatch.json().updated,2);
+      assert.equal((await stockBatch([first,second])).statusCode,409);
+      assert.equal((await stockBatch([first,second].map(row=>({...row,stockOnHand:9,expectedStockOnHand:10})))).statusCode,200);
       const mediaPath="/admin/inventory/products/"+publishedProduct.id+"/photos";
       const variantPhoto=await app.inject({method:"POST",url:mediaPath,cookies:adminCookies,
         payload:{...draftImages[1],variantId:burgundyL.id}});

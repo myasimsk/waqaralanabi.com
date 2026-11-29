@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
+import { readCatalogOriginal, saveCatalogOriginal } from "../media/catalog-originals.js";
 import { db } from "../db/pool.js";
 import { requireAdmin } from "./admin.js";
 
@@ -34,17 +35,18 @@ export async function catalogPhotoRoutes(app: FastifyInstance) {
     if (!id.success || !size.success) return reply.code(404).send({ message: "Photo not found." });
     const column = size.data === "thumb" ? "thumbnail_webp" : "card_webp";
     const result = await db.query(
-      `SELECT f.mime_type, CASE WHEN $2 AND f.${column} IS NOT NULL THEN NULL ELSE f.photo_bytes END AS original,
+      `SELECT f.mime_type, f.original_key, CASE WHEN $2 AND f.${column} IS NOT NULL THEN NULL ELSE f.photo_bytes END AS original,
        CASE WHEN $2 THEN f.${column} END AS derivative FROM catalog_photos f JOIN catalog_products p ON p.id=f.product_id
        WHERE f.id=$1 AND p.is_active`, [id.data, Boolean(size.data)],
     );
     const photo = result.rows[0];
     if (!photo) return reply.code(404).send({ message: "Photo not found." });
     let derivative: Buffer | null = photo.derivative;
+    const original = derivative ? null : await readCatalogOriginal(photo.original, photo.original_key);
     if (size.data && !derivative) {
       // Original bytes stay available for zoom and older catalogue images.
       try {
-        derivative = await sharp(photo.original, { limitInputPixels: 24_000_000 })
+        derivative = await sharp(original!, { limitInputPixels: 24_000_000 })
           .rotate().resize({ width: size.data === "thumb" ? 160 : 640, height:size.data === "thumb" ? 240 : 960, fit:"inside", withoutEnlargement:true })
           .webp({quality:82}).toBuffer();
       } catch {
@@ -52,11 +54,11 @@ export async function catalogPhotoRoutes(app: FastifyInstance) {
       }
       if (derivative) {
         // A replacement during encoding must never inherit the old derivative.
-        await db.query(`UPDATE catalog_photos SET ${column}=$2 WHERE id=$1 AND photo_bytes=$3 AND ${column} IS NULL`,
-          [id.data, derivative, photo.original]);
+        await db.query(`UPDATE catalog_photos SET ${column}=$2 WHERE id=$1 AND photo_bytes IS NOT DISTINCT FROM $3 AND original_key IS NOT DISTINCT FROM $4 AND ${column} IS NULL`,
+          [id.data, derivative, photo.original, photo.original_key]);
       }
     }
-    const bytes: Buffer = derivative ?? photo.original;
+    const bytes: Buffer = derivative ?? original!;
     const etag = '"' + createHash("sha256").update(bytes).digest("hex") + '"';
     reply.header("Cache-Control","private, no-cache, must-revalidate").header("ETag",etag)
       .header("X-Content-Type-Options","nosniff");
@@ -70,12 +72,12 @@ export async function catalogPhotoRoutes(app: FastifyInstance) {
     if (!["owner","manager"].includes(admin.role)) return reply.code(403).send({ message: "Product editing access is required." });
     const ids = photoIdSchema.safeParse(request.params);
     if (!ids.success) return reply.code(404).send({ message: "Photo not found." });
-    const result = await db.query("SELECT mime_type, photo_bytes FROM catalog_photos WHERE id=$1 AND product_id=$2",
+    const result = await db.query("SELECT mime_type, photo_bytes, original_key FROM catalog_photos WHERE id=$1 AND product_id=$2",
       [ids.data.photoId, ids.data.productId]);
     const photo = result.rows[0];
     if (!photo) return reply.code(404).send({ message: "Photo not found." });
     return reply.type(photo.mime_type).header("Cache-Control","private, no-store")
-      .header("X-Content-Type-Options","nosniff").send(photo.photo_bytes);
+      .header("X-Content-Type-Options","nosniff").send(await readCatalogOriginal(photo.photo_bytes,photo.original_key));
   });
 
   app.post("/admin/inventory/products/:productId/photos", {
@@ -90,6 +92,7 @@ export async function catalogPhotoRoutes(app: FastifyInstance) {
     if (!id.success || !input.success) return reply.code(400).send({ message: "Choose a JPEG, PNG or WebP up to 1 MB and enter an image description." });
     const bytes = Buffer.from(input.data.data,"base64");
     if (!await matchesCatalogImage(bytes,input.data.mime)) return reply.code(400).send({ message: "The file is not a supported image." });
+    const stored = await saveCatalogOriginal(bytes,input.data.mime);
     const client = await db.connect();
     try {
       await client.query("BEGIN");
@@ -116,9 +119,9 @@ export async function catalogPhotoRoutes(app: FastifyInstance) {
         }
       }
       const result = await client.query(
-        `INSERT INTO catalog_photos (product_id,mime_type,photo_bytes,alt_text,colour,variant_id)
-         SELECT $1,$2,$3,$4,$5,$6 WHERE (SELECT count(*) FROM catalog_photos WHERE product_id=$1)<6
-         RETURNING id,alt_text,colour`, [id.data.productId,input.data.mime,bytes,input.data.alt,colour,variantId],
+        `INSERT INTO catalog_photos (product_id,mime_type,photo_bytes,alt_text,colour,variant_id,original_key)
+         SELECT $1,$2,$3,$4,$5,$6,$7 WHERE (SELECT count(*) FROM catalog_photos WHERE product_id=$1)<6
+         RETURNING id,alt_text,colour`, [id.data.productId,input.data.mime,stored.bytes,input.data.alt,colour,variantId,stored.key],
       );
       await client.query("COMMIT");
       if (!result.rowCount) return reply.code(409).send({ message: "This product already has six uploaded preview photos." });
@@ -169,9 +172,10 @@ export async function catalogPhotoRoutes(app: FastifyInstance) {
     if (!id.success||!input.success) return reply.code(400).send({message:"Choose a supported photo and enter a description."});
     const bytes=Buffer.from(input.data.data,"base64");
     if(!await matchesCatalogImage(bytes,input.data.mime))return reply.code(400).send({message:"The file is not a supported image."});
+    const stored = await saveCatalogOriginal(bytes,input.data.mime);
     const result=await db.query(
-      "UPDATE catalog_photos SET mime_type=$3,photo_bytes=$4,alt_text=$5 WHERE product_id=$1 AND id=$2 RETURNING id",
-      [id.data.productId,id.data.photoId,input.data.mime,bytes,input.data.alt],
+      "UPDATE catalog_photos SET mime_type=$3,photo_bytes=$4,alt_text=$5,original_key=$6 WHERE product_id=$1 AND id=$2 RETURNING id",
+      [id.data.productId,id.data.photoId,input.data.mime,stored.bytes,input.data.alt,stored.key],
     );
     if(!result.rowCount)return reply.code(404).send({message:"Photo not found."});
     return {saved:true};

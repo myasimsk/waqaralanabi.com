@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { db } from "../db/pool.js";
 import { catalogPhotoSchema, matchesCatalogImage } from "./catalog-photos.js";
+import { saveCatalogOriginal } from "../media/catalog-originals.js";
 import { requireAdmin } from "./admin.js";
 
 const slugSchema = z.string().trim().min(2).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
@@ -126,6 +127,10 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
       }
     }
     try {
+      const storedPhotos = await Promise.all(p.photos.map(async photo => {
+        const stored = await saveCatalogOriginal(Buffer.from(photo.data, "base64"), photo.mime);
+        return { ...photo, data: stored.bytes?.toString("base64") ?? null, key: stored.key };
+      }));
       const result = await db.query(
         `WITH new_product AS (
           INSERT INTO catalog_products (name, slug, description, category, price_minor, currency, image_url, image_urls, is_active, specifications)
@@ -139,16 +144,16 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
           RETURNING id,colour,size
         )
         , new_photos AS (
-          INSERT INTO catalog_photos (product_id, mime_type, photo_bytes, alt_text, colour, variant_id, created_at)
+          INSERT INTO catalog_photos (product_id, mime_type, photo_bytes, alt_text, colour, variant_id, original_key, created_at)
           SELECT p.id, photo.value->>'mime', decode(photo.value->>'data', 'base64'), photo.value->>'alt',
-            photo.value->>'colour', v.id, statement_timestamp() + photo.ordinality * interval '1 microsecond'
+            photo.value->>'colour', v.id, photo.value->>'key', statement_timestamp() + photo.ordinality * interval '1 microsecond'
           FROM new_product p CROSS JOIN jsonb_array_elements($11::jsonb) WITH ORDINALITY AS photo(value, ordinality)
           LEFT JOIN new_variants v ON v.colour=photo.value->>'colour' AND v.size=photo.value->>'size'
           RETURNING id
         )
         SELECT p.*, (SELECT count(*)::int FROM new_variants) AS variant_count,
           (SELECT count(*)::int FROM new_photos) AS photo_count FROM new_product p`,
-        [p.name,p.slug,p.description,p.category,p.priceMinor,p.currency.toUpperCase(),p.imageUrls[0] ?? p.imageUrl ?? null,p.imageUrls,p.isActive,JSON.stringify(p.variants),JSON.stringify(p.photos),JSON.stringify(p.specifications??{})],
+        [p.name,p.slug,p.description,p.category,p.priceMinor,p.currency.toUpperCase(),p.imageUrls[0] ?? p.imageUrl ?? null,p.imageUrls,p.isActive,JSON.stringify(p.variants),JSON.stringify(storedPhotos),JSON.stringify(p.specifications??{})],
       );
       return reply.code(201).send({ product: result.rows[0] });
     } catch (error) {
@@ -253,6 +258,49 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
         return reply.code(409).send({ error: "VARIANT_ALREADY_EXISTS", message: "That SKU or colour and size combination already exists for this product." });
       }
       throw error;
+    }
+  });
+
+  app.patch("/variants/bulk-stock", async (request, reply) => {
+    const admin = await managerOnly(request, reply);
+    if (!admin) return;
+    const parsed = z.object({
+      reason: stockSchema.shape.reason,
+      rows: z.array(z.object({
+        id: idSchema,
+        stockOnHand: stockSchema.shape.stockOnHand,
+        expectedStockOnHand: stockSchema.shape.stockOnHand,
+      })).min(1).max(80),
+    }).refine(({ rows }) => new Set(rows.map(row => row.id)).size === rows.length).safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ message: "Enter a reason and change stock for up to 80 variants." });
+    const { rows, reason } = parsed.data;
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      const locked = await client.query(
+        "SELECT id, sku, stock_on_hand, reserved_quantity FROM product_variants WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE",
+        [rows.map(row => row.id)],
+      );
+      const current = new Map(locked.rows.map(row => [row.id,row]));
+      for (const row of rows) {
+        const variant = current.get(row.id);
+        if (!variant || variant.stock_on_hand !== row.expectedStockOnHand || row.stockOnHand < variant.reserved_quantity) {
+          await client.query("ROLLBACK");
+          return reply.code(409).send({ message: (variant?.sku ?? "A variant") + " changed or has reserved stock. Refresh inventory and check the counts." });
+        }
+        await client.query("UPDATE product_variants SET stock_on_hand=$2,updated_at=now() WHERE id=$1", [row.id,row.stockOnHand]);
+        await client.query(
+          "INSERT INTO admin_audit_logs (admin_user_id,action,entity_type,entity_id,reason,metadata) VALUES ($1,'inventory.stock_adjusted','product_variant',$2,$3,$4)",
+          [admin.id,row.id,reason,JSON.stringify({previousStock:variant.stock_on_hand,newStock:row.stockOnHand})],
+        );
+      }
+      await client.query("COMMIT");
+      return { updated:rows.length };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
     }
   });
 
