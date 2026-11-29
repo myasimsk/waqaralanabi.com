@@ -162,7 +162,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const draftImages = [
         { colour: "Black", mime: "image/png", alt: "Synthetic Black photograph", data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQEREBAAB8AD2SgCfbAAAAAElFTkSuQmCC" },
         { colour: "Burgundy", mime: "image/png", alt: "Synthetic Burgundy photograph", data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNI4VIGAAFnAJIiIRouAAAAAElFTkSuQmCC" },
-        { colour: "Cream", mime: "image/png", alt: "Synthetic Cream photograph", data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4+uo6AAWOArd71ftiAAAAAElFTkSuQmCC" },
+        { colour: "Cream", size:"M", mime: "image/png", alt: "Synthetic Cream photograph", data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4+uo6AAWOArd71ftiAAAAAElFTkSuQmCC" },
       ];
       const newProduct = {
         name: "Synthetic variant test", slug: "synthetic-variant-test", category: "Unisex", priceMinor: 12000, photos: draftImages, specifications: {completeLook:[catalogue.json().products[0].id],fabric:"Cotton",gsm:240,sizeGuide:"L: chest 110 cm"},
@@ -186,6 +186,8 @@ test("preview checkout advertises test mode and rejects real contact and payment
         cookies: adminCookies, payload: { isActive: true },
       })).statusCode, 200);
       const publishedProduct = (await app.inject("/catalog/" + newProduct.slug)).json().product;
+      assert.equal(publishedProduct.uploaded_photos.find(photo=>photo.colour==="Cream").variant_id,
+        publishedProduct.variants.find(variant=>variant.colour==="Cream"&&variant.size==="M").id);
       assert.equal(publishedProduct.variants.length, 12);
       assert.equal(publishedProduct.specifications.gsm,240);
       assert.deepEqual(publishedProduct.specifications.completeLook,[catalogue.json().products[0].id]);
@@ -204,8 +206,17 @@ test("preview checkout advertises test mode and rejects real contact and payment
       await app.inject({method:"PATCH",url:mediaPath,cookies:adminCookies,payload:{ids}}).then(result=>assert.equal(result.statusCode,200,result.body));
       const edited=(await app.inject("/catalog/"+newProduct.slug)).json().product;
       assert.equal(edited.uploaded_photos[0].variant_id,burgundyL.id);
+      const derivativeUrl="/catalog/photos/"+ids[0]+"?size=thumb";
+      const thumbnail=await app.inject(derivativeUrl);
+      assert.equal(thumbnail.headers["content-type"],"image/webp");
+      assert.equal(thumbnail.rawPayload.toString("ascii",8,12),"WEBP");
+      const revalidate=()=>app.inject({url:derivativeUrl,headers:{"if-none-match":thumbnail.headers.etag}});
+      assert.equal((await revalidate()).statusCode,304);
       const replaced=await app.inject({method:"PUT",url:mediaPath+"/"+ids[0],cookies:adminCookies,payload:{...draftImages[2],alt:"Replacement QA image"}});
       assert.equal(replaced.statusCode,200,replaced.body);
+      const regenerated=await revalidate();
+      assert.equal(regenerated.statusCode,200);
+      assert.notEqual(regenerated.headers.etag,thumbnail.headers.etag);
       assert.equal((await app.inject("/catalog/photos/"+ids[0])).rawPayload.toString("base64"),draftImages[2].data);
       assert.equal(Number(edited.variants.find(row=>row.id===burgundyL.id).price_minor),14500);
       assert.equal("cost_minor" in edited.variants[0],false);
@@ -343,6 +354,8 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal((await uploadPhoto(customerCookies, photo)).statusCode, 401);
       assert.equal((await uploadPhoto(adminCookies, { ...photo, mime: "image/jpeg" })).statusCode, 400);
       assert.equal((await uploadPhoto(adminCookies, { ...photo, colour: "Missing test colour" })).statusCode, 400);
+      const damagedImage=Buffer.from(photo.data,"base64").subarray(0,24).toString("base64");
+      assert.equal((await uploadPhoto(adminCookies,{...photo,data:damagedImage})).statusCode,400);
       const photoUpload = await uploadPhoto(adminCookies, photo);
       assert.equal(photoUpload.statusCode, 201, photoUpload.body);
       const photoId = photoUpload.json().photo.id;
@@ -355,6 +368,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.deepEqual(productWithPhoto.uploaded_photos, [{ id: photoId, alt_text: photo.alt, colour: photo.colour, variant_id: null }]);
       assert.equal((await app.inject({ method: "DELETE", url: photoPath + "/" + photoId, cookies: adminCookies })).statusCode, 200);
       assert.equal((await app.inject(publicPhotoUrl)).statusCode, 404);
+      assert.equal((await app.inject(publicPhotoUrl+"?size=card")).statusCode,404);
       const proofPayload = { fileName: "test-receipt.png", mimeType: "image/png", dataBase64: image };
       const upload = (payload, cookies) => app.inject({
         method: "POST", url: "/checkout/orders/" + bankNumber + "/bank-transfer-proof", payload, cookies,

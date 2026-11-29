@@ -49,7 +49,8 @@ export async function onRequest(context) {
   try {
     const response = await fetch(new Request(upstream.toString(), init));
     const responseHeaders = new Headers(response.headers);
-    responseHeaders.set("Cache-Control", "no-store");
+    const publishedPhoto = context.request.method === "GET" && /^\/catalog\/photos\/[a-f0-9-]+$/i.test(suffix);
+    if (!publishedPhoto || ![200,304].includes(response.status)) responseHeaders.set("Cache-Control", "no-store");
     return new Response(response.body, {
       status: response.status,
       statusText: response.statusText,

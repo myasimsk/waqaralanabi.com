@@ -1336,3 +1336,7 @@ Hosted order creation, registration, history and invoice download passed at thre
 ## Recovery and checkout display
 
 The recovery rehearsal in backend/tests/recovery creates two temporary local databases, applies migrations and exercises pg_dump and pg_restore. It reconciles historical order data, payment, inventory reservations and media. Provider backup retention and restoration in the future production environment remain open. Checkout displays fractional PKR prices and enforces the API limits on new bag entries. See qa-report.md for hosted private thumbnail and packing-slip verification.
+
+## Product image delivery
+
+Published product photos can serve optimised WebP thumbnails and card images. The full original is available in the zoom viewer. Migration 028 stores reusable renditions and invalidates them when a photo is replaced. Each public read checks current publication before honouring a conditional request. Admin photo and customer evidence routes retain private access. The Add Product photo queue can assign a photo to one generated colour and size before saving. Production object storage and provider backup configuration remain outstanding.

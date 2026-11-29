@@ -135,7 +135,7 @@ function renderPhotoQueue(){
     row.className="queued-product-photo";
     row.draggable=true;
     row.innerHTML='<img alt="" width="80" height="80"><label>Image description<input required minlength="2" maxlength="160"></label>'+
-      '<label>Photo colour<select></select></label><div class="queued-photo-actions">'+
+      '<label>Photo colour<select></select></label><label>Photo size<select data-photo-size></select></label><div class="queued-photo-actions">'+
       '<button type="button" class="row-action" data-move="-1">Move up</button> '+
       '<button type="button" class="row-action" data-move="1">Move down</button> '+
       '<button type="button" class="row-action" data-remove>Remove</button></div>';
@@ -146,7 +146,17 @@ function renderPhotoQueue(){
     colour.replaceChildren(new Option("General product photo",""),...colours.map(value=>new Option(value,value)));
     if(photo.colour&&!colours.includes(photo.colour))colour.add(new Option(photo.colour+" (regenerate or change) ",photo.colour));
     colour.value=photo.colour;
-    colour.onchange=()=>{photo.colour=colour.value;};
+    const size=row.querySelector("[data-photo-size]");
+    function loadSizes(){
+      const sizes=Array.from(newVariantRows.rows).filter(variant=>variant.dataset.colour===photo.colour).map(variant=>variant.dataset.size);
+      size.replaceChildren(new Option("All sizes",""),...sizes.map(value=>new Option(value,value)));
+      if(photo.size&&!sizes.includes(photo.size))size.add(new Option(photo.size+" (regenerate or change)",photo.size));
+      size.value=photo.size||"";
+      size.disabled=!photo.colour;
+    }
+    loadSizes();
+    colour.onchange=()=>{photo.colour=colour.value;photo.size="";loadSizes();};
+    size.onchange=()=>{photo.size=size.value;};
     function move(to){
       if(to<0||to>=queuedPhotos.length||to===index)return;
       queuedPhotos.splice(index,1);
@@ -242,14 +252,14 @@ newProductForm.addEventListener("submit",async event=>{
     colour:row.dataset.colour,size:row.dataset.size,sku:row.querySelector("[data-sku]").value.trim(),
     stockOnHand:Number(row.querySelector("[data-stock]").value),priceMinor:optionalMinor(row.querySelector("[data-price]").value),costMinor:optionalMinor(row.querySelector("[data-cost]").value),
   }));
-  if(queuedPhotos.some(photo=>photo.colour&&!variants.some(variant=>variant.colour===photo.colour))){
-    queueFeedback.textContent="Assign photos to colours included in the generated variants.";
+  if(queuedPhotos.some(photo=>photo.colour&&!variants.some(variant=>variant.colour===photo.colour&&(!photo.size||photo.size===variant.size)))){
+    queueFeedback.textContent="Assign each photo to a colour and size included in the generated variants.";
     return;
   }
   button.disabled=true;
   try{
     const photos=await Promise.all(queuedPhotos.map(async photo=>({
-      mime:photo.file.type,data:await readCataloguePhoto(photo.file),alt:photo.alt.trim(),colour:photo.colour||null,
+      mime:photo.file.type,data:await readCataloguePhoto(photo.file),alt:photo.alt.trim(),colour:photo.colour||null,size:photo.size||null,
     })));
     const {product}=await api("/admin/inventory/products",{method:"POST",body:JSON.stringify({
       name:String(fields.get("name")).trim(),slug:String(fields.get("slug")).trim(),description:String(fields.get("description")||"").trim(),

@@ -101,3 +101,9 @@ The recovered draft photo change (9cf3d1f) deployed on Render. The hosted Contro
 A real PostgreSQL 16 logical backup was restored to a new, isolated database. The test compared the original order lines, address snapshot, stock on hand and reserved, payment status and amount, original photo bytes and the disabled expiry policy. All eight existing database integration tests passed. The restore used synthetic data only.
 
 Chromium checkout fixtures at all nine target widths displayed PKR 6,250.49 and submitted exactly 625049 minor units, including after an interrupted response. The simulated wallet fixture also passed. At 390 px the tenth unit disabled the increase button and decreasing quantity enabled it again.
+
+## Product media and recovery tooling
+
+PostgreSQL integration tests verified a WebP rendition, conditional 304 response, invalidation on replacement and loss of access after deletion. The draft creation test assigned the Cream photo directly to the M variant. Truncated uploads with a valid PNG signature were rejected. The backend typecheck, build and eight database tests passed locally.
+
+The first CI recovery run used a newer pg_restore than PostgreSQL 16 and failed on transaction_timeout. The recovery step now runs the client tools from the PostgreSQL service container so its client and server major versions match.

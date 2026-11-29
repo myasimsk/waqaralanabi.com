@@ -114,13 +114,16 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
   app.post("/products", { bodyLimit: 8_600_000 }, async (request, reply) => {
     const admin = await managerOnly(request, reply);
     if (!admin) return;
-    const parsed = productSchema.extend({ variants: z.array(variantSchema).max(80).default([]), photos: z.array(catalogPhotoSchema).max(6).default([]) }).safeParse(request.body);
+    const parsed = productSchema.extend({ variants: z.array(variantSchema).max(80).default([]), photos: z.array(catalogPhotoSchema.extend({size:z.enum(["S","M","L","XL"]).nullable().optional()})).max(6).default([]) }).safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "INVALID_PRODUCT", message: "Check the product details, SKUs and stock quantities." });
     const p = parsed.data;
     const colours = new Set(p.variants.map(variant => variant.colour));
-    if (p.photos.some(photo => photo.variantId || (photo.colour && !colours.has(photo.colour)) ||
-      !matchesCatalogImage(Buffer.from(photo.data, "base64"), photo.mime))) {
-      return reply.code(400).send({ message: "Use a supported image and select a colour included in the generated variants." });
+    for (const photo of p.photos) {
+      const invalidScope = photo.variantId || (photo.colour && !colours.has(photo.colour)) ||
+        (photo.size && !p.variants.some(variant => variant.colour === photo.colour && variant.size === photo.size));
+      if (invalidScope || !await matchesCatalogImage(Buffer.from(photo.data,"base64"),photo.mime)) {
+        return reply.code(400).send({ message: "Choose a valid product image and a colour and size included in the variants." });
+      }
     }
     try {
       const result = await db.query(
@@ -133,13 +136,14 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
           SELECT p.id, v.sku, v.colour, v.size, v."stockOnHand", v."lowStockThreshold", v."priceMinor", v."costMinor"
           FROM new_product p CROSS JOIN jsonb_to_recordset($10::jsonb)
             AS v(sku text, colour text, size text, "stockOnHand" integer, "lowStockThreshold" integer, "priceMinor" bigint, "costMinor" bigint)
-          RETURNING id
+          RETURNING id,colour,size
         )
         , new_photos AS (
-          INSERT INTO catalog_photos (product_id, mime_type, photo_bytes, alt_text, colour, created_at)
+          INSERT INTO catalog_photos (product_id, mime_type, photo_bytes, alt_text, colour, variant_id, created_at)
           SELECT p.id, photo.value->>'mime', decode(photo.value->>'data', 'base64'), photo.value->>'alt',
-            photo.value->>'colour', statement_timestamp() + photo.ordinality * interval '1 microsecond'
+            photo.value->>'colour', v.id, statement_timestamp() + photo.ordinality * interval '1 microsecond'
           FROM new_product p CROSS JOIN jsonb_array_elements($11::jsonb) WITH ORDINALITY AS photo(value, ordinality)
+          LEFT JOIN new_variants v ON v.colour=photo.value->>'colour' AND v.size=photo.value->>'size'
           RETURNING id
         )
         SELECT p.*, (SELECT count(*)::int FROM new_variants) AS variant_count,

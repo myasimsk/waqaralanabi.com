@@ -1,5 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { createHash } from "node:crypto";
+import sharp from "sharp";
 import { db } from "../db/pool.js";
 import { requireAdmin } from "./admin.js";
 
@@ -12,23 +14,54 @@ export const catalogPhotoSchema = z.object({
   colour: z.string().trim().min(1).max(80).nullable().optional(),
   alt: z.string().trim().min(2).max(160),
 });
-export function matchesCatalogImage(bytes: Buffer, mime: string) {
+export async function matchesCatalogImage(bytes: Buffer, mime: string) {
   if (bytes.length < 16 || bytes.length > 1_048_576) return false;
-  if (mime === "image/png") return bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
-  if (mime === "image/jpeg") return bytes.subarray(0,3).equals(Buffer.from([255,216,255]));
-  return bytes.toString("ascii",0,4)==="RIFF" && bytes.toString("ascii",8,12)==="WEBP";
+  try {
+    const image = sharp(bytes, { limitInputPixels: 24_000_000, failOn:"error" });
+    const metadata = await image.metadata();
+    if (`image/${metadata.format}` !== mime || (metadata.pages ?? 1) > 1) return false;
+    await image.resize({width:1,height:1,fit:"inside"}).raw().toBuffer();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function catalogPhotoRoutes(app: FastifyInstance) {
-  app.get<{ Params: { photoId: string } }>("/catalog/photos/:photoId", async (request, reply) => {
-    const id = z.string().uuid().safeParse(request.params.photoId);
-    if (!id.success) return reply.code(404).send({ message: "Photo not found." });
-    const { rows: [photo] } = await db.query<{ mime_type: string; photo_bytes: Buffer }>(
-      `SELECT f.mime_type,f.photo_bytes FROM catalog_photos f JOIN catalog_products p ON p.id=f.product_id
-       WHERE f.id=$1 AND p.is_active`, [id.data],
+  app.get<{ Params: { photoId: string }; Querystring: { size?: string } }>("/catalog/photos/:photoId", async (request, reply) => {
+    const id = z.uuid().safeParse(request.params.photoId);
+    const size = z.enum(["thumb","card"]).optional().safeParse(request.query.size);
+    if (!id.success || !size.success) return reply.code(404).send({ message: "Photo not found." });
+    const column = size.data === "thumb" ? "thumbnail_webp" : "card_webp";
+    const result = await db.query(
+      `SELECT f.mime_type, CASE WHEN $2 AND f.${column} IS NOT NULL THEN NULL ELSE f.photo_bytes END AS original,
+       CASE WHEN $2 THEN f.${column} END AS derivative FROM catalog_photos f JOIN catalog_products p ON p.id=f.product_id
+       WHERE f.id=$1 AND p.is_active`, [id.data, Boolean(size.data)],
     );
+    const photo = result.rows[0];
     if (!photo) return reply.code(404).send({ message: "Photo not found." });
-    return reply.type(photo.mime_type).header("Cache-Control","no-store").header("X-Content-Type-Options","nosniff").send(photo.photo_bytes);
+    let derivative: Buffer | null = photo.derivative;
+    if (size.data && !derivative) {
+      // Original bytes stay available for zoom and older catalogue images.
+      try {
+        derivative = await sharp(photo.original, { limitInputPixels: 24_000_000 })
+          .rotate().resize({ width: size.data === "thumb" ? 160 : 640, height:size.data === "thumb" ? 240 : 960, fit:"inside", withoutEnlargement:true })
+          .webp({quality:82}).toBuffer();
+      } catch {
+        derivative = null;
+      }
+      if (derivative) {
+        // A replacement during encoding must never inherit the old derivative.
+        await db.query(`UPDATE catalog_photos SET ${column}=$2 WHERE id=$1 AND photo_bytes=$3 AND ${column} IS NULL`,
+          [id.data, derivative, photo.original]);
+      }
+    }
+    const bytes: Buffer = derivative ?? photo.original;
+    const etag = '"' + createHash("sha256").update(bytes).digest("hex") + '"';
+    reply.header("Cache-Control","private, no-cache, must-revalidate").header("ETag",etag)
+      .header("X-Content-Type-Options","nosniff");
+    if (request.headers["if-none-match"] === etag) return reply.code(304).send();
+    return reply.type(derivative ? "image/webp" : photo.mime_type).send(bytes);
   });
 
   app.get("/admin/inventory/products/:productId/photos/:photoId", async (request, reply) => {
@@ -56,7 +89,7 @@ export async function catalogPhotoRoutes(app: FastifyInstance) {
     const input = catalogPhotoSchema.safeParse(request.body);
     if (!id.success || !input.success) return reply.code(400).send({ message: "Choose a JPEG, PNG or WebP up to 1 MB and enter an image description." });
     const bytes = Buffer.from(input.data.data,"base64");
-    if (!matchesCatalogImage(bytes,input.data.mime)) return reply.code(400).send({ message: "The file is not a supported image." });
+    if (!await matchesCatalogImage(bytes,input.data.mime)) return reply.code(400).send({ message: "The file is not a supported image." });
     const client = await db.connect();
     try {
       await client.query("BEGIN");
@@ -135,7 +168,7 @@ export async function catalogPhotoRoutes(app: FastifyInstance) {
     const input = catalogPhotoSchema.pick({mime:true,data:true,alt:true}).safeParse(request.body);
     if (!id.success||!input.success) return reply.code(400).send({message:"Choose a supported photo and enter a description."});
     const bytes=Buffer.from(input.data.data,"base64");
-    if(!matchesCatalogImage(bytes,input.data.mime))return reply.code(400).send({message:"The file is not a supported image."});
+    if(!await matchesCatalogImage(bytes,input.data.mime))return reply.code(400).send({message:"The file is not a supported image."});
     const result=await db.query(
       "UPDATE catalog_photos SET mime_type=$3,photo_bytes=$4,alt_text=$5 WHERE product_id=$1 AND id=$2 RETURNING id",
       [id.data.productId,id.data.photoId,input.data.mime,bytes,input.data.alt],

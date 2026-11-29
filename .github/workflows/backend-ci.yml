@@ -76,7 +76,12 @@ jobs:
         env:
           PGUSER: wa_test
           PGPASSWORD: wa_test
-        run: bash tests/recovery/rehearse.sh
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$PG_CONTAINER" mkdir -p /tmp/wa-drill/tests
+          docker cp database "$PG_CONTAINER:/tmp/wa-drill/database"
+          docker cp tests/recovery "$PG_CONTAINER:/tmp/wa-drill/tests/recovery"
+          docker exec -e PGUSER -e PGPASSWORD "$PG_CONTAINER" bash /tmp/wa-drill/tests/recovery/rehearse.sh
       - name: Typecheck backend
         run: npm run typecheck
       - name: Build backend

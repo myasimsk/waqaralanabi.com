@@ -90,7 +90,7 @@ function renderProducts(){
  $("#productTotal").textContent=list.length+(list.length===1?" piece":" pieces");
  $("#productGrid").innerHTML=list.map((p,index)=>`<article class="product-card" style="--card-index:${index}">
   <div class="product-image-wrap">
-   <img class="product-image" src="${escapeTestHtml(p.image)}" alt="${escapeTestHtml(p.imageAlt?.[p.image]||p.name+' — campaign reference')}" loading="lazy">
+   <img class="product-image" src="${escapeTestHtml(productPhotoUrl(p.image,"card"))}" alt="${escapeTestHtml(p.imageAlt?.[p.image]||p.name+' — campaign reference')}" loading="lazy">
    <button class="quick-add" type="button" data-add="${escapeTestHtml(p.id)}" aria-label="View ${escapeTestHtml(p.name)} details">Choose options <span aria-hidden="true">↗</span></button>
   </div>
   <div class="product-meta">
@@ -113,6 +113,9 @@ function renderProducts(){
 }
 function saveBag(){storage.setItem("wa-preview-bag",JSON.stringify(bag));renderBag()}
 let optionProduct=null,optionColor="",optionSize="M";
+function productPhotoUrl(url,size){
+ return /\/catalog\/photos\/[0-9a-f-]{36}$/i.test(url)?url+"?size="+size:url;
+}
 function productGallery(product,colour,size){
  const scoped=product.uploadedImages||[];
  const variant=product.variants?.find(item=>item.colour===colour&&item.size===size);
@@ -178,7 +181,7 @@ function renderOptionGallery(){
  $(".options-visual").innerHTML=optionGallery.length?
   '<button type="button" class="product-zoom-trigger" aria-label="Open product photo viewer"><img class="options-product-image" id="activeProductImage" alt=""></button>'+
   '<div class="options-gallery-thumbs">'+optionGallery.map((src,index)=>
-   '<button type="button" class="options-gallery-thumb" data-gallery-index="'+index+'" aria-label="Show image '+(index+1)+'"><img src="'+escapeTestHtml(src)+'" alt="" loading="lazy"></button>').join("")+'</div>'+
+   '<button type="button" class="options-gallery-thumb" data-gallery-index="'+index+'" aria-label="Show image '+(index+1)+'"><img src="'+escapeTestHtml(productPhotoUrl(src,'thumb'))+'" alt="" loading="lazy"></button>').join("")+'</div>'+
   '<span class="options-image-note">'+(optionProduct.galleryImages?.length?"Product photography":"Editorial references · final photographs pending")+'</span>':
   '<p class="product-photo-missing" role="status">Photos for '+escapeTestHtml(optionColor)+' are coming soon.</p>';
  if(optionGallery.length)showOptionImage(0);
@@ -187,7 +190,10 @@ function showOptionImage(index){
  optionImageIndex=(index+optionGallery.length)%optionGallery.length;
  const src=optionGallery[optionImageIndex],alt=optionProduct.imageAlt?.[src]||optionProduct.name;
  const image=$("#activeProductImage");
- image.src=src;
+ image.src=productPhotoUrl(src,"card");
+ if(image.src!==new URL(src,location.href).href){
+  image.srcset=productPhotoUrl(src,"card")+" 1x, "+src+" 2x";
+ }else image.removeAttribute("srcset");
  image.alt=alt;
  $$("[data-gallery-index]").forEach(button=>{
   const active=Number(button.dataset.galleryIndex)===optionImageIndex;
