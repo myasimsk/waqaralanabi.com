@@ -34,3 +34,5 @@ Isolated PostgreSQL integration tests cover synthetic draft and enabled rates, p
 ### Owner acceptance checkpoint · 30 November
 
 Hosted release ec4a0f9 completed simulated checkout WAT-20261129-C8EA491789. The follow-up verified checkout through registration and account self-service against an isolated database and fixed reduced-motion product selection. Keep commercial rules disabled pending owner approval. Physical-device acceptance, provider recovery and a hosted signed-in pass for the latest release remain outstanding.
+
+Render reported release `31853ff` live. Cloudflare Pages served the new province selector. The hosted checkout accepted Punjab and confirmed order `WAT-20261130-FF06CC4B67` for one Signature Polo Shirt, Burgundy M, with free delivery, PKR 6,500 total and simulated COD marked not collected. Hosted customer registration was outside this smoke test.
