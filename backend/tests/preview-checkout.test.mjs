@@ -691,7 +691,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       {
         const remoteAddress="192.0.2.154";
         const request=(method,url,payload,cookies=adminCookies)=>app.inject({method,url,payload,cookies,remoteAddress});
-        const zone={revision:0,region:"Synthetic province",fee:1200,freeFrom:2000000,eta:"Three test days",enabled:false};
+        const zone={revision:0,region:"Punjab",fee:1200,freeFrom:2000000,eta:"Three test days",enabled:false};
         const base=catalogue.json().products[0];
         const total=Number(base.price_minor);
         const items=[{variantId:base.variants[1].id,quantity:1}];
@@ -706,6 +706,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
         assert.equal((await quote(rule.code)).statusCode,409);
         assert.equal((await request("PUT","/admin/commercial/zone",{...zone,revision:1,enabled:true})).statusCode,200);
         assert.equal((await request("PUT","/admin/commercial/discount",{...rule,revision:1,enabled:true})).statusCode,200);
+        assert.equal((await request("POST","/checkout/quote",{region:"",items,code:""},{})).statusCode,409);
         assert.equal((await quote(rule.code,[{variantId:catalogue.json().products[1].variants[0].id,quantity:1}])).statusCode,409);
         const approved=(await quote(rule.code)).json();
         assert.deepEqual(approved,{shipping:1200,discount:Math.floor(total/8),eta:zone.eta});
@@ -725,6 +726,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
         assert.equal((await quote(rule.code)).json().discount,101);
         assert.equal((await request("PUT","/admin/commercial/zone",{...zone,revision:2,enabled:true,freeFrom:1})).statusCode,200);
         assert.equal((await quote()).json().shipping,0);
+        assert.equal((await request("PUT","/admin/commercial/zone",{...zone,revision:3,enabled:false})).statusCode,200);
         assert.match((await request("GET","/admin/orders/"+confirmed.orderNumber+"/documents/invoice")).body,/Three test days/);
         assert.equal(statement.json().summary.gross_profit,null);
         assert.equal(BigInt(statement.json().summary.net_revenue),BigInt(statement.json().summary.merchandise)-BigInt(statement.json().summary.discounts)+BigInt(statement.json().summary.shipping)-BigInt(statement.json().summary.returned));

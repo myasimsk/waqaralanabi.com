@@ -917,6 +917,7 @@ async function loadCommercial(){
         form.reset();picker.value=selected;
         form.dataset.revision=row?.revision||0;
         form.elements[key].readOnly=Boolean(row);
+        if(isZone)form.elements.region.disabled=Boolean(row);
         form.elements.enabled.checked=Boolean(row?.enabled);
         if(isZone){
           form.elements.region.value=row?.region||"";
@@ -946,7 +947,7 @@ async function loadCommercial(){
         event.preventDefault();
         const data=new FormData(form);
         const common={enabled:data.has("enabled"),revision:Number(form.dataset.revision)};
-        const payload=isZone?{...common,region:data.get("region"),fee:optionalMinor(data.get("fee")),freeFrom:optionalMinor(data.get("freeFrom")),eta:data.get("eta")}:
+        const payload=isZone?{...common,region:form.elements.region.value,fee:optionalMinor(data.get("fee")),freeFrom:optionalMinor(data.get("freeFrom")),eta:data.get("eta")}:
           {...common,code:data.get("code"),kind:data.get("kind"),amount:optionalMinor(data.get("amount")),minimum:optionalMinor(data.get("minimum")),starts:data.get("starts"),
           ends:data.get("ends"),maxUses:Number(data.get("maxUses")),collection:data.get("collection")||null,productIds:data.getAll("products")};
         save.disabled=true;

@@ -778,7 +778,7 @@ function requestLiveCatalogue(){
 }
 async function connectLiveCatalogue(){
  try{
-  const config=await fetch(WA_API_BASE+"/checkout/config",{cache:"no-store",signal:AbortSignal.timeout(25000)});
+  const config=await fetch(WA_API_BASE+"/checkout/config",{cache:"no-store",signal:AbortSignal.timeout(75000)});
   if(!config.ok||!(await config.json()).previewOrdersEnabled)throw new Error("Live catalogue is unavailable.");
   void loadStorefrontCopy();
   const response=await fetch(WA_API_BASE+"/catalog",{headers:{"Accept":"application/json"},signal:AbortSignal.timeout(25000)});

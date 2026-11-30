@@ -81,7 +81,8 @@ try {
     assert.equal(submissions.length, 0, "Missing required fields must not submit");
     for (const [name, value] of Object.entries({ fullName:"Synthetic QA", email:"checkout-qa@example.test",
       phone:"03000000000", addressLine1:"123 Test Street", city:"Test City", region:"Punjab" })) {
-      await form.locator(`[name="${name}"]`).fill(value);
+      const input=form.locator(`[name="${name}"]`);
+      if(name==="region")await input.selectOption(value);else await input.fill(value);
     }
     await page.locator("#waPlaceOrder").press("Enter");
     await page.getByText(/The connection was interrupted/).waitFor();

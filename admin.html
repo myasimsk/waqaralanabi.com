@@ -187,7 +187,7 @@
       <h2>Delivery &amp; discounts</h2><p>Delivery across Pakistan is free by default. Save a draft or enable a rule for simulated preview orders.</p>
       <form class="panel inventory-form" id="zoneRule"><h3>Delivery zones</h3>
         <label>Edit a zone<select data-existing></select></label><div class="form-grid">
-        <label>Province or region<input name="region" required minlength="2" maxlength="100" placeholder="Match the region entered at checkout"></label>
+        <label>Province or region<select name="region" required><option value="">Choose a province or region</option><option value="punjab">Punjab</option><option value="sindh">Sindh</option><option value="khyber pakhtunkhwa">Khyber Pakhtunkhwa</option><option value="balochistan">Balochistan</option><option value="islamabad capital territory">Islamabad Capital Territory</option><option value="azad jammu and kashmir">Azad Jammu and Kashmir</option><option value="gilgit-baltistan">Gilgit-Baltistan</option></select></label>
         <label>Delivery charge (PKR)<input name="fee" type="number" min="0" max="1000000" step=".01" required></label>
         <label>Free delivery from (PKR)<input name="freeFrom" type="number" min="0" max="1000000" step=".01" placeholder="Optional, after discount"></label>
         <label>Estimated delivery time<input name="eta" maxlength="80" placeholder="Optional"></label></div>

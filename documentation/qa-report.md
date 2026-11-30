@@ -111,3 +111,11 @@ The first CI recovery run used a newer pg_restore than PostgreSQL 16 and failed 
 ## Catalogue storage and bulk inventory
 
 All eight PostgreSQL integration cases passed with migration 029 locally. The synthetic product case verifies gallery publication, draft privacy, thumbnail generation, reordering, replacement and deletion. It also checks successful batch edits, rejection of stale inventory and rollback when one row conflicts. TypeScript and the backend build passed. R2 activation and Neon provider recovery are pending account configuration.
+
+## Checkout and account acceptance · 30 November 2026
+
+On hosted release ec4a0f9 the storefront confirmed synthetic order WAT-20261129-C8EA491789 for a Burgundy M Signature Polo Shirt, PKR 6,500, free delivery and simulated COD marked not collected.
+
+In isolated Chromium sessions with reduced motion at 390, 768 and 1440 px, the storefront placed an order against Fastify and PostgreSQL 16. The customer registered from confirmation, saw the persisted order, edited profile and address, opened points history, wallet, returns, wishlist and notifications, and submitted a support ticket. Empty-state checks do not exercise an approved return or a funded wallet. Run backend/tests/browser/customer.mjs from backend with a local TEST_DATABASE_URL, WA_PLAYWRIGHT_MODULE and CHROMIUM_EXECUTABLE_PATH.
+
+Checkout failure and retry fixtures passed at all nine requested widths. Eight database integration tests passed. TypeScript and production build passed. Browser sizes are emulated. This run does not establish physical-device, Firefox, Safari or hosted signed-in coverage.

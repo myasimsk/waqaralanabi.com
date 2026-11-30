@@ -833,11 +833,11 @@ Include:
 
 Include:
 
-- **N** Shipping zones.
+- **I** Shipping zones. Implemented and tested with isolated rules. Hosted rule activation awaits owner approval.
 - **N** City-based delivery charges.
 - **N** Country-based shipping charges.
-- **N** Estimated delivery times.
-- **I** Free shipping rules.
+- **I** Estimated delivery times. Implemented and tested with isolated rules. Hosted rule activation awaits owner approval.
+- **I** Free shipping rules. Implemented and tested with isolated rules. Hosted rule activation awaits owner approval.
 - **N** Courier company records.
 - **N** Tracking numbers.
 - **N** Dispatch records.
@@ -854,14 +854,14 @@ Include:
 
 Include:
 
-- **N** Discount code creation.
-- **N** Percentage and fixed-value discounts.
-- **N** Minimum spending requirements.
-- **N** Product-specific discounts.
-- **N** Collection-specific discounts.
+- **I** Discount code creation. Implemented and tested with isolated rules. Hosted rule activation awaits owner approval.
+- **I** Percentage and fixed-value discounts. Implemented and tested with isolated rules. Hosted rule activation awaits owner approval.
+- **I** Minimum spending requirements. Implemented and tested with isolated rules. Hosted rule activation awaits owner approval.
+- **I** Product-specific discounts. Implemented and tested with isolated rules. Hosted rule activation awaits owner approval.
+- **I** Collection-specific discounts. Implemented and tested with isolated rules. Hosted rule activation awaits owner approval.
 - **N** Membership-specific offers.
-- **N** Usage limits.
-- **N** Expiry dates.
+- **I** Usage limits. Implemented and tested with isolated rules. Hosted rule activation awaits owner approval.
+- **I** Expiry dates. Implemented and tested with isolated rules. Hosted rule activation awaits owner approval.
 - **N** Gift vouchers.
 - **N** Store credit.
 - **N** Scheduled campaigns.
@@ -1359,3 +1359,7 @@ The product editor saves changed SKU, colour, size, price, cost, stock and photo
 
 ### Commercial settings, finance and WA Circle
 Owner-only Delivery & discounts saves versioned regional charges, thresholds and delivery estimates. Percentage and fixed discounts support dates, minimum spend, usage caps and product/collection eligibility. Rules start disabled. Preview checkout checks totals and records eligible line allocations, shipping, delivery estimate and discount in the database. A redemption counts once at order placement, including orders later cancelled. WA Circle supports address editing and paged points history. Finance separates delivered sales and shipping, discounts, settled returns, recorded payments, expenses, historical costs and gross profit.
+
+### Checkout and WA Circle acceptance · 30 November
+
+Chromium with reduced motion completed real database-backed checkout, registration, order history, profile and address editing and a support ticket at 390, 768 and 1440 px. The checkout province selector shares the supported regions with Control Room. See qa-report.md for environments and coverage limits.

@@ -587,10 +587,10 @@ html{scroll-behavior:smooth}
 .swatch-button:focus-visible{outline:2px solid var(--wine);outline-offset:3px}
 .quick-add{letter-spacing:.15em;text-transform:uppercase}
 .product-options-modal{
- opacity:0;transform:translateY(20px) scale(.985);
+ opacity:0;transform:translate(-50%,calc(-50% + 20px)) scale(.985);
  transition:opacity .35s ease,transform .45s var(--wa-ease);
 }
-.product-options-modal.open{opacity:1;transform:translateY(0) scale(1)}
+.product-options-modal.open{opacity:1;transform:translate(-50%,-50%)}
 .product-options-backdrop{opacity:0;transition:opacity .3s ease}
 .product-options-backdrop.open{opacity:1}
 .options-product-image{transition:opacity .25s ease,transform .7s var(--wa-ease)}

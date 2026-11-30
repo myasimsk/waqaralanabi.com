@@ -6,7 +6,8 @@ import { requireAdmin } from "./admin.js";
 
 const amount=z.number().int().min(0).max(100_000_000);
 const revision=z.number().int().nonnegative();
-const zone=z.object({region:z.string().trim().toLowerCase().min(2).max(100),fee:amount,
+const regions=new Set(['punjab', 'sindh', 'khyber pakhtunkhwa', 'balochistan', 'islamabad capital territory', 'azad jammu and kashmir', 'gilgit-baltistan']);
+const zone=z.object({region:z.string().trim().toLowerCase().refine(value=>regions.has(value)),fee:amount,
   freeFrom:amount.nullable(),eta:z.string().trim().max(80),enabled:z.boolean(),revision});
 const discount=z.object({code:z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{3,32}$/),
   kind:z.enum(["fixed","percent"]),amount:amount.positive(),minimum:amount,starts:z.iso.date(),ends:z.iso.date(),
@@ -17,6 +18,10 @@ export class QuoteConflict extends Error {}
 type Line={id:string;product_id:string;category:string;value:number};
 export async function calculateQuote(client:PoolClient,region:string,code:string,lines:Line[],lock:boolean){
   const subtotal=lines.reduce((sum,line)=>sum+line.value,0);
+  if (!regions.has(region.trim().toLowerCase())) {
+    const active=await client.query("SELECT 1 FROM preview_delivery_zones WHERE enabled LIMIT 1");
+    if(active.rowCount)throw new QuoteConflict("Choose your delivery province or region to calculate shipping.");
+  }
   const {rows:[delivery]}=await client.query("SELECT * FROM preview_delivery_zones WHERE region=lower(trim($1)) AND enabled"+(lock?" FOR SHARE":""),[region]);
   let savings=0;
   const allocations=new Map<string,number>();

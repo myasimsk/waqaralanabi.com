@@ -25,3 +25,8 @@ Inventory's numeric inputs used locale formatting, which could blank counts of 1
 The add-variant API accepted price and manufacturing cost but discarded both. The insert now persists the supplied values. Bulk editing checks the inventory row revision and prevents renaming reserved colours and sizes.
 
 Fixed dark admin sign-in contrast and keyboard access to the dashboard behind the login form. Added a dark sign-in accessibility check. Checkout now stores eligible line-level promotion allocations so partial returns exclude the discount on the actual selected item. Unknown historical manufacturing costs suppress the gross profit figure.
+
+| Severity | Issue | Fix and verification |
+| --- | --- | --- |
+| High | Reduced motion disabled the animation responsible for centring the product selector. Add to Bag became unreachable on mobile. | Centred the open state independently of animation. Chromium exercised selection through checkout at 390, 768 and 1440 px. |
+| High | An unrecognised province could silently receive the free fallback when a regional rate was enabled. | The editor and checkout offer the seven supported regions. The server rejects missing or unknown regions when a zone is enabled. PostgreSQL regression passed. |
