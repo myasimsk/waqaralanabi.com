@@ -1,0 +1,23 @@
+name: Hosted preview customer acceptance
+on:
+  push:
+    branches: [storefront-preview]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hosted-customer:
+    if: github.ref == 'refs/heads/storefront-preview' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[hosted-customer]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install browser driver in temporary workspace
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wa-driver" --no-audit --no-fund --ignore-scripts playwright-core@1.56.1
+          ln -s "$RUNNER_TEMP/wa-driver/node_modules" backend/tests/browser/node_modules
+      - name: Verify one synthetic preview customer
+        run: node backend/tests/browser/hosted-customer.mjs
