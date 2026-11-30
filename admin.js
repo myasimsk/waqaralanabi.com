@@ -22,7 +22,9 @@ const money = (minor,currency) => {
 const date = value => value ? new Date(value).toLocaleString() : "—";
 const notice = message => { const el=$("#notice"); el.textContent=message || ""; el.classList.toggle("show",Boolean(message)); };
 async function api(path, options={}) {
-  const response = await fetch(API + path,{credentials:"include",headers:{"Content-Type":"application/json",...(options.headers || {})},...options});
+  const headers=new Headers(options.headers);
+  if(options.body != null && !headers.has("Content-Type"))headers.set("Content-Type","application/json");
+  const response=await fetch(API+path,{credentials:"include",...options,headers});
   const body = await response.json().catch(()=>({}));
   if (!response.ok) { const error = new Error(body.message || body.error || "The request could not be completed."); error.status=response.status; throw error; }
   return body;
@@ -1114,7 +1116,7 @@ $("#loginForm").addEventListener("submit",async e=>{
   catch(error) { $("#loginFeedback").textContent=error.status===429?"Too many attempts. Please wait before trying again.":error.message; }
   finally { button.disabled=false; }
 });
-$("#logoutButton").addEventListener("click",async()=>{try{await api("/admin/logout",{method:"POST"});}catch{} state.admin=null; showLogin(true); $("#loginEmail").focus();});
+$("#logoutButton").addEventListener("click",async()=>{try{await api("/admin/logout",{method:"POST"});}catch(error){if(error.status!==401){notice("Sign-out could not be confirmed. Please try again.");return;}} state.admin=null; showLogin(true); $("#loginEmail").focus();});
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.go)));
 $("#customerSearchButton").addEventListener("click",()=>{state.customerSearch=$("#customerSearch").value.trim();state.customerOffset=0;loadCustomers();});

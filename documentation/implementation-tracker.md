@@ -219,7 +219,7 @@ Include:
 - **I** Quick product previews.
 - **I** Quick add-to-bag functionality with required variant selection.
 - **I** Colour swatches.
-- **N** Wishlist functionality.
+- **I** Wishlist functionality. Signed-in creation and removal covered in the database-backed browser walkthrough.
 - **N** Recently viewed products.
 - **N** Back-in-stock notifications.
 - **I** Accurate stock availability.
@@ -252,7 +252,7 @@ Include:
 - **N** Saved customer size preferences.
 - **I** Estimated delivery information.
 - **I** Returns and exchange information.
-- **N** Wishlist button.
+- **I** Wishlist button. Verified on a published synthetic option.
 - **N** Product sharing.
 - **N** Back-in-stock alerts.
 - **I** Sticky mobile Add to Bag button.
@@ -521,7 +521,7 @@ Include:
 - **N** Conversation history.
 - **N** Customer replies.
 - **N** Ticket status tracking.
-- **N** Notifications for new replies.
+- **I** Notifications for new replies. The customer portal and staff inbox support replies and unread status.
 - **N** Resolution confirmation.
 
 Support categories should include:
@@ -783,7 +783,7 @@ Include:
 - **I** Order confirmation.
 - **I** Packing status.
 - **I** Dispatch status.
-- **N** Tracking number assignment.
+- **I** Tracking number assignment. Staff-entered references only.
 - **I** Cancellation management.
 - **N** Invoice generation.
 - **N** Packing slips.
@@ -839,9 +839,9 @@ Include:
 - **I** Estimated delivery times. Implemented and tested with isolated rules. Hosted rule activation awaits owner approval.
 - **I** Free shipping rules. Implemented and tested with isolated rules. Hosted rule activation awaits owner approval.
 - **N** Courier company records.
-- **N** Tracking numbers.
-- **N** Dispatch records.
-- **N** Delivery status.
+- **I** Tracking numbers. Staff-entered references appear in customer order history.
+- **I** Dispatch records. Manual fulfilment and dated shipment records are implemented.
+- **I** Delivery status. Manual status updates are supported. Live carrier events remain external.
 - **N** Failed delivery management.
 - **N** Return-to-origin management.
 - **N** Cash-on-delivery reconciliation if enabled.
@@ -1363,3 +1363,7 @@ Owner-only Delivery & discounts saves versioned regional charges, thresholds and
 ### Checkout and WA Circle acceptance · 30 November
 
 Chromium with reduced motion completed real database-backed checkout, registration, order history, profile and address editing and a support ticket at 390, 768 and 1440 px. The checkout province selector shares the supported regions with Control Room. See qa-report.md for environments and coverage limits.
+
+### Owner acceptance candidate, 30 November
+
+Firefox and WebKit coverage now includes local full-stack customer sessions and the responsive Control Room fixture. Closed drawers are inert, account entry avoids a duplicate session request, and the bag requests an uploaded thumbnail instead of its original. See qa-report.md and the separate owner-acceptance-checklist.md.

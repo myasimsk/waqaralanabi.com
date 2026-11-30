@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 
-const { chromium }=await import(process.env.WA_PLAYWRIGHT_MODULE || "playwright-core");
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE_PATH,args:["--no-sandbox"]});
+const engines=await import(process.env.WA_PLAYWRIGHT_MODULE || "playwright-core");
+const engine=process.env.WA_BROWSER||"chromium";
+assert.ok(["chromium","firefox","webkit"].includes(engine));
+const browser=await engines[engine].launch(engine==="chromium"?{executablePath:process.env.CHROMIUM_EXECUTABLE_PATH,args:["--no-sandbox"]}:{});
 const origin="https://waqar-al-anabi-preview.pages.dev";
 const mediaTypes={html:"text/html",js:"application/javascript",css:"text/css",svg:"image/svg+xml"};
 const owner={id:"preview-owner",email:"owner@example.test",role:"owner"};
@@ -26,8 +28,8 @@ const replies={
   "/api/admin/staff":{staff:[{...owner,is_active:true}]},
 };
 try {
-  for(const width of [320,375,390,430,768,1024,1280,1440,1920]){
-    const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<=1024,isMobile:width<=430,reducedMotion:"reduce"});
+  for(const width of (process.env.WA_REPRESENTATIVE==="1"?[320,768,1440]:[320,375,390,430,768,1024,1280,1440,1920])){
+    const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<=1024,isMobile:engine!=="firefox" && width<=430,reducedMotion:"reduce"});
     const errors=[];
     page.setDefaultTimeout(8000);
     page.on("pageerror",error=>errors.push(error.message));
@@ -44,7 +46,12 @@ try {
           body:await readFile(new URL("../"+file,import.meta.url))});
       }catch{return route.abort();}
     });
-    const fit=async label=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${label} at ${width}px`);
+    const fit=async label=>{
+      if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)){
+        const overflow=await page.evaluate(()=>Array.from(document.querySelectorAll("body *")).filter(el=>el.getBoundingClientRect().right>innerWidth+1).slice(0,12).map(el=>[el.tagName,el.id,el.className,Math.round(el.getBoundingClientRect().right)]));
+        assert.fail(label+" at "+width+"px "+JSON.stringify(overflow));
+      }
+    };
     await page.addInitScript(theme=>localStorage.setItem("wa-theme",theme),process.env.WA_THEME||"light");
     await page.goto(origin+"/?store=pk");
     await fit("Storefront");
@@ -79,6 +86,8 @@ try {
         await fit("Bulk variant editor");
       }
     }
+    await page.getByRole("button",{name:/Sign out/}).click();
+    await page.locator("#loginEmail").waitFor();
     assert.deepEqual(errors,[],`Runtime errors at ${width}px`);
     console.log(`${width}px passed storefront, signed-in WA Circle and admin workspace checks`);
     await page.close();

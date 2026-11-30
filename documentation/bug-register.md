@@ -30,3 +30,9 @@ Fixed dark admin sign-in contrast and keyboard access to the dashboard behind th
 | --- | --- | --- |
 | High | Reduced motion disabled the animation responsible for centring the product selector. Add to Bag became unreachable on mobile. | Centred the open state independently of animation. Chromium exercised selection through checkout at 390, 768 and 1440 px. |
 | High | An unrecognised province could silently receive the free fallback when a regional rate was enabled. | The editor and checkout offer the seven supported regions. The server rejects missing or unknown regions when a zone is enabled. PostgreSQL regression passed. |
+
+| Severity | Customer or staff impact | Fix and regression |
+| --- | --- | --- |
+| High | Empty JSON requests can be rejected before wishlist, notification or sign-out handlers run. Both portals could report a successful sign-out after a failed request. | Send JSON headers only with a body. Retain the authenticated screen if sign-out fails. The browser walkthrough saves and removes a piece, ends the session and checks that the invoice then requires sign-in. |
+| High | The only Control Room sign-out button disappeared below 720 px. | Restored sign-out in the mobile header and exercised it at 320 px. |
+| Medium | At 320 px WebKit expanded the product creation form beyond the screen. | Constrained the grid track and file input. Rechecked inventory and the variant editor in light and dark. |

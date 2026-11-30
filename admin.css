@@ -76,3 +76,17 @@ html[data-theme=dark] :is(input,textarea)::placeholder{color:#c2b4ba}
 @media(max-width:720px){.topbar .admin-identity{flex-wrap:wrap;justify-content:flex-end}#adminTheme{min-height:36px}}
 
 html[data-theme=dark] :is(.login-card h1 em,#adminRole){color:#efb8c9}
+
+@media (max-width:720px) {
+  .sidebar { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+  .mobile-workspace { grid-column:1 / -1; grid-row:2; }
+  .sidebar .sidebar-bottom { display:block; grid-column:2; grid-row:1; margin:0; padding:0; border:0; }
+  .sidebar-bottom > span { display:none; }
+  .sidebar-bottom #logoutButton { min-height:44px; margin:0; }
+}
+
+.inventory-form, .inventory-forms > *, .form-grid > label { min-width:0; }
+.inventory-form input[type="file"] { max-width:100%; }
+.inventory-variant-builder { grid-template-columns:minmax(0,1fr); }
+.inventory-variant-builder label { min-width:0; }
+.inventory-variant-builder input[type=file] { display:block; width:100%; }

@@ -12,7 +12,9 @@
   };
   const date = value => value ? new Date(value).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}) : "—";
   async function api(path, options={}) {
-    const response = await fetch(API+path,{credentials:"include",headers:{"Content-Type":"application/json",...(options.headers||{})},...options});
+    const headers = new Headers(options.headers);
+    if(options.body != null && !headers.has("Content-Type"))headers.set("Content-Type","application/json");
+    const response = await fetch(API+path,{credentials:"include",...options,headers});
     const body = await response.json().catch(()=>({}));
     if (!response.ok) { const error=new Error(body.message||body.error||"We couldn't complete that request."); error.status=response.status; throw error; }
     return body;
@@ -21,10 +23,12 @@
   root.id="waAccountRoot";
   root.innerHTML='<div class="wa-account-backdrop" data-account-close></div><section class="wa-account-panel" role="dialog" aria-modal="true" aria-labelledby="waAccountTitle" aria-hidden="true"><header class="wa-account-head"><div><p class="eyebrow">YOUR WA WORLD</p><h2 id="waAccountTitle">My account</h2></div><div class="wa-account-head-actions"><button type="button" class="wa-account-signout" id="waSignOut" hidden>Sign out</button><button type="button" class="wa-account-close" aria-label="Close account" data-account-close>×</button></div></header><div class="wa-account-preview" id="waAccountNotice">YOUR WA ACCOUNT · SECURE CUSTOMER ACCESS</div><div class="wa-account-layout"><nav class="wa-account-tabs" id="waAccountTabs" aria-label="Account sections" hidden><button type="button" data-tab="profile">Profile</button><button type="button" data-tab="orders">Orders</button><button type="button" data-tab="addresses">Addresses</button><button type="button" data-tab="loyalty">Loyalty</button><button type="button" data-tab="returns" hidden>Returns &amp; exchanges</button><button type="button" data-tab="support" hidden>Client Services</button><button type="button" data-tab="wishlist" hidden>Wishlist</button><button type="button" data-tab="updates" hidden>Updates</button></nav><div class="wa-account-content" id="waAccountContent" aria-live="polite"></div></div></section>';
   document.body.appendChild(root);
+  root.inert=true;
+  let accountOpener=null;
   const panel=$(".wa-account-panel",root), content=$("#waAccountContent",root), tabs=$("#waAccountTabs",root);
   function feedback(message,kind="") { const el=$("#waAccountFeedback",content); if(el){el.textContent=message;el.className="wa-account-feedback"+(kind?" "+kind:"");} }
   function authScreen(mode="login",message="") {
-    state.customer=null; tabs.hidden=true; $("#waSignOut",root).hidden=true;
+    state.customer=null; $("#waAccountNotice",root).textContent="YOUR WA ACCOUNT · SECURE CUSTOMER ACCESS"; tabs.hidden=true; $("#waSignOut",root).hidden=true;
     $("#waAccountTitle",root).textContent="Your WA Account";
     const login=mode==="login";
     const register=mode==="register";
@@ -73,9 +77,9 @@
     try{await task();}catch(error){feedback(error.message,"error");}
     finally{state.busy=false;buttons.forEach(b=>{b.disabled=false;if(b.dataset.oldText)b.textContent=b.dataset.oldText;});}
   }
-  async function loadAccount() {
+  async function loadAccount(knownProfile) {
     const [profile,orders,addresses,loyalty]=await Promise.all([
-      api("/account/profile"),api("/account/orders?limit=50&offset=0"),api("/account/addresses"),api("/account/loyalty")
+      knownProfile||api("/account/profile"),api("/account/orders?limit=50&offset=0"),api("/account/addresses"),api("/account/loyalty")
     ]);
     state.customer=profile.customer;state.orders=orders.orders||[];state.addresses=addresses.addresses||[];state.loyalty=loyalty.loyalty;
     renderAccount();
@@ -203,7 +207,9 @@
     void loadHistory();void renderStoreCredit();
   }
   function showPanel(){
-    root.classList.add("open");panel.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";
+    if(!root.classList.contains("open"))accountOpener=document.activeElement;
+    root.inert=false;root.classList.add("open");panel.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";
+    $(".wa-account-close",root).focus({preventScroll:true});
   }
   document.addEventListener("wa-preview-order",event=>{previewClaim=event.detail;previewEnabled=true;});
   document.addEventListener("wa-preview-account",event=>{
@@ -455,15 +461,40 @@
   }
   async function open() {
     showPanel();
-    const config=await api("/checkout/config").catch(()=>null);
-    previewEnabled=Boolean(config?.previewOrdersEnabled);
-    try{const result=await api("/auth/me");state.customer=result.customer;await loadAccount();}
+    try{
+      const [config,profile]=await Promise.allSettled([api("/checkout/config"),api("/account/profile")]);
+      if(config.status==="fulfilled")previewEnabled=Boolean(config.value.previewOrdersEnabled);
+      if(profile.status==="rejected")throw profile.reason;
+      await loadAccount(profile.value);
+    }
     catch(error){if(error.status===401)authScreen("login");else authScreen("login","Account service is currently unavailable. Please try again.");}
   }
-  function close(){root.classList.remove("open");panel.setAttribute("aria-hidden","true");document.body.style.overflow="";}
+  function close(){if(!root.classList.contains("open"))return;accountOpener?.focus({preventScroll:true});root.inert=true;root.classList.remove("open");panel.setAttribute("aria-hidden","true");document.body.style.overflow="";}
   root.querySelectorAll("[data-account-close]").forEach(b=>b.addEventListener("click",close));
   root.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{state.active=b.dataset.tab;renderAccount();}));
-  $("#waSignOut",root).addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});}catch{}state.customer=null;state.orders=[];state.addresses=[];authScreen("login","You have been signed out.");});
+  $("#waSignOut",root).addEventListener("click",async event=>{
+    const button=event.currentTarget;
+    button.disabled=true;
+    try{
+      await api("/auth/logout",{method:"POST"});
+    }catch(error){
+      if(error.status!==401){
+        let status=$("#waAccountFeedback",content);
+        if(!status){status=document.createElement("p");status.setAttribute("role","status");content.append(status);}
+        status.textContent="Sign-out could not be confirmed. Please try again.";
+        return;
+      }
+    }finally{button.disabled=false;}
+    state.loyalty=null;state.orders=[];state.addresses=[];
+    authScreen("login","You have been signed out.");
+  });
+  panel.addEventListener("keydown",event=>{
+    if(event.key!=="Tab")return;
+    const controls=Array.from(panel.querySelectorAll("button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled)")).filter(el=>el.getClientRects().length);
+    const first=controls[0],last=controls.at(-1);
+    if(first&&event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+    else if(last&&!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+  });
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&root.classList.contains("open"))close();});
   document.querySelectorAll("[data-client-services]").forEach(link=>link.addEventListener("click",event=>{
     event.preventDefault();state.active="support";void open();

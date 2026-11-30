@@ -119,3 +119,11 @@ On hosted release ec4a0f9 the storefront confirmed synthetic order WAT-20261129-
 In isolated Chromium sessions with reduced motion at 390, 768 and 1440 px, the storefront placed an order against Fastify and PostgreSQL 16. The customer registered from confirmation, saw the persisted order, edited profile and address, opened points history, wallet, returns, wishlist and notifications, and submitted a support ticket. Empty-state checks do not exercise an approved return or a funded wallet. Run backend/tests/browser/customer.mjs from backend with a local TEST_DATABASE_URL, WA_PLAYWRIGHT_MODULE and CHROMIUM_EXECUTABLE_PATH.
 
 Checkout failure and retry fixtures passed at all nine requested widths. Eight database integration tests passed. TypeScript and production build passed. Browser sizes are emulated. This run does not establish physical-device, Firefox, Safari or hosted signed-in coverage.
+
+## Firefox and WebKit acceptance · 30 November 2026
+
+Firefox 144 and Linux WebKit 26 completed the nine-width cold-start, validation and lost-confirmation retry fixture. Both engines passed the storefront, signed-in WA Circle tabs and six Control Room workspaces at 320, 768 and 1440 px in light and dark. Workspace tests used fixture API responses.
+
+Both engines also ran checkout, receipt registration, profile, address, wishlist, support and sign-out against isolated PostgreSQL and a real loopback HTTP server at 390, 768 and 1440 px. The invoice contained the original order identifier and required authentication after sign-out. The available/unavailable wallet and returns screens reflect the synthetic account's actual state. The PostgreSQL commercial integration case exercised rate configuration, discount contention, fees, finance totals, inspection and settlement. No hosted financial rule was enabled.
+
+This is Linux browser emulation. Actual iOS Safari, Windows software, hosted authenticated actions and field performance measurements require separate evidence. The checklist for owner testing is owner-acceptance-checklist.md.
