@@ -803,7 +803,14 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const audit = await db.query("SELECT action FROM admin_audit_logs WHERE entity_id=$1 AND action='store_credit.issue'", [customerId]);
       assert.equal(audit.rowCount, 1);
 
-      const creditRefund = { ...refund, requestId: randomUUID() };
+      const settings = (await circleSettings("GET", adminCookies)).json();
+      assert.equal(settings.refundRewardEnabled, false);
+      assert.equal(settings.refundRewardBasisPoints, 500);
+      const enabledSettlement = await circleSettings("PATCH", adminCookies, {
+        ...settings, refundToCredit: true, refundRewardEnabled: true,
+      });
+      assert.equal(enabledSettlement.statusCode, 200, enabledSettlement.body);
+      const creditRefund = { ...refund, requestId: randomUUID(), refundMethod:"circle_credit" };
       const creditRequest = await app.inject({method:"POST",url:"/account/returns",cookies:customerCookies,remoteAddress:"192.0.2.72",payload:creditRefund});
       assert.equal(creditRequest.statusCode, 201, creditRequest.body);
       for (const action of ["approve","receive","inspect_pass","authorize_refund"]) {
@@ -812,20 +819,20 @@ test("preview checkout advertises test mode and rejects real contact and payment
       }
       const settle = () => app.inject({
         method:"PATCH",url:"/admin/returns/"+creditRefund.requestId,cookies:adminCookies,remoteAddress:"192.0.2.72",
-        payload:{action:"complete",settleAsCredit:true,note:"Synthetic customer agreed to credit"},
+        payload:{action:"complete",note:"Synthetic customer selected credit"},
       });
-      assert.equal((await settle()).statusCode, 409);
-      const settings = (await circleSettings("GET", adminCookies)).json();
-      const enabledSettlement = await circleSettings("PATCH", adminCookies, { ...settings, refundToCredit: true });
-      assert.equal(enabledSettlement.statusCode, 200, enabledSettlement.body);
-      assert.equal((await settle()).statusCode, 200);
-      assert.equal((await settle()).statusCode, 409);
+      const settled = await Promise.all([settle(), settle()]);
+      assert.deepEqual(settled.map(result => result.statusCode).sort(), [200,409], settled.map(result => result.body).join("\n"));
       const refundMinor = creditRequest.json().creditMinor;
       const afterRefund = (await customerWallet()).json();
-      assert.equal(afterRefund.balanceMinor, (10000n + BigInt(refundMinor)).toString());
-      assert.equal(afterRefund.entries[0].source, "refund");
+      const bonus = (BigInt(refundMinor) * 500n + 5000n) / 10000n;
+      assert.equal(afterRefund.balanceMinor, (10000n + BigInt(refundMinor) + bonus).toString());
+      assert.deepEqual(afterRefund.entries.slice(0,2).map(entry => [entry.source,entry.deltaMinor]),
+        [["promotion",bonus.toString()],["refund",refundMinor]]);
       const afterStatement = await app.inject({url:period,cookies:adminCookies,remoteAddress:"192.0.2.70"});
       assert.equal(afterStatement.json().summary.return_credit, refundMinor);
+      assert.equal(afterStatement.json().summary.refund_rewards, bonus.toString());
+      assert.equal(afterStatement.json().summary.outstanding_credit_liability, afterRefund.balanceMinor);
       assert.equal(afterStatement.json().summary.refunded, statement.json().summary.refunded);
 
       const topUp = await adjust({ ...issue, operationId:randomUUID(), amountMinor:Number(confirmation.subtotalMinor) });
