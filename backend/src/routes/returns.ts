@@ -74,6 +74,7 @@ type ReturnRequest = {
   replacement_order_id: string | null;
   refund_minor: string | null;
   refund_method: "money" | "circle_credit" | null;
+  refund_reward_basis_points: number;
   inspection_passed: boolean | null;
   refund_authorized_at: string | null;
   guest_email: string | null;
@@ -201,10 +202,16 @@ export async function customerReturnRoutes(app: FastifyInstance) {
         return reply.code(409).send({ message: "Some selected items are unavailable for return. Check the available quantities and the seven-day deadline." });
       }
       const creditMinor = claims.reduce((total, line) => total + line.credit, 0n);
-      if (input.refundMethod === "circle_credit" && (!creditEnabled ||
-          !(await client.query("SELECT refund_to_credit FROM circle_membership_settings WHERE id FOR SHARE")).rows[0]?.refund_to_credit)) {
-        await rollback(client);
-        return reply.code(409).send({ message: "WA Circle Credit is currently unavailable for refunds." });
+      let rewardRate = 0;
+      if (input.refundMethod === "circle_credit") {
+        const { rows: [rules] } = await client.query(
+          "SELECT refund_to_credit, refund_reward_enabled, refund_reward_basis_points FROM circle_membership_settings WHERE id FOR SHARE",
+        );
+        if (!creditEnabled || !rules?.refund_to_credit) {
+          await rollback(client);
+          return reply.code(409).send({ message: "WA Circle Credit is currently unavailable for refunds." });
+        }
+        if (rules.refund_reward_enabled) rewardRate = rules.refund_reward_basis_points;
       }
       let replacement: Replacement[] = [];
       if (input.kind === "exchange") {
@@ -226,9 +233,9 @@ export async function customerReturnRoutes(app: FastifyInstance) {
       }
 
       await client.query(
-        `INSERT INTO order_return_requests (id, customer_id, order_id, kind, reason, credit_minor, replacement_items, refund_method)
-         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8)`,
-        [input.requestId, customer, input.orderId, input.kind, input.reason, creditMinor.toString(), JSON.stringify(replacement), input.refundMethod ?? null],
+        `INSERT INTO order_return_requests (id, customer_id, order_id, kind, reason, credit_minor, replacement_items, refund_method, refund_reward_basis_points)
+         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)`,
+        [input.requestId, customer, input.orderId, input.kind, input.reason, creditMinor.toString(), JSON.stringify(replacement), input.refundMethod ?? null, rewardRate],
       );
       for (const claim of claims) {
         await client.query("INSERT INTO order_return_items (request_id,order_item_id,quantity,credit_minor,wallet_restore_minor) VALUES ($1,$2,$3,$4,$5)",
@@ -464,7 +471,7 @@ export async function adminReturnRoutes(app: FastifyInstance) {
       }
       if (settleAsCredit || (action === "complete" && hasRefund && record.refund_method === "circle_credit")) {
         const rules = (await client.query(
-          "SELECT refund_to_credit,exchange_to_credit,refund_reward_enabled,refund_reward_basis_points FROM circle_membership_settings WHERE id FOR SHARE",
+          "SELECT refund_to_credit,exchange_to_credit FROM circle_membership_settings WHERE id FOR SHARE",
         )).rows[0];
         if (!creditEnabled || admin.role !== "owner" || action !== "complete" || !hasRefund ||
             !(record.kind === "refund" ? rules?.refund_to_credit : rules?.exchange_to_credit)) {
@@ -472,8 +479,8 @@ export async function adminReturnRoutes(app: FastifyInstance) {
           return reply.code(409).send({ message: "Credit settlement is unavailable for this request." });
         }
         issued = BigInt(record.refund_minor!);
-        if (record.refund_method === "circle_credit" && rules.refund_reward_enabled) {
-          reward = (issued * BigInt(rules.refund_reward_basis_points) + 5000n) / 10000n;
+        if (record.refund_method === "circle_credit") {
+          reward = (issued * BigInt(record.refund_reward_basis_points) + 5000n) / 10000n;
         }
       }
       if (action === "complete") {
