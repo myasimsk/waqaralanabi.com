@@ -457,13 +457,14 @@ export async function adminReturnRoutes(app: FastifyInstance) {
       }
       let issued = 0n;
       let restored = 0n;
+      let reward = 0n;
       if (settleAsCredit && record.refund_method === "money") {
         await rollback(client);
         return reply.code(409).send({ message: "The customer selected a monetary refund." });
       }
       if (settleAsCredit || (action === "complete" && hasRefund && record.refund_method === "circle_credit")) {
         const rules = (await client.query(
-          "SELECT refund_to_credit,exchange_to_credit FROM circle_membership_settings WHERE id FOR SHARE",
+          "SELECT refund_to_credit,exchange_to_credit,refund_reward_enabled,refund_reward_basis_points FROM circle_membership_settings WHERE id FOR SHARE",
         )).rows[0];
         if (!creditEnabled || admin.role !== "owner" || action !== "complete" || !hasRefund ||
             !(record.kind === "refund" ? rules?.refund_to_credit : rules?.exchange_to_credit)) {
@@ -471,6 +472,9 @@ export async function adminReturnRoutes(app: FastifyInstance) {
           return reply.code(409).send({ message: "Credit settlement is unavailable for this request." });
         }
         issued = BigInt(record.refund_minor!);
+        if (record.refund_method === "circle_credit" && rules.refund_reward_enabled) {
+          reward = (issued * BigInt(rules.refund_reward_basis_points) + 5000n) / 10000n;
+        }
       }
       if (action === "complete") {
         const allocation = (await client.query(
@@ -485,6 +489,10 @@ export async function adminReturnRoutes(app: FastifyInstance) {
         if (issued) await recordCredit(client, {
           customerId: record.customer_id, delta: issued, kind: "issued", source: record.kind,
           reason: "Approved " + record.kind + " settled as store credit", returnId: record.id, adminId: admin.id,
+        });
+        if (reward) await recordCredit(client, {
+          customerId: record.customer_id, delta: reward, kind: "issued", source: "promotion",
+          reason: "WA Circle refund choice reward", returnId: record.id, adminId: admin.id,
         });
       }
       await client.query(
