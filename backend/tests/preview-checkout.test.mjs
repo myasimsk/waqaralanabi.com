@@ -882,13 +882,13 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const trimWallet = await adjust({ ...issue, operationId:randomUUID(), action:"subtract",
         amountMinor:Number(restored.balanceMinor)-101 });
       assert.equal(trimWallet.statusCode, 201, trimWallet.body);
-      const mixed = await spend({ ...redemption, idempotencyKey:randomUUID(), paymentMethod:"cod",
+      const mixedRefundPurchase = await spend({ ...redemption, idempotencyKey:randomUUID(), paymentMethod:"cod",
         expectedStoreCreditMinor:101 });
-      assert.equal(mixed.statusCode, 201, mixed.body);
-      const mixedNumber = mixed.json().order.orderNumber;
+      assert.equal(mixedRefundPurchase.statusCode, 201, mixedRefundPurchase.body);
+      const mixedNumber = mixedRefundPurchase.json().order.orderNumber;
       for (const status of ["processing", "shipped", "delivered"]) {
         const result = await app.inject({method:"PATCH",url:"/admin/orders/"+mixedNumber+"/status",
-          cookies:adminCookies,remoteAddress:"192.0.2.74",payload:{status,reason:"Synthetic mixed payment order"}});
+          cookies:adminCookies,remoteAddress:"192.0.2.74",payload:{status,reason:"Synthetic mixedRefundPurchase payment order"}});
         assert.equal(result.statusCode, 200, result.body);
       }
       const mixedOrder = (await app.inject({url:"/account/returns",cookies:customerCookies,remoteAddress:"192.0.2.74"}))
@@ -898,7 +898,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const mixedFiled = await app.inject({method:"POST",url:"/account/returns",cookies:customerCookies,
         remoteAddress:"192.0.2.74",payload:mixedClaim});
       assert.equal(mixedFiled.statusCode, 201, mixedFiled.body);
-      const monetaryMinor = BigInt(mixed.json().order.totalMinor);
+      const monetaryMinor = BigInt(mixedRefundPurchase.json().order.totalMinor);
       assert.equal(mixedFiled.json().creditMinor, monetaryMinor.toString());
       assert.notEqual(monetaryMinor*500n%10000n, 0n);
       for (const action of ["approve", "receive", "inspect_pass", "authorize_refund", "complete"]) {
