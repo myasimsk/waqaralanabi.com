@@ -476,6 +476,41 @@ async function loadOrderDetail(orderNumber) {
       }
     }
     panel.innerHTML='<div class="detail-head"><div><p class="eyebrow">ORDER DETAILS</p><h3>'+escapeHtml(o.order_number)+'</h3><p>'+escapeHtml(o.customer_name || o.customer_email || "Guest")+'</p></div><button class="detail-close" id="closeOrderDetail">Close ×</button></div><div class="detail-grid"><div class="detail-item"><small>ORDER STATUS</small><b>'+status(o.status)+'</b></div><div class="detail-item"><small>PAYMENT STATUS</small><b>'+status(o.payment_status)+'</b></div><div class="detail-item"><small>AMOUNT PAYABLE</small><b>'+money(o.total_minor,o.currency)+'</b></div>'+(Number(o.store_credit_minor)>0?'<div class="detail-item"><small>STORE CREDIT APPLIED</small><b>'+money(o.store_credit_minor,o.currency)+'</b></div>':"")+'<div class="detail-item"><small>PAYMENT METHOD</small><b>'+escapeHtml(o.payment_method||"Not recorded")+'</b></div><div class="detail-item"><small>DELIVERY CHARGE</small><b>'+(o.shipping_quote_required?"To be confirmed":money(o.shipping_minor,o.currency))+'</b></div><div class="detail-item"><small>DISCOUNT</small><b>'+money(o.discount_minor,o.currency)+'</b></div>'+(o.delivery_estimate?'<div class="detail-item"><small>ESTIMATED DELIVERY</small><b>'+escapeHtml(o.delivery_estimate)+'</b></div>':'')+'<div class="detail-item"><small>PLACED</small><b>'+escapeHtml(date(o.placed_at))+'</b></div></div><div class="order-payment-actions">'+receiptActions+'</div><div class="order-payment-actions"><p class="table-subline">'+(o.order_number.startsWith("WAT-")?"Simulated fulfilment · no shipment or payment collection":"Order fulfilment")+'</p>'+(o.status==="pending_payment"?'<button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="confirmed"?'<button class="row-action" data-order-status="processing" type="button">Mark processing</button><button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="processing"?'<button class="row-action" data-order-status="shipped" type="button">Mark shipped</button><button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="shipped"?'<button class="row-action" data-order-status="delivered" type="button">Mark delivered</button>':'<span class="table-subline">No further fulfilment actions.</span>')+'</div><h3 style="margin:22px 0 10px">Items</h3><div class="table-wrap"><table><thead><tr><th>PRODUCT</th><th>SKU</th><th>SIZE</th><th>COLOUR</th><th>QTY</th><th>LINE TOTAL</th></tr></thead><tbody>'+(data.items.length?data.items.map(i=>'<tr><td>'+escapeHtml(i.product_name_snapshot)+'</td><td>'+escapeHtml(i.sku_snapshot || "—")+'</td><td>'+escapeHtml(i.size_snapshot || "—")+'</td><td>'+escapeHtml(i.color_snapshot || "—")+'</td><td>'+number(i.quantity)+'</td><td>'+money(i.line_total_minor,o.currency)+'</td></tr>').join(""):'<tr><td colspan="6" class="empty-cell">No line items recorded.</td></tr>')+'</tbody></table></div>';
+    const address=o.shipping_address_snapshot||{};
+    const deliveryLines=[address.addressLine1,address.addressLine2,
+      [address.city,address.region,address.postalCode].filter(Boolean).join(", "),
+      address.countryCode].filter(Boolean);
+    const delivery=document.createElement("section");
+    delivery.innerHTML='<h3>Delivery details</h3><p>'+ (o.customer_id?'Linked to WA Circle':'Guest order')+
+      '</p><div class="detail-grid">'+[
+        ["Recipient",address.recipientName],["Phone",address.phone],["Order email",o.guest_email],
+        ["Delivery address",deliveryLines.join("\n")]
+      ].map(([label,value])=>'<div class="detail-item"><small>'+label+'</small><b style="white-space:pre-line;overflow-wrap:anywhere">'+escapeHtml(value||"Not recorded")+'</b></div>').join("")+
+      '</div><div class="order-payment-actions"></div><p role="status"></p>';
+    const copyStatus=delivery.querySelector('[role="status"]');
+    for(const [label,value] of [["Copy phone number",address.phone],["Copy delivery address",deliveryLines.join("\n")]]){
+      if(!value)continue;
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="row-action";
+      button.textContent=label;
+      button.addEventListener("click",async()=>{
+        try{
+          await navigator.clipboard.writeText(value);
+          copyStatus.textContent="Copied.";
+        }catch{
+          copyStatus.textContent="Could not copy. Select and copy the details manually.";
+        }
+      });
+      delivery.querySelector(".order-payment-actions").append(button);
+    }
+    for(const [label,amount] of [["Refund recorded",o.refunded_minor],["Return settled to WA Circle",o.return_credit_minor]]){
+      if(Number(amount)<=0||!amount)continue;
+      const summary=document.createElement("p");
+      summary.textContent=label+" · "+money(amount,o.currency);
+      delivery.append(summary);
+    }
+    panel.querySelector(".detail-grid").after(delivery);
     if(o.status==="processing"){
       const dispatch=panel.querySelector('[data-order-status="shipped"]');
       if(dispatch){
