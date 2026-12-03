@@ -153,3 +153,10 @@ Commit `472449e` completes the source changes for saved checkout delivery detail
 Backend checks passed on feature head `472449e` in [run 47113570828](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47113570828). The hosted customer workflow skipped ordinary pushes because its job is gated on manual dispatch or the explicit commit marker. The documentation checkpoint did not match the backend workflow's paths.
 
 The hosted Control Room showed the new delivery section for WAT-20261203-48D8E98A44, including the saved synthetic recipient, address, WA Circle linkage and original line and payment details. Both copy buttons wrote the expected synthetic values to the clipboard. The expected PKR 6,500 refund summary was absent in the hosted staff detail and retained customer view. Confirm the Render deployment and refresh the customer frontend before attributing the difference to application code. Guest checkout, packing slip, Finance, duplicate refund/restock, rapid navigation, support and viewport/theme checks remain open.
+
+
+### Refund choice checkpoint
+
+`c1512b4` adds an explicit customer settlement choice and preserves existing claims. The existing owner and environment credit controls gate the credit option. Staff cannot switch an explicitly monetary request to credit. Browser JavaScript syntax passed. Backend migration, end-to-end settlement, Finance exports, and hosted deployment remain unverified. Outstanding work includes the separately accounted opt-in reward, restricted bank details, mixed-tender reconciliation and the missing hosted PKR 6,500 order summary.
+
+Draft policy for owner review. Eligible customers may choose a standard monetary refund or WA Circle Credit where offered. Monetary refunds are processed within 7–10 days after final approval and successful inspection. Any optional promotional credit is shown before selection. Applicable consumer rights continue to apply.
