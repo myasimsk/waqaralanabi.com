@@ -3,6 +3,7 @@ import { env } from "./config/env.js";
 import { db } from "./db/pool.js";
 import { initializePreviewAdmin, initializePreviewDatabase } from "./db/initialize-preview.js";
 import { sweepReplacementExpiry } from "./routes/replacement-expiry.js";
+import { purgeExpiredRefundBanks } from "./routes/refund-bank.js";
 const app = await buildApp();
 try {
   if (env.PREVIEW_CHECKOUT_ENABLED) {
@@ -19,7 +20,7 @@ let expiryRun: Promise<void> | undefined;
 const reportExpiry = (error: unknown) => app.log.error({ err:error }, "Replacement expiry failed");
 const runExpiry = () => {
   if (expiryRun) return;
-  expiryRun = sweepReplacementExpiry(reportExpiry).catch(reportExpiry).finally(() => { expiryRun=undefined; });
+  expiryRun = Promise.all([sweepReplacementExpiry(reportExpiry), purgeExpiredRefundBanks()]).then(() => undefined).catch(reportExpiry).finally(() => { expiryRun=undefined; });
 };
 const expiryTimer = env.PREVIEW_CHECKOUT_ENABLED ? setInterval(runExpiry,60_000) : undefined;
 if (expiryTimer) { expiryTimer.unref(); runExpiry(); }

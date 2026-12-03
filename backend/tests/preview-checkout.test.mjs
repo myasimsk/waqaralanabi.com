@@ -13,6 +13,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
     database.searchParams.set("options", "-c search_path=" + schema + ",public");
   }
   Object.assign(process.env, {
+    REFUND_BANK_ENCRYPTION_SECRET: randomBytes(32).toString("hex"),
     NODE_ENV: "test",
     DATABASE_URL: database.toString(),
     DATABASE_SSL: "false",
@@ -145,6 +146,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(staffLogin.statusCode,200,staffLogin.body);
       const staffCookie=staffLogin.cookies.find(cookie=>cookie.name==="wa_admin_session");
       const staffCookies={[staffCookie.name]:staffCookie.value};
+      assert.equal((await app.inject({method:"POST",url:"/admin/returns/"+randomUUID()+"/bank-details",cookies:staffCookies})).statusCode,403);
       assert.equal((await app.inject({url:"/admin/staff",cookies:staffCookies})).statusCode,403);
       assert.equal((await app.inject({url:"/admin/finance/summary.csv?from=2000-01-01&to=2099-12-31",cookies:staffCookies})).statusCode,403);
       assert.equal((await app.inject({method:"PATCH",url:"/admin/staff/"+staffCreate.json().id,cookies:adminCookies,
@@ -505,9 +507,9 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const filed = await createRequest(refund);
       assert.equal(filed.statusCode, 201);
       assert.equal(BigInt(filed.json().creditMinor), BigInt(refundItem.remainingMinor) / BigInt(refundItem.quantity));
-      const operate = (id, action, shippingMinor, cookies = adminCookies, restock = false) => app.inject({
+      const operate = (id, action, shippingMinor, cookies = adminCookies, restock = false, bankRevision) => app.inject({
         method: "PATCH", url: "/admin/returns/" + id, cookies, remoteAddress: "192.0.2.46",
-        payload: { action, shippingMinor, restock, note: "Synthetic return review" },
+        payload: { action, shippingMinor, restock, bankRevision, note: "Synthetic return review" },
       });
       assert.equal((await operate(refund.requestId, "approve", undefined, customerCookies)).statusCode, 401);
       const reviewList=await app.inject({url:"/admin/returns",cookies:adminCookies});
@@ -542,8 +544,44 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal((await operate(refund.requestId, "inspect_pass", undefined, adminCookies, true)).statusCode, 409);
       assert.equal(await readStock(), beforeRestock + 1);
       assert.equal((await operate(refund.requestId, "complete")).statusCode, 409);
+      const bankData={bank:"Example Bank",holder:"Synthetic Recipient",account:"000001234567",confirmation:"000001234567"};
+      const bankPath="/account/returns/"+refund.requestId+"/bank-details";
+      const submitBank=(payload=bankData,cookies=customerCookies)=>app.inject({method:"PUT",url:bankPath,cookies,payload,remoteAddress:"192.0.2.80"});
+      const revealBank=()=>app.inject({method:"POST",url:bankPath.replace("/account/","/admin/"),cookies:adminCookies});
+      assert.equal((await submitBank()).statusCode,404);
       assert.equal((await operate(refund.requestId, "authorize_refund")).statusCode, 200);
-      assert.equal((await operate(refund.requestId, "complete")).statusCode, 200);
+      assert.equal((await operate(refund.requestId, "complete")).statusCode,409);
+      assert.equal((await submitBank(bankData,{})).statusCode,401);
+      assert.equal((await submitBank(bankData,secondCookies)).statusCode,404);
+      assert.equal((await submitBank({...bankData,confirmation:"123456"})).statusCode,400);
+      const invalidIban="PK00TEST0000000000000000";
+      assert.equal((await submitBank({...bankData,account:invalidIban,confirmation:invalidIban})).statusCode,400);
+      const saved=await submitBank();
+      assert.equal(saved.statusCode,200,saved.body);
+      assert.deepEqual(saved.json(),{suffix:"4567"});
+      const stored=await db.query("SELECT ciphertext FROM refund_bank_details WHERE request_id=$1",[refund.requestId]);
+      for(const value of Object.values(bankData))assert.equal(stored.rows[0].ciphertext.includes(Buffer.from(value)),false);
+      const viewed=await revealBank();
+      assert.equal(viewed.statusCode,200,viewed.body);
+      assert.equal(viewed.json().account,bankData.account);
+      assert.match(viewed.headers["cache-control"],/no-store/);
+      const withdraw=await app.inject({method:"DELETE",url:bankPath,cookies:customerCookies});
+      assert.equal(withdraw.statusCode,200,withdraw.body);
+      assert.equal((await revealBank()).statusCode,409);
+      assert.equal((await submitBank()).statusCode,200);
+      await db.query("UPDATE refund_bank_details SET expires_at=now() WHERE request_id=$1",[refund.requestId]);
+      assert.equal((await revealBank()).statusCode,409);
+      const {purgeExpiredRefundBanks}=await import("../src/routes/refund-bank.ts");
+      await purgeExpiredRefundBanks();
+      assert.equal((await submitBank()).statusCode,200);
+      assert.equal((await submitBank({...bankData,holder:"Updated Test Holder"})).statusCode,200);
+      assert.equal((await operate(refund.requestId,"complete",undefined,adminCookies,false,viewed.json().revision)).statusCode,409);
+      const finalBank=(await revealBank()).json();
+      assert.equal(finalBank.holder,"Updated Test Holder");
+      assert.equal((await operate(refund.requestId,"complete",undefined,adminCookies,false,finalBank.revision)).statusCode,200);
+      assert.equal((await db.query("SELECT 1 FROM refund_bank_details WHERE request_id=$1",[refund.requestId])).rowCount,0);
+      const events=(await db.query("SELECT event FROM refund_bank_events WHERE request_id=$1 ORDER BY id",[refund.requestId])).rows;
+      assert.deepEqual(events.map(row=>row.event),["submitted","viewed","withdrawn","submitted","expired","submitted","updated","viewed","settled"]);
       assert.equal((await operate(refund.requestId, "complete")).statusCode, 409);
 
       for (const action of ["receive", "inspect_pass"]) assert.equal((await operate(request.requestId, action)).statusCode, 200);
@@ -827,6 +865,8 @@ test("preview checkout advertises test mode and rejects real contact and payment
         method:"PATCH",url:"/admin/returns/"+creditRefund.requestId,cookies:adminCookies,remoteAddress:"192.0.2.72",
         payload:{action:"complete",note:"Synthetic customer selected credit"},
       });
+      assert.equal((await app.inject({method:"PUT",url:"/account/returns/"+creditRefund.requestId+"/bank-details",
+        cookies:customerCookies,payload:bankData})).statusCode,404);
       const settled = await Promise.all([settle(), settle()]);
       assert.deepEqual(settled.map(result => result.statusCode).sort(), [200,409], settled.map(result => result.body).join("\n"));
       const refundMinor = creditRequest.json().creditMinor;

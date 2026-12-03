@@ -29,7 +29,7 @@ async function api(path, options={}) {
   if (!response.ok) { const error = new Error(body.message || body.error || "The request could not be completed."); error.status=response.status; throw error; }
   return body;
 }
-function showLogin(show) { $(".admin-shell").inert=show; $("#loginScreen").classList.toggle("hidden",!show); }
+function showLogin(show) { if(show)$("#returnRequests").replaceChildren(); $(".admin-shell").inert=show; $("#loginScreen").classList.toggle("hidden",!show); }
 const mobileWorkspace=$("#mobileWorkspace");
 function syncMobileWorkspace(){
   const buttons=[...document.querySelectorAll(".side-nav [data-view]:not([hidden])")];
@@ -43,6 +43,7 @@ function syncMobileWorkspace(){
 mobileWorkspace.addEventListener("change",()=>setView(mobileWorkspace.value));
 
 function setView(name) {
+  if(name!=="returns")$("#returnRequests").replaceChildren();
   state.currentView=name;
   syncMobileWorkspace();
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
@@ -596,7 +597,7 @@ async function loadReturns(){
       const editable=["owner","manager"].includes(state.admin?.role);
       const hasRefund=Number(item.refund_minor)>0;
       const owner=state.admin?.role==="owner";
-      const canSettleCredit=owner&&hasRefund&&(exchange?creditSettlement?.exchange_to_credit:creditSettlement?.refund_to_credit);
+      const canSettleCredit=item.refund_method!=="money"&&!item.bank_required&&owner&&hasRefund&&(exchange?creditSettlement?.exchange_to_credit:creditSettlement?.refund_to_credit);
       const available={
         requested:["approve","decline"],approved:["receive"],
         received:item.inspection_passed===null?["inspect_pass","inspect_fail"]:
@@ -620,6 +621,7 @@ async function loadReturns(){
         (item.inspected_at?'<p>Inspection '+(item.inspection_passed?"passed":"failed")+'.</p>':"")+
         (item.original_parcel_dispatched_at?'<p>Original parcel sent back via '+escapeHtml(item.original_parcel_courier)+' · Tracking '+escapeHtml(item.original_parcel_tracking)+'</p>':
          editable&&item.inspection_passed===false?'<form data-original-parcel="'+escapeHtml(item.id)+'"><h4>Send the original parcel back</h4><label>Courier<input name="courier" required minlength="2" maxlength="80"></label><label>Tracking reference<input name="tracking" required minlength="2" maxlength="120"></label><button type="submit">Record parcel dispatch</button><p role="status"></p></form>':"")+
+        (owner&&item.bank_required?(item.bank_suffix?'<section><p>Refund account ending '+escapeHtml(item.bank_suffix)+'</p><button type="button" class="row-action" data-bank-review="'+escapeHtml(item.id)+'">Review bank details</button><p role="status" style="overflow-wrap:anywhere"></p></section>':'<p>Waiting for the customer to confirm their bank details in WA Circle.</p>'):"")+
         (item.refund_authorized_at?'<p>Simulated refund authorized.</p>':"")+
         (item.admin_note?'<p>'+escapeHtml(item.admin_note)+'</p>':"")+
         (editable&&available.length?'<form data-return-review="'+escapeHtml(item.id)+'"><label>Action<select name="action">'+available.map(action=>'<option value="'+action+'">'+escapeHtml(labels[action])+'</option>').join("")+'</select></label>'+
@@ -628,6 +630,23 @@ async function loadReturns(){
           (canSettleCredit&&available.includes("complete")?'<label><input type="checkbox" name="settleAsCredit"> Settle as store credit with customer consent</label>':"")+
           '<label>Note for customer<input name="note" minlength="5" maxlength="500" required></label><button class="row-action" type="submit">Save review</button><p role="status"></p></form>':"")+'</article>';
     }).join(""):"<p>No return or exchange requests yet.</p>";
+    for(const button of panel.querySelectorAll("[data-bank-review]")) button.onclick=async ()=>{
+      const output=button.nextElementSibling;
+      if(output.dataset.visible){output.replaceChildren();delete output.dataset.visible;button.textContent="Review bank details";return;}
+      button.disabled=true;
+      try{
+        const details=await api("/admin/returns/"+button.dataset.bankReview+"/bank-details",{method:"POST"});
+        if(!button.isConnected||document.hidden)return;
+        const form=button.closest("article").querySelector("[data-return-review]");
+        form.dataset.bankRevision=details.revision;
+        output.textContent=[details.bank,details.holder,details.account].join(" · ");
+        output.dataset.visible="true";
+        button.textContent="Hide bank details";
+        const hide=()=>{output.replaceChildren();delete output.dataset.visible;button.textContent="Review bank details";document.removeEventListener("visibilitychange",hide);};
+        document.addEventListener("visibilitychange",hide);
+        setTimeout(hide,30000);
+      }catch(error){output.textContent=error.message;}finally{button.disabled=false;}
+    };
     panel.querySelectorAll("[data-original-parcel]").forEach(form=>form.addEventListener("submit",async event=>{
       event.preventDefault();
       const button=form.querySelector("button");
@@ -654,7 +673,7 @@ async function loadReturns(){
         button.disabled=true;
         try{
           await api("/admin/returns/"+encodeURIComponent(form.dataset.returnReview),{method:"PATCH",body:JSON.stringify({
-            action:fields.get("action"),note:fields.get("note"),restock:fields.has("restock"),settleAsCredit:fields.has("settleAsCredit"),
+            bankRevision:form.dataset.bankRevision,action:fields.get("action"),note:fields.get("note"),restock:fields.has("restock"),settleAsCredit:fields.has("settleAsCredit"),
             shippingMinor:fields.has("shipping")?Math.round(Number(fields.get("shipping"))*100):undefined
           })});
           await loadReturns();

@@ -29,6 +29,9 @@ export async function onRequest(context) {
   }
 
   const suffix = incoming.pathname.replace(/^\/api(?=\/|$)/, "") || "/";
+  if (suffix.endsWith("/bank-details") && incoming.protocol !== "https:") {
+    return Response.json({message:"HTTPS is required."},{status:403,headers:{"Cache-Control":"no-store"}});
+  }
   upstream.pathname = suffix;
   upstream.search = incoming.search;
 

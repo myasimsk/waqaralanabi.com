@@ -22,3 +22,5 @@ services:
         value: https://waqar-al-anabi-preview.pages.dev
       - key: DATABASE_URL
         sync: false
+      - key: REFUND_BANK_ENCRYPTION_SECRET
+        generateValue: true

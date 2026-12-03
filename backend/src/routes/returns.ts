@@ -8,6 +8,8 @@ import { creditEnabled, lockWallet, recordCredit } from "./store-credit.js";
 import { expireLockedReplacement } from "./replacement-expiry.js";
 import { requireAdmin } from "./admin.js";
 
+import { manualBankCondition, registerBankRoutes } from "./refund-bank.js";
+
 const selection = z.object({ id: z.string().uuid(), quantity: z.number().int().min(1).max(10) });
 const photoSchema = z.object({
   mime: z.enum(["image/jpeg", "image/png", "image/webp"]),
@@ -36,6 +38,7 @@ const reviewSchema = z.object({
   note: z.string().trim().min(5).max(500),
   shippingMinor: z.number().int().min(0).max(1_000_000).optional(),
   restock: z.boolean().default(false),
+  bankRevision: z.uuid().optional(),
   settleAsCredit: z.boolean().default(false),
 });
 
@@ -119,7 +122,9 @@ function decodePhoto(photo: z.infer<typeof photoSchema>) {
 }
 
 const requestsQuery = `
-  SELECT r.id, r.kind, r.status, r.reason, r.credit_minor, r.shipping_minor, r.refund_minor, r.store_credit_issued_minor,
+  SELECT (${manualBankCondition}) AS bank_required, r.refund_method,
+    CASE WHEN $2::boolean THEN (SELECT suffix FROM refund_bank_details WHERE request_id=r.id AND expires_at>now()) END AS bank_suffix,
+    r.id, r.kind, r.status, r.reason, r.credit_minor, r.shipping_minor, r.refund_minor, r.store_credit_issued_minor,
     r.created_at, r.updated_at, r.replacement_expires_at, r.replacement_expired_at, r.admin_note, r.received_at, r.inspected_at, r.inspection_passed,
     r.original_parcel_courier, r.original_parcel_tracking, r.original_parcel_dispatched_at,
     r.refund_authorized_at, r.completed_at, o.order_number, replacement.order_number AS replacement_order_number,
@@ -145,6 +150,7 @@ async function rollback(client: PoolClient) {
 }
 
 export async function customerReturnRoutes(app: FastifyInstance) {
+  registerBankRoutes(app, false);
   app.get("/", async (request, reply) => {
     const customer = await requireCustomer(request, reply);
     if (!customer) return;
@@ -154,7 +160,7 @@ export async function customerReturnRoutes(app: FastifyInstance) {
           AND delivered_at >= now() - interval '7 days'
         ORDER BY delivered_at DESC LIMIT 50`, [customer]),
       db.query<ReturnableItem & { orderId: string }>(returnableItems, [customer, null]),
-      db.query(requestsQuery, [customer]),
+      db.query(requestsQuery, [customer,true]),
     ]);
     return {
       orders: orders.rows.map((order) => ({ ...order, items: items.rows.filter((item) => item.orderId === order.id && item.remainingQuantity > 0) }))
@@ -295,6 +301,7 @@ async function createReplacementOrder(client: PoolClient, request: ReturnRequest
 }
 
 export async function adminReturnRoutes(app: FastifyInstance) {
+  registerBankRoutes(app, true);
   app.get("/", async (request, reply) => {
     const admin = await requireAdmin(request, reply);
     if (!admin) return;
@@ -302,7 +309,7 @@ export async function adminReturnRoutes(app: FastifyInstance) {
     const rules = creditEnabled && admin.role === "owner"
       ? (await db.query("SELECT refund_to_credit,exchange_to_credit FROM circle_membership_settings WHERE id")).rows[0]
       : null;
-    return { requests: (await db.query(requestsQuery, [null])).rows, creditSettlement: rules };
+    return { requests: (await db.query(requestsQuery, [null,admin.role==="owner"])).rows, creditSettlement: rules };
   });
 
   app.get<{ Params: { id: string; photoId: string } }>("/:id/photos/:photoId", async (request, reply) => {
@@ -388,6 +395,19 @@ export async function adminReturnRoutes(app: FastifyInstance) {
       if ((action === "authorize_refund" || (action === "complete" && hasRefund)) && admin.role !== "owner") {
         await rollback(client);
         return reply.code(403).send({ message: "Only the owner can authorize or record refunds." });
+      }
+      if (action === "complete") {
+        const manual = await client.query(`SELECT 1 FROM order_return_requests r JOIN orders o ON o.id=r.order_id
+          WHERE r.id=$1 AND ${manualBankCondition}`, [record.id]);
+        if (manual.rowCount) {
+          const removed = await client.query("DELETE FROM refund_bank_details WHERE request_id=$1 AND revision=$2 AND expires_at>now() RETURNING request_id",
+            [record.id,parsed.data.bankRevision ?? null]);
+          if (!removed.rowCount || settleAsCredit) {
+            await rollback(client);
+            return reply.code(409).send({message:"Review the current bank details before recording the simulated monetary refund."});
+          }
+          await client.query("INSERT INTO refund_bank_events(request_id,actor_id,event) VALUES($1,$2,'settled')",[record.id,admin.id]);
+        }
       }
       if (action === "complete" && record.kind === "exchange") {
         const { rows: [replacement] } = await client.query<{ status: string; payment_status: string }>(

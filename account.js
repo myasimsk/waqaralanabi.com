@@ -316,6 +316,18 @@
       const data=await api("/account/returns");
       if(state.active!=="returns")return;
       const {orders,requests}=data;
+      const bankForm=item=>{
+        if(!item.bank_required)return "";
+        const saved=item.bank_suffix;
+        return '<section><h4>Refund bank details</h4><p>'+ (saved?'Confirmed · account ending '+safe(saved):'Your monetary refund is authorised. Add the account for your refund.')+
+          '</p><p>Processing takes 7–10 days after final approval and successful inspection. Use synthetic details on this preview.</p><details><summary>'+
+          (saved?'Update bank details':'Add bank details')+'</summary><form class="wa-account-form" autocomplete="off" data-bank-form="'+safe(item.id)+'">'+
+          '<label>Bank name<input name="bank" maxlength="100" required></label><label>Account holder’s name<input name="holder" maxlength="100" required></label>'+
+          '<label>Account number or Pakistani IBAN<input name="account" spellcheck="false" maxlength="48" required></label>'+
+          '<label>Confirm account number or IBAN<input name="confirmation" spellcheck="false" maxlength="48" required></label>'+
+          '<button class="wa-account-primary">Confirm bank details</button><p role="status"></p></form></details>'+
+          (saved?'<button type="button" data-bank-delete="'+safe(item.id)+'">Remove bank details</button>':'')+'</section>';
+      };
       const requestDetails=requests.map(item=>{
         const products=item.items.map(line=>safe(line.name)+" × "+safe(line.quantity)).join(", ");
         const payment=item.replacement_order_number
@@ -326,11 +338,27 @@
           (item.inspection_passed===null?"Awaiting physical inspection":!item.inspection_passed?"Inspection failed":item.refund_authorized_at?"Refund authorized":"Inspection passed"):
           ({requested:"Awaiting review",approved:"Approved · awaiting return parcel",declined:"Declined",completed:"Completed"}[item.status]||item.status);
         return '<article class="wa-account-order"><b>'+safe(item.kind==="refund"?"Refund":"Exchange")+' · '+safe(item.order_number)+'</b><p>'+products+'</p><p>'+safe(progress)+' · '+money(item.credit_minor)+' item credit</p>'+payment+refund+
-          (item.status==="approved"&&item.replacement_expires_at?'<p>Have the original parcel delivered to WA by '+safe(date(item.replacement_expires_at))+' to keep your replacement reserved.</p>':"")+(item.original_parcel_dispatched_at?'<p>Original parcel sent back via '+safe(item.original_parcel_courier)+' · Tracking '+safe(item.original_parcel_tracking)+'</p>':'')+(item.admin_note?'<p>'+safe(item.admin_note)+'</p>':"")+'</article>';
+          (item.status==="approved"&&item.replacement_expires_at?'<p>Have the original parcel delivered to WA by '+safe(date(item.replacement_expires_at))+' to keep your replacement reserved.</p>':"")+(item.original_parcel_dispatched_at?'<p>Original parcel sent back via '+safe(item.original_parcel_courier)+' · Tracking '+safe(item.original_parcel_tracking)+'</p>':'')+(item.admin_note?'<p>'+safe(item.admin_note)+'</p>':"")+bankForm(item)+'</article>';
       }).join("");
       content.innerHTML='<h3>Returns & exchanges</h3><p class="wa-account-muted">Select the items you want to return within 7 days of delivery. Refunds are processed within 7–10 days after WA receives and checks the item.</p>'+
         (orders.length?'<label>Choose an order<select id="waReturnOrder">'+orders.map(order=>'<option value="'+safe(order.id)+'">'+safe(order.order_number)+' · Delivered '+safe(date(order.delivered_at))+'</option>').join("")+'</select></label><div id="waReturnEditor"></div>':'<p>No delivered, paid orders are eligible right now.</p>')+
         (requestDetails?'<h4>Your requests</h4>'+requestDetails:"");
+      for(const form of content.querySelectorAll("[data-bank-form]")) form.onsubmit=async event=>{
+        event.preventDefault();
+        const button=form.querySelector("button");
+        button.disabled=true;
+        try{
+          if(!window.isSecureContext)throw Error("Open the secure preview to submit bank details.");
+          await api("/account/returns/"+form.dataset.bankForm+"/bank-details",{method:"PUT",body:JSON.stringify(Object.fromEntries(new FormData(form)))});
+          form.reset();
+          if(state.active==="returns")await renderReturns();
+        }catch(error){form.querySelector("[role=status]").textContent=error.message;button.disabled=false;}
+      };
+      for(const button of content.querySelectorAll("[data-bank-delete]")) button.onclick=async ()=>{
+        if(!confirm("Remove these bank details? You can submit new details before settlement."))return;
+        try{await api("/account/returns/"+button.dataset.bankDelete+"/bank-details",{method:"DELETE"});if(state.active==="returns")await renderReturns();}
+        catch(error){button.after(document.createTextNode(error.message));}
+      };
       if(!orders.length)return;
       const picker=$("#waReturnOrder",content);
       const editor=$("#waReturnEditor",content);
