@@ -50,6 +50,10 @@ async function readSummary(from: string, to: string) {
            (SELECT COALESCE(sum(r.store_credit_issued_minor),0) FROM order_return_requests r JOIN orders o ON o.id=r.order_id
             WHERE o.order_number LIKE 'WAT-%' AND o.currency='PKR' AND r.status='completed'
             AND (r.completed_at AT TIME ZONE 'Asia/Karachi')::date BETWEEN $1 AND $2)::text AS return_credit,
+           (SELECT COALESCE(sum(e.delta_minor),0) FROM store_credit_entries e
+            WHERE e.return_id IS NOT NULL AND e.kind='issued' AND e.source='promotion'
+            AND (e.created_at AT TIME ZONE 'Asia/Karachi')::date BETWEEN $1 AND $2)::text AS refund_rewards,
+           (SELECT COALESCE(sum(balance_minor),0) FROM store_credit_wallets)::text AS outstanding_credit_liability,
            (SELECT COALESCE(sum(i.unit_cost_minor*i.quantity),0) FROM order_items i JOIN orders o ON o.id=i.order_id
             JOIN payments p ON p.order_id=o.id WHERE o.order_number LIKE 'WAT-%' AND p.currency='PKR' AND p.status='paid'
             AND (p.paid_at AT TIME ZONE 'Asia/Karachi')::date BETWEEN $1 AND $2)::text AS known_item_cost,
@@ -95,7 +99,7 @@ export async function financeRoutes(app: FastifyInstance) {
     if (!dates.success) return reply.code(400).send({ message:"Enter a valid date range." });
     const {from,to}=dates.data;
     const summary=await readSummary(from,to);
-    const columns=["merchandise","discounts","shipping","returned","net_revenue","delivered_cost","recovered_cost","gross_profit","missing_delivered","missing_recovered","paid","refunded","return_credit","expenses","known_item_cost","units_without_cost","cash_after_known_costs"] as const;
+    const columns=["merchandise","discounts","shipping","returned","net_revenue","delivered_cost","recovered_cost","gross_profit","missing_delivered","missing_recovered","paid","refunded","return_credit","refund_rewards","outstanding_credit_liability","expenses","known_item_cost","units_without_cost","cash_after_known_costs"] as const;
     const csv=[
       "from,to,currency,mode,"+columns.map(key=>["units_without_cost","missing_delivered","missing_recovered"].includes(key)?key:key+"_minor").join(","),
       [from,to,"PKR","simulated",...columns.map(key=>summary[key])].join(","),
