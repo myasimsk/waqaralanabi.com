@@ -1367,3 +1367,7 @@ Chromium with reduced motion completed real database-backed checkout, registrati
 ### Owner acceptance candidate, 30 November
 
 Firefox and WebKit coverage now includes local full-stack customer sessions and the responsive Control Room fixture. Closed drawers are inert, account entry avoids a duplicate session request, and the bag requests an uploaded thumbnail instead of its original. See qa-report.md and the separate owner-acceptance-checklist.md.
+
+### Hosted customer and staff reconciliation, 3 December
+
+Order `WAT-20261203-ADA4D99613` passed mobile Chromium customer acceptance and hosted staff fulfilment through simulated COD delivery. The staff reply persisted in the matching support ticket. After delivery, the Control Room inventory row for `WA-PREVIEW-POLO-2-M` showed 9 units on hand, 3 reserved and 6 available. These totals agree arithmetically. A before-and-after observation or ledger entry is still needed to attribute the stock movement to this order. Customer-side receipt of the reply, post-delivery return/exchange submission and physical-device testing remain open. See [launch readiness](launch-readiness.md) for run evidence.
