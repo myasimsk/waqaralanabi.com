@@ -83,3 +83,8 @@ The hosted Control Room showed the new delivery section for WAT-20261203-48D8E98
 `c1512b4` adds an explicit customer settlement choice and preserves existing claims. The existing owner and environment credit controls gate the credit option. Staff cannot switch an explicitly monetary request to credit. Browser JavaScript syntax passed. Backend migration, end-to-end settlement, Finance exports, and hosted deployment remain unverified. Outstanding work includes the separately accounted opt-in reward, restricted bank details, mixed-tender reconciliation and the missing hosted PKR 6,500 order summary.
 
 Draft policy for owner review. Eligible customers may choose a standard monetary refund or WA Circle Credit where offered. Monetary refunds are processed within 7–10 days after final approval and successful inspection. Any optional promotional credit is shown before selection. Applicable consumer rights continue to apply.
+
+
+### Refund migration regression
+
+The PostgreSQL suite in run 47181650917 reproduced an exchange submission failure because migration 033 rejected an exchange with a null refund method. Migration 034 in `ca374a5` replaces that constraint and preserves existing claims. [Backend run 47182407200](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47182407200) passed the migrations, PostgreSQL integration and concurrency suite, recovery rehearsal, typecheck and production build. The opt-in reward, separate ledger accounting, hosted deployment and PKR 6,500 reconciliation still require verification.
