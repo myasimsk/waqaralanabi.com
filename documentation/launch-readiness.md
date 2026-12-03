@@ -69,3 +69,10 @@ Order History refresh on tab entry is committed at `eeffe37`. JavaScript syntax 
 ### Delivery details and refund display checkpoint
 
 Commit `472449e` completes the source changes for saved checkout delivery details, guest versus WA Circle linkage, courier copy actions, packing-slip contact and tracking details, and settlement amounts beside original order payment history. Both changed browser scripts passed Node syntax validation. Hosted guest and document checks, the hosted Order History refresh regression, duplicate refund and inventory checks, Finance export reconciliation, staff reply and notification, and device/theme coverage remain open. The previously completed hosted refund is the fixture for settlement display verification.
+
+
+### Hosted delivery follow-up
+
+Backend checks passed on feature head `472449e` in [run 47113570828](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47113570828). The hosted customer workflow skipped ordinary pushes because its job is gated on manual dispatch or the explicit commit marker. The documentation checkpoint did not match the backend workflow's paths.
+
+The hosted Control Room showed the new delivery section for WAT-20261203-48D8E98A44, including the saved synthetic recipient, address, WA Circle linkage and original line and payment details. Both copy buttons wrote the expected synthetic values to the clipboard. The expected PKR 6,500 refund summary was absent in the hosted staff detail and retained customer view. Confirm the Render deployment and refresh the customer frontend before attributing the difference to application code. Guest checkout, packing slip, Finance, duplicate refund/restock, rapid navigation, support and viewport/theme checks remain open.
