@@ -50,3 +50,10 @@ The hosted Control Room matched the same order to one Burgundy M Signature Polo 
 Next verify customer-side tracking, the reply and return eligibility after delivery, then hosted return/exchange submission, inspection and settlement, variant stock reconciliation and hosted photo deletion. Physical iPhone/Windows testing and provider-level recovery remain separate checks.
 
 [Hosted browser run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/46399700002) · [Passing backend build, tests and recovery rehearsal](https://github.com/myasimsk/waqaralanabi.com/actions/runs/46399700019) · [Owner device checklist](owner-acceptance-checklist.md)
+
+
+### Hosted post-delivery checkpoint, 3 December
+
+Synthetic order `WAT-20261203-48D8E98A44` is linked to a signed-in QA customer. Staff and customer sessions remained open in separate tabs. Before dispatch the Burgundy M polo showed 9 on hand, 4 reserved and 5 available. Staff advanced the order through simulated delivery. WA Circle showed Delivered, Paid, the synthetic courier and tracking reference `QA-48D8E98A44` after a page refresh. Switching back to Orders without reloading had shown the previous Confirmed/Pending state. The Returns & Exchanges tab loaded the eligible order and offered refund and exchange for its one item.
+
+Resume by submitting the two synthetic photos for the refund, then verify inspection, settlement and inventory and finance deltas. Customer support reply and notification, a separate exchange order, the order-history refresh fix, focused regression tests and viewport/theme coverage remain open.
