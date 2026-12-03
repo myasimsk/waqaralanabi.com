@@ -172,6 +172,8 @@
           </fieldset>
           <fieldset class="circle-tier-fields form-grid">
             <legend>Store credit settlement rules</legend>
+            <label><input type="checkbox" name="refundRewardEnabled"> Enable the optional refund credit reward</label>
+            <label>Refund credit reward (%) <input type="number" name="refundRewardPercent" min="0" max="100" step="0.01" value="5" required></label>
             <label><input type="checkbox" name="refundToCredit"> Allow approved refunds to be settled as credit</label>
             <label><input type="checkbox" name="exchangeToCredit"> Allow approved exchange balances to be settled as credit</label>
             <p class="form-wide">These options apply only when simulated store credit is enabled for the preview.</p>
