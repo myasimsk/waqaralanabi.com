@@ -873,6 +873,44 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(restored.balanceMinor, fundedBalance);
       assert.equal(restored.entries[0].kind, "reversed");
       assert.equal(restored.entries[0].deltaMinor, confirmation.subtotalMinor);
+      assert.equal((await operate(restoreRequest.requestId, "complete")).statusCode, 409);
+
+      const mixedPolicy = await circleSettings("PATCH", adminCookies, {
+        ...changedReward.json(), refundRewardEnabled:true, refundRewardBasisPoints:500,
+      });
+      assert.equal(mixedPolicy.statusCode, 200, mixedPolicy.body);
+      const trimWallet = await adjust({ ...issue, operationId:randomUUID(), action:"subtract",
+        amountMinor:Number(restored.balanceMinor)-101 });
+      assert.equal(trimWallet.statusCode, 201, trimWallet.body);
+      const mixed = await spend({ ...redemption, idempotencyKey:randomUUID(), paymentMethod:"cod",
+        expectedStoreCreditMinor:101 });
+      assert.equal(mixed.statusCode, 201, mixed.body);
+      const mixedNumber = mixed.json().order.orderNumber;
+      for (const status of ["processing", "shipped", "delivered"]) {
+        const result = await app.inject({method:"PATCH",url:"/admin/orders/"+mixedNumber+"/status",
+          cookies:adminCookies,remoteAddress:"192.0.2.74",payload:{status,reason:"Synthetic mixed payment order"}});
+        assert.equal(result.statusCode, 200, result.body);
+      }
+      const mixedOrder = (await app.inject({url:"/account/returns",cookies:customerCookies,remoteAddress:"192.0.2.74"}))
+        .json().orders.find(item => item.order_number === mixedNumber);
+      const mixedClaim = { ...restoreRequest, orderId:mixedOrder.id, requestId:randomUUID(),
+        refundMethod:"circle_credit", items:[{ id:mixedOrder.items[0].id, quantity:1, photos:[pair] }] };
+      const mixedFiled = await app.inject({method:"POST",url:"/account/returns",cookies:customerCookies,
+        remoteAddress:"192.0.2.74",payload:mixedClaim});
+      assert.equal(mixedFiled.statusCode, 201, mixedFiled.body);
+      const monetaryMinor = BigInt(mixed.json().order.totalMinor);
+      assert.equal(mixedFiled.json().creditMinor, monetaryMinor.toString());
+      assert.notEqual(monetaryMinor*500n%10000n, 0n);
+      for (const action of ["approve", "receive", "inspect_pass", "authorize_refund", "complete"]) {
+        const result = await operate(mixedClaim.requestId, action);
+        assert.equal(result.statusCode, 200, result.body);
+      }
+      const mixedEntries = await db.query("SELECT source, delta_minor FROM store_credit_entries WHERE return_id=$1 ORDER BY source", [mixedClaim.requestId]);
+      assert.deepEqual(mixedEntries.rows, [
+        {source:"checkout",delta_minor:"101"},
+        {source:"promotion",delta_minor:((monetaryMinor+10n)/20n).toString()},
+        {source:"refund",delta_minor:monetaryMinor.toString()},
+      ]);
 
 
     }
