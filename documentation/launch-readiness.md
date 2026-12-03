@@ -100,3 +100,8 @@ The owner can configure the refund reward in WA Control Room. It defaults to 5% 
 ### Refund reward rate and mixed tender
 
 New claims preserve the reward rate at submission, and older claims receive a zero snapshot because no historical rate was recorded. The PostgreSQL regression changes the rate and disables rewards between submission and settlement, then verifies the original rate is applied. It also covers fractional rounding on a synthetic mixed-tender order, separate principal, promotion and wallet restoration entries, and a rejected repeated completion on a fully credit-funded refund. The initial mixed-tender test had a duplicate variable declaration, corrected in `ef6d8d0`. [Backend run 47184926177](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47184926177) passed. Hosted revision and the historical PKR 6,500 reconciliation remain open.
+
+
+### Successive partial refunds and restocking
+
+The PostgreSQL regression at `9b63e4a` uses a synthetic discounted order containing two products with two units each, paid with both money and existing WA Circle Credit. Two successive claims include one multi-unit, multi-product claim. Excess claims are rejected. Concurrent inspection and settlement attempts each produce one success and one conflict. After each settlement the test reconciles variant stock, refund principal, restored checkout credit, promotional reward, wallet balance and Finance summary. The final totals equal the original eligible monetary and credit payments, with no items left eligible. [Backend run 47186253791](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47186253791) passed. Hosted refund reconciliation remains outside this regression milestone.
