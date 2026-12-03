@@ -105,3 +105,13 @@ New claims preserve the reward rate at submission, and older claims receive a ze
 ### Successive partial refunds and restocking
 
 The PostgreSQL regression at `9b63e4a` uses a synthetic discounted order containing two products with two units each, paid with both money and existing WA Circle Credit. Two successive claims include one multi-unit, multi-product claim. Excess claims are rejected. Concurrent inspection and settlement attempts each produce one success and one conflict. After each settlement the test reconciles variant stock, refund principal, restored checkout credit, promotional reward, wallet balance and Finance summary. The final totals equal the original eligible monetary and credit payments, with no items left eligible. [Backend run 47186253791](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47186253791) passed. Hosted refund reconciliation remains outside this regression milestone.
+
+### Manual monetary refunds in WA Circle
+
+WA Circle collects the bank, holder and confirmed account number or Pakistani IBAN once an owner has authorised an inspected COD or bank-transfer monetary refund with a positive cash component. The customer can replace or withdraw the details. Credit claims, fully credit-funded refunds and future original-card refunds skip collection. The existing 7–10 day processing message remains in the customer flow.
+
+WA Control Room follows the existing refund authority role (owner). It shows the account ending by default. Revealing a destination records the owner and the claim. Recording a simulated payment requires the reviewed revision to still be current. Settlement removes the encrypted instructions in the same transaction. Customer withdrawal removes them immediately. Unused instructions expire 30 days after the last submission and are purged by the running preview service. Provider backups follow their own retention schedule.
+
+Hosted acceptance remains open. Verify that Render has provisioned the stable, server-only REFUND_BANK_ENCRYPTION_SECRET declared in the preview Blueprint. Missing configuration blocks submission and reveal. Preserve the key through deploys and database recovery. Before any key replacement, settle or remove outstanding instructions, or migrate them securely. Use synthetic details for a signed-in owner/customer walkthrough. Physical iPhone and bank transfers remain outside automated verification.
+
+Isolated PostgreSQL and Chrome acceptance passed at implementation commit `d80c226`. [Verification run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47188636596)
