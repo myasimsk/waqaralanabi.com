@@ -127,3 +127,10 @@ Firefox 144 and Linux WebKit 26 completed the nine-width cold-start, validation 
 Both engines also ran checkout, receipt registration, profile, address, wishlist, support and sign-out against isolated PostgreSQL and a real loopback HTTP server at 390, 768 and 1440 px. The invoice contained the original order identifier and required authentication after sign-out. The available/unavailable wallet and returns screens reflect the synthetic account's actual state. The PostgreSQL commercial integration case exercised rate configuration, discount contention, fees, finance totals, inspection and settlement. No hosted financial rule was enabled.
 
 This is Linux browser emulation. Actual iOS Safari, Windows software, hosted authenticated actions and field performance measurements require separate evidence. The checklist for owner testing is owner-acceptance-checklist.md.
+
+
+### Hosted post-delivery checkpoint, 3 December
+
+Synthetic order `WAT-20261203-48D8E98A44` is linked to a signed-in QA customer. Staff and customer sessions remained open in separate tabs. Before dispatch the Burgundy M polo showed 9 on hand, 4 reserved and 5 available. Staff advanced the order through simulated delivery. WA Circle showed Delivered, Paid, the synthetic courier and tracking reference `QA-48D8E98A44` after a page refresh. Switching back to Orders without reloading had shown the previous Confirmed/Pending state. The Returns & Exchanges tab loaded the eligible order and offered refund and exchange for its one item.
+
+Resume by submitting the two synthetic photos for the refund, then verify inspection, settlement and inventory and finance deltas. Customer support reply and notification, a separate exchange order, the order-history refresh fix, focused regression tests and viewport/theme coverage remain open.
