@@ -57,3 +57,10 @@ Next verify customer-side tracking, the reply and return eligibility after deliv
 Synthetic order `WAT-20261203-48D8E98A44` is linked to a signed-in QA customer. Staff and customer sessions remained open in separate tabs. Before dispatch the Burgundy M polo showed 9 on hand, 4 reserved and 5 available. Staff advanced the order through simulated delivery. WA Circle showed Delivered, Paid, the synthetic courier and tracking reference `QA-48D8E98A44` after a page refresh. Switching back to Orders without reloading had shown the previous Confirmed/Pending state. The Returns & Exchanges tab loaded the eligible order and offered refund and exchange for its one item.
 
 Resume by submitting the two synthetic photos for the refund, then verify inspection, settlement and inventory and finance deltas. Customer support reply and notification, a separate exchange order, the order-history refresh fix, focused regression tests and viewport/theme coverage remain open.
+
+
+### Hosted refund settlement
+
+For `WAT-20261203-48D8E98A44`, WA Circle accepted both synthetic product images and Control Room displayed both full thumbnails. Staff approved the return, recorded simulated receipt, passed inspection with sellable restocking, authorized and recorded PKR 6,500 in simulated refund. WA Circle displayed the completed refund and the corresponding stage notifications. The completed staff record removed the review action. Inventory changed from 9 on hand, 4 reserved, 5 available before dispatch to 9 on hand, 3 reserved, 6 available after settlement. Order summaries retain Delivered and Paid while the return record shows the separate simulated refund. Dedicated finance export reconciliation and server-side duplicate replay verification remain open.
+
+Order History refresh on tab entry is committed at `eeffe37`. JavaScript syntax passed. Hosted verification of that commit, separate staff support reply, and mobile/desktop light and dark regression coverage remain open. Both test sessions were retained.
