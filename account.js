@@ -341,7 +341,7 @@
         const requestId=crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint8Array(16)),(byte,index)=>
           ((index===6?(byte&15)|64:index===8?(byte&63)|128:byte).toString(16).padStart(2,"0"))
         ).join("").replace(/^(........)(....)(....)(....)/,"$1-$2-$3-$4-");
-        editor.innerHTML='<form class="wa-account-form" id="waReturnForm"><fieldset><legend>Items to send back</legend>'+order.items.map(item=>'<label>'+safe(item.name)+' · '+safe(item.colour||"")+' '+safe(item.size||"")+'<select data-return-item="'+safe(item.id)+'" aria-label="'+safe(item.name+' '+(item.colour||"")+' '+(item.size||"")+' quantity')+'">'+Array.from({length:Math.min(item.remainingQuantity,10)+1},(_,i)=>'<option value="'+i+'">'+(i===0?"Keep this item":"Return "+i)+'</option>').join("")+'</select></label>').join("")+'</fieldset><fieldset id="waReturnPhotos" hidden><legend>Item photos</legend><p>Upload a clear front and back photo for each selected item. Show the original tags in the photos. Use JPG, PNG or WebP, up to 2 MB each and 5 MB total.</p><div data-photo-fields></div></fieldset><label>Request type<select name="kind"><option value="refund">Return for a refund</option><option value="exchange">Exchange for another product</option></select></label><div id="waReplacement" hidden></div><label>Reason<textarea name="reason" minlength="3" maxlength="500" required></textarea></label><label class="wa-account-check"><input type="checkbox" name="condition" required> The selected items are unused and unwashed, with all original tags attached.</label><div id="waReturnEstimate" aria-live="polite"></div><button class="wa-account-primary" type="submit">Submit request ↗</button><p id="waAccountFeedback" role="status"></p></form>';
+        editor.innerHTML='<form class="wa-account-form" id="waReturnForm"><fieldset><legend>Items to send back</legend>'+order.items.map(item=>'<label>'+safe(item.name)+' · '+safe(item.colour||"")+' '+safe(item.size||"")+'<select data-return-item="'+safe(item.id)+'" aria-label="'+safe(item.name+' '+(item.colour||"")+' '+(item.size||"")+' quantity')+'">'+Array.from({length:Math.min(item.remainingQuantity,10)+1},(_,i)=>'<option value="'+i+'">'+(i===0?"Keep this item":"Return "+i)+'</option>').join("")+'</select></label>').join("")+'</fieldset><fieldset id="waReturnPhotos" hidden><legend>Item photos</legend><p>Upload a clear front and back photo for each selected item. Show the original tags in the photos. Use JPG, PNG or WebP, up to 2 MB each and 5 MB total.</p><div data-photo-fields></div></fieldset><label>Request type<select name="kind"><option value="refund">Return for a refund</option><option value="exchange">Exchange for another product</option></select></label><div id="waReplacement" hidden></div><label id="waRefundChoice">Refund method<select name="refundMethod" required><option value="">Choose a refund method</option>'+(data.circleRefundAvailable?'<option value="circle_credit">WA Circle Credit (recommended)</option>':"")+'<option value="money">Standard monetary refund</option></select><small>Monetary refunds are processed within 7–10 days after final approval and successful inspection.</small></label><label>Reason<textarea name="reason" minlength="3" maxlength="500" required></textarea></label><label class="wa-account-check"><input type="checkbox" name="condition" required> The selected items are unused and unwashed, with all original tags attached.</label><div id="waReturnEstimate" aria-live="polite"></div><button class="wa-account-primary" type="submit">Submit request ↗</button><p id="waAccountFeedback" role="status"></p></form>';
         const form=$("#waReturnForm",editor), replacement=$("#waReplacement",form);
         const selectedItems=()=>Array.from(form.querySelectorAll("[data-return-item]")).map(field=>({id:field.dataset.returnItem,quantity:Number(field.value)})).filter(item=>item.quantity>0);
         const photoSection=$("#waReturnPhotos",form), photoFields=photoSection.querySelector("[data-photo-fields]");
@@ -437,13 +437,19 @@
           if(event.target.matches("[data-return-item]"))syncPhotos();
           estimate();
         });
-        form.elements.kind.addEventListener("change",()=>void showReplacement());
+        form.elements.kind.addEventListener("change",()=>{
+          const exchange=form.elements.kind.value==="exchange";
+          $("#waRefundChoice",form).hidden=exchange;
+          form.elements.refundMethod.disabled=exchange;
+          void showReplacement();
+        });
         form.addEventListener("submit",async event=>{
           event.preventDefault();
           const fields=new FormData(form);
           await run(async()=>{
             await api("/account/returns",{method:"POST",body:JSON.stringify({
               requestId,orderId:order.id,kind:fields.get("kind"),reason:fields.get("reason"),
+              refundMethod:fields.get("refundMethod")||undefined,
               eligibleCondition:fields.get("condition")==="on",items:await itemsWithPhotos(),
               replacement:fields.get("kind")==="exchange"?chosenReplacement():[],
             })});
