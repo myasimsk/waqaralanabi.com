@@ -813,6 +813,12 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const creditRefund = { ...refund, requestId: randomUUID(), refundMethod:"circle_credit" };
       const creditRequest = await app.inject({method:"POST",url:"/account/returns",cookies:customerCookies,remoteAddress:"192.0.2.72",payload:creditRefund});
       assert.equal(creditRequest.statusCode, 201, creditRequest.body);
+      const changedReward = await circleSettings("PATCH", adminCookies, {
+        ...enabledSettlement.json(), refundRewardEnabled: false, refundRewardBasisPoints: 1000,
+      });
+      assert.equal(changedReward.statusCode, 200, changedReward.body);
+      const acceptedRate = await db.query("SELECT refund_reward_basis_points FROM order_return_requests WHERE id=$1", [creditRefund.requestId]);
+      assert.equal(acceptedRate.rows[0].refund_reward_basis_points, 500);
       for (const action of ["approve","receive","inspect_pass","authorize_refund"]) {
         const result = await operate(creditRefund.requestId, action);
         assert.equal(result.statusCode, 200, result.body);
