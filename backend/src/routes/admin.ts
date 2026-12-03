@@ -360,7 +360,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     const orderNumber = z.string().trim().min(3).max(64).safeParse(request.params.orderNumber);
     if (!orderNumber.success) return reply.code(400).send({ error: "INVALID_ORDER_NUMBER" });
     const order = await db.query(
-      `SELECT o.*, c.email AS customer_email, c.full_name AS customer_name,
+      `SELECT o.*, (SELECT COALESCE(sum(r.refund_minor),0)::text FROM order_return_requests r WHERE r.order_id=o.id AND r.status='completed') AS refunded_minor, (SELECT COALESCE(sum(r.store_credit_issued_minor),0)::text FROM order_return_requests r WHERE r.order_id=o.id AND r.status='completed') AS return_credit_minor, c.email AS customer_email, c.full_name AS customer_name,
               (SELECT p.review_status FROM bank_transfer_proofs p
                WHERE p.order_id=o.id ORDER BY p.uploaded_at DESC, p.id DESC LIMIT 1) AS receipt_status
          FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
