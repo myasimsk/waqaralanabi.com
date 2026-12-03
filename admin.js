@@ -744,6 +744,8 @@ async function loadCircleSettings(){
     circleRows.replaceChildren();
     circleAdd.disabled=false;
     settings.tiers.forEach(addCircleTier);
+    circleForm.elements.refundRewardEnabled.checked=settings.refundRewardEnabled===true;
+    circleForm.elements.refundRewardPercent.value=(settings.refundRewardBasisPoints??500)/100;
     circleForm.elements.refundToCredit.checked=settings.refundToCredit===true;
     circleForm.elements.exchangeToCredit.checked=settings.exchangeToCredit===true;
     circleForm.elements.earnSpend.value=settings.earnSpendMinor==null?"":settings.earnSpendMinor/100;
@@ -766,6 +768,8 @@ circleForm.addEventListener("submit",async event=>{
   try{
     const updated=await api("/admin/circle",{method:"PATCH",body:JSON.stringify({
       tiers,revision:Number(circleForm.dataset.revision),
+      refundRewardEnabled:circleForm.elements.refundRewardEnabled.checked,
+      refundRewardBasisPoints:Math.round(Number(circleForm.elements.refundRewardPercent.value)*100),
       refundToCredit:circleForm.elements.refundToCredit.checked,
       exchangeToCredit:circleForm.elements.exchangeToCredit.checked,
       earnSpendMinor:circleForm.elements.earnSpend.value===""?null:Math.round(circleForm.elements.earnSpend.valueAsNumber*100),
