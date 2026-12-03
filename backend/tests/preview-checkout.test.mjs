@@ -556,9 +556,9 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal((await submitBank({...bankData,confirmation:"123456"})).statusCode,400);
       const invalidIban="PK00TEST0000000000000000";
       assert.equal((await submitBank({...bankData,account:invalidIban,confirmation:invalidIban})).statusCode,400);
-      const saved=await submitBank();
-      assert.equal(saved.statusCode,200,saved.body);
-      assert.deepEqual(saved.json(),{suffix:"4567"});
+      const bankSaved=await submitBank();
+      assert.equal(bankSaved.statusCode,200,bankSaved.body);
+      assert.deepEqual(bankSaved.json(),{suffix:"4567"});
       const stored=await db.query("SELECT ciphertext FROM refund_bank_details WHERE request_id=$1",[refund.requestId]);
       for(const value of Object.values(bankData))assert.equal(stored.rows[0].ciphertext.includes(Buffer.from(value)),false);
       const viewed=await revealBank();
