@@ -912,6 +912,87 @@ test("preview checkout advertises test mode and rejects real contact and payment
         {source:"refund",delta_minor:monetaryMinor.toString()},
       ]);
 
+      // Use an odd discount and wallet amount so the final claim must absorb rounding remainders.
+      const discountCode = "WA-REFUND-SPLIT";
+      await db.query(`INSERT INTO preview_discounts (code,kind,amount,minimum,starts,ends,max_uses,enabled)
+        VALUES ($1,'fixed',117,0,'2000-01-01','2099-12-31',1,true)`, [discountCode]);
+      const walletBeforeOrder = BigInt((await customerWallet()).json().balanceMinor);
+      const items = originalVariants.map(({id}) => ({variantId:id,quantity:2}));
+      const splitPurchase = await spend({...redemption,idempotencyKey:randomUUID(),paymentMethod:"cod",
+        items,discountCode,expectedDiscountMinor:117,expectedStoreCreditMinor:Number(walletBeforeOrder)});
+      assert.equal(splitPurchase.statusCode,201,splitPurchase.body);
+      const splitNumber = splitPurchase.json().order.orderNumber;
+      for (const status of ["processing","shipped","delivered"]) {
+        const result = await app.inject({method:"PATCH",url:"/admin/orders/"+splitNumber+"/status",
+          cookies:adminCookies,remoteAddress:"192.0.2.76",payload:{status,reason:"Synthetic partial refund order"}});
+        assert.equal(result.statusCode,200,result.body);
+      }
+      const splitCustomerReturns = () => app.inject({url:"/account/returns",cookies:customerCookies,remoteAddress:"192.0.2.76"});
+      const splitOrder = (await splitCustomerReturns()).json().orders.find(order=>order.order_number===splitNumber);
+      assert.equal(splitOrder.items.length,2);
+      const [firstLine,secondLine] = splitOrder.items;
+      const checkoutCredit = walletBeforeOrder;
+      const paidMinor = BigInt(splitPurchase.json().order.totalMinor);
+      const stockSnapshot = async () => (await db.query(
+        "SELECT id,stock_on_hand FROM product_variants WHERE id=ANY($1::uuid[]) ORDER BY id",
+        [originalVariants.map(({id})=>id)],
+      )).rows;
+      const summary = async () => (await app.inject({url:period,cookies:adminCookies,remoteAddress:"192.0.2.76"})).json().summary;
+      const initialSummary = await summary();
+      const initialStock = await stockSnapshot();
+      const lineVariant = Object.fromEntries((await db.query(
+        "SELECT id,variant_id FROM order_items WHERE order_id=$1",[splitOrder.id],
+      )).rows.map(row=>[row.id,row.variant_id]));
+      const accumulatedStock = new Map();
+      let principal = 0n, restoredCredit = 0n, rewards = 0n;
+      for (const selection of [[[firstLine,1],[secondLine,2]],[[firstLine,1]]]) {
+        const claim = {...mixedClaim,requestId:randomUUID(),orderId:splitOrder.id,
+          items:selection.map(([line,quantity])=>({id:line.id,quantity,photos:Array(quantity).fill(pair)}))};
+        const submitClaim = payload => app.inject({method:"POST",url:"/account/returns",
+          cookies:customerCookies,remoteAddress:"192.0.2.76",payload});
+        const filed = await submitClaim(claim);
+        assert.equal(filed.statusCode,201,filed.body);
+        assert.equal((await submitClaim({...claim,requestId:randomUUID(),
+          items:[{id:secondLine.id,quantity:1,photos:[pair]}]})).statusCode,409);
+        for (const action of ["approve","receive"]) {
+          const result = await operate(claim.requestId,action);
+          assert.equal(result.statusCode,200,result.body);
+        }
+        const inspect = () => operate(claim.requestId,"inspect_pass",undefined,adminCookies,true);
+        assert.deepEqual((await Promise.all([inspect(),inspect()])).map(r=>r.statusCode).sort(),[200,409]);
+        for (const [line,quantity] of selection) {
+          const id=lineVariant[line.id];
+          accumulatedStock.set(id,(accumulatedStock.get(id)||0)+quantity);
+        }
+        const expectedStock=initialStock.map(row=>({...row,stock_on_hand:row.stock_on_hand+(accumulatedStock.get(row.id)||0)}));
+        assert.deepEqual(await stockSnapshot(),expectedStock);
+        const authorized = await operate(claim.requestId,"authorize_refund");
+        assert.equal(authorized.statusCode,200,authorized.body);
+        const complete=()=>operate(claim.requestId,"complete");
+        assert.deepEqual((await Promise.all([complete(),complete()])).map(r=>r.statusCode).sort(),[200,409]);
+        assert.deepEqual(await stockSnapshot(),expectedStock);
+        const entries = Object.fromEntries((await db.query(
+          "SELECT source,delta_minor FROM store_credit_entries WHERE return_id=$1",[claim.requestId],
+        )).rows.map(row=>[row.source,BigInt(row.delta_minor)]));
+        const cash=BigInt(filed.json().creditMinor);
+        assert.equal(entries.refund,cash);
+        assert.equal(entries.promotion,(cash+10n)/20n);
+        principal+=entries.refund;
+        restoredCredit+=entries.checkout;
+        rewards+=entries.promotion;
+        assert.ok(principal<=paidMinor);
+        assert.ok(restoredCredit<=checkoutCredit);
+        assert.equal(BigInt((await customerWallet()).json().balanceMinor),principal+restoredCredit+rewards);
+        const finance=await summary();
+        assert.equal(BigInt(finance.return_credit)-BigInt(initialSummary.return_credit),principal);
+        assert.equal(BigInt(finance.refund_rewards)-BigInt(initialSummary.refund_rewards),rewards);
+        assert.equal(BigInt(finance.outstanding_credit_liability)-BigInt(initialSummary.outstanding_credit_liability),principal+restoredCredit+rewards);
+        assert.equal(finance.refunded,initialSummary.refunded);
+      }
+      assert.equal(principal,paidMinor);
+      assert.equal(restoredCredit,checkoutCredit);
+      assert.equal((await splitCustomerReturns()).json().orders.some(order=>order.id===splitOrder.id),false);
+
 
     }
   } finally {
