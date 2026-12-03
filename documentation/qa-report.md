@@ -165,3 +165,10 @@ Draft policy for owner review. Eligible customers may choose a standard monetary
 ### Refund migration regression
 
 The PostgreSQL suite in run 47181650917 reproduced an exchange submission failure because migration 033 rejected an exchange with a null refund method. Migration 034 in `ca374a5` replaces that constraint and preserves existing claims. [Backend run 47182407200](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47182407200) passed the migrations, PostgreSQL integration and concurrency suite, recovery rehearsal, typecheck and production build. The opt-in reward, separate ledger accounting, hosted deployment and PKR 6,500 reconciliation still require verification.
+
+
+### WA Circle refund reward
+
+The owner can configure the refund reward in WA Control Room. It defaults to 5% with activation off. Only an explicit customer choice of WA Circle Credit qualifies, and the reward is calculated on the refundable monetary amount rounded to the nearest minor unit. Restored checkout credit follows the existing reversal path. The refund principal and promotion have distinct ledger entries. Wallet credits use the existing non-expiring balance model. Finance shows promotional refund rewards and the current outstanding wallet balance, including in the summary CSV.
+
+[Backend run 47183348830](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47183348830) passed on `659bf86`, including migrations, the concurrent settlement regression, ledger and Finance assertions, typecheck and build. Hosted deployment, explicit fractional rounding and mixed-tender reward scenarios, and the historical PKR 6,500 fixture reconciliation remain to verify.
