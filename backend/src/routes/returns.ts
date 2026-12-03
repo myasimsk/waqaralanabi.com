@@ -20,11 +20,13 @@ const requestSchema = z.object({
   requestId: z.string().uuid(),
   orderId: z.string().uuid(),
   kind: z.enum(["refund", "exchange"]),
+  refundMethod: z.enum(["money", "circle_credit"]).optional(),
   reason: z.string().trim().min(3).max(500),
   eligibleCondition: z.literal(true),
   items: z.array(returnLine).min(1).max(20),
   replacement: z.array(selection).max(20).default([]),
-}).refine(({ kind, items, replacement }) =>
+}).refine(({ kind, items, replacement, refundMethod }) =>
+  (kind === "refund" || refundMethod === undefined) &&
   new Set(items.map((item) => item.id)).size === items.length &&
   new Set(replacement.map((item) => item.id)).size === replacement.length &&
   (kind === "exchange" ? replacement.length > 0 : replacement.length === 0),
@@ -71,6 +73,7 @@ type ReturnRequest = {
   replacement_items: Replacement[];
   replacement_order_id: string | null;
   refund_minor: string | null;
+  refund_method: "money" | "circle_credit" | null;
   inspection_passed: boolean | null;
   refund_authorized_at: string | null;
   guest_email: string | null;
@@ -156,6 +159,7 @@ export async function customerReturnRoutes(app: FastifyInstance) {
       orders: orders.rows.map((order) => ({ ...order, items: items.rows.filter((item) => item.orderId === order.id && item.remainingQuantity > 0) }))
         .filter((order) => order.items.length),
       requests: requests.rows,
+      circleRefundAvailable: creditEnabled && Boolean((await db.query("SELECT refund_to_credit FROM circle_membership_settings WHERE id")).rows[0]?.refund_to_credit),
     };
   });
 
@@ -197,6 +201,11 @@ export async function customerReturnRoutes(app: FastifyInstance) {
         return reply.code(409).send({ message: "Some selected items are unavailable for return. Check the available quantities and the seven-day deadline." });
       }
       const creditMinor = claims.reduce((total, line) => total + line.credit, 0n);
+      if (input.refundMethod === "circle_credit" && (!creditEnabled ||
+          !(await client.query("SELECT refund_to_credit FROM circle_membership_settings WHERE id FOR SHARE")).rows[0]?.refund_to_credit)) {
+        await rollback(client);
+        return reply.code(409).send({ message: "WA Circle Credit is currently unavailable for refunds." });
+      }
       let replacement: Replacement[] = [];
       if (input.kind === "exchange") {
         const catalogue = await client.query<Omit<Replacement, "quantity">>(
@@ -217,9 +226,9 @@ export async function customerReturnRoutes(app: FastifyInstance) {
       }
 
       await client.query(
-        `INSERT INTO order_return_requests (id, customer_id, order_id, kind, reason, credit_minor, replacement_items)
-         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)`,
-        [input.requestId, customer, input.orderId, input.kind, input.reason, creditMinor.toString(), JSON.stringify(replacement)],
+        `INSERT INTO order_return_requests (id, customer_id, order_id, kind, reason, credit_minor, replacement_items, refund_method)
+         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8)`,
+        [input.requestId, customer, input.orderId, input.kind, input.reason, creditMinor.toString(), JSON.stringify(replacement), input.refundMethod ?? null],
       );
       for (const claim of claims) {
         await client.query("INSERT INTO order_return_items (request_id,order_item_id,quantity,credit_minor,wallet_restore_minor) VALUES ($1,$2,$3,$4,$5)",
@@ -448,7 +457,11 @@ export async function adminReturnRoutes(app: FastifyInstance) {
       }
       let issued = 0n;
       let restored = 0n;
-      if (settleAsCredit) {
+      if (settleAsCredit && record.refund_method === "money") {
+        await rollback(client);
+        return reply.code(409).send({ message: "The customer selected a monetary refund." });
+      }
+      if (settleAsCredit || (action === "complete" && hasRefund && record.refund_method === "circle_credit")) {
         const rules = (await client.query(
           "SELECT refund_to_credit,exchange_to_credit FROM circle_membership_settings WHERE id FOR SHARE",
         )).rows[0];
