@@ -10,6 +10,8 @@ const tier = z.object({
 });
 const settings = z.object({
   tiers: z.array(tier).max(5),
+  refundRewardEnabled: z.boolean().optional(),
+  refundRewardBasisPoints: z.number().int().min(0).max(10000).optional(),
   refundToCredit: z.boolean().optional(),
   exchangeToCredit: z.boolean().optional(),
   revision: z.number().int().positive(),
@@ -22,7 +24,7 @@ const settings = z.object({
     tiers.every((item, i) => i === 0 || item.minimumPoints > tiers[i - 1]!.minimumPoints);
 }, { message: "Use unique names and increasing points thresholds starting at zero, and positive amounts for any draft rates." });
 
-const columns = 'tiers, revision, earn_spend_minor AS "earnSpendMinor", redeem_value_minor AS "redeemValueMinor", earning_enabled AS "earningEnabled", refund_to_credit AS "refundToCredit", exchange_to_credit AS "exchangeToCredit"';
+const columns = 'tiers, revision, earn_spend_minor AS "earnSpendMinor", redeem_value_minor AS "redeemValueMinor", earning_enabled AS "earningEnabled", refund_to_credit AS "refundToCredit", exchange_to_credit AS "exchangeToCredit", refund_reward_enabled AS "refundRewardEnabled", refund_reward_basis_points AS "refundRewardBasisPoints"';
 
 export async function circleRoutes(app: FastifyInstance): Promise<void> {
   app.get("/", async (request, reply) => {
@@ -45,12 +47,15 @@ export async function circleRoutes(app: FastifyInstance): Promise<void> {
              earn_spend_minor=CASE WHEN $3 THEN $4 ELSE earn_spend_minor END,
              redeem_value_minor=CASE WHEN $5 THEN $6 ELSE redeem_value_minor END,
              refund_to_credit=COALESCE($7,refund_to_credit), exchange_to_credit=COALESCE($8,exchange_to_credit),
+             refund_reward_enabled=COALESCE($9,refund_reward_enabled),
+             refund_reward_basis_points=COALESCE($10,refund_reward_basis_points),
              earning_enabled=CASE WHEN $3 AND earn_spend_minor IS DISTINCT FROM $4 THEN false ELSE earning_enabled END
        WHERE id AND revision=$2 RETURNING ${columns}`,
       [JSON.stringify(input.data.tiers), input.data.revision,
         input.data.earnSpendMinor !== undefined, input.data.earnSpendMinor ?? null,
         input.data.redeemValueMinor !== undefined, input.data.redeemValueMinor ?? null,
-        input.data.refundToCredit ?? null, input.data.exchangeToCredit ?? null],
+        input.data.refundToCredit ?? null, input.data.exchangeToCredit ?? null,
+        input.data.refundRewardEnabled ?? null, input.data.refundRewardBasisPoints ?? null],
     );
     if (!result.rowCount) return reply.code(409).send({ message: "WA Circle settings changed. Reopen this panel before saving again." });
     return result.rows[0];
