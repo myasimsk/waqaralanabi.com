@@ -41,4 +41,10 @@ Render reported release `31853ff` live. Cloudflare Pages served the new province
 
 Firefox and WebKit passed database-backed sign-in, invoice, address, wishlist, support and sign-out checks. Handheld Control Room sign-out and the WebKit product creation layout were corrected. Physical-device, hosted customer-to-staff reconciliation and provider recovery remain distinct acceptance gates. The device checklist is in owner-acceptance-checklist.md.
 
-Resume with a single hosted synthetic customer order. Match its invoice, support ticket and reservation in the signed-in Control Room, then record the order number and the actions verified. Hosted staff sign-in and physical iPhone/Windows acceptance remain pending.
+### Hosted WA Circle acceptance · 3 December 2026
+
+The first attempt on bc04e76 stopped at HTTP 502 on the read-only checkout configuration request, before creating an order. On 3 December the production-hosted preview returned previewOrdersEnabled=true. The targeted retry confirmed synthetic order **WAT-20261203-ADA4D99613**. Chromium with a 390 px touch viewport verified registration from confirmation, order history, access to the invoice, profile and address editing, wishlist save and removal, a Client Services ticket, the updates screen, the disabled wallet and the empty returns eligibility state. A simulated sign-out interruption kept the session open. Successful sign-out then denied access to the invoice.
+
+Resume in the signed-in Control Room with this order number. Match its line and reservation, reply to its synthetic delivery ticket and verify fulfilment, inspection and settlement against eligible test items. Hosted return/exchange submission and hosted photo deletion are still open. Physical iPhone/Windows testing and provider-level recovery remain separate checks.
+
+[Hosted browser run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/46399700002) · [Passing backend build, tests and recovery rehearsal](https://github.com/myasimsk/waqaralanabi.com/actions/runs/46399700019) · [Owner device checklist](owner-acceptance-checklist.md)
