@@ -228,10 +228,6 @@
           '<p>Your order, return, and support updates will appear here.</p>')+'<p id="waAccountFeedback" role="status"></p>';
       content.querySelectorAll("[data-update-id]").forEach(button=>button.onclick=()=>void run(async()=>{
         await api("/account/notifications/"+encodeURIComponent(button.dataset.updateId),{method:"PATCH"});
-        if(button.dataset.updateTarget==="orders"&&state.active==="updates"){
-          const {orders}=await api("/account/orders?limit=50&offset=0");
-          if(state.customer)state.orders=orders;
-        }
         if(state.active==="updates"&&state.customer){
           const tab=Array.from(tabs.querySelectorAll("[data-tab]")).find(item=>item.dataset.tab===button.dataset.updateTarget);
           tab?.click();
@@ -471,7 +467,33 @@
   }
   function close(){if(!root.classList.contains("open"))return;accountOpener?.focus({preventScroll:true});root.inert=true;root.classList.remove("open");panel.setAttribute("aria-hidden","true");document.body.style.overflow="";}
   root.querySelectorAll("[data-account-close]").forEach(b=>b.addEventListener("click",close));
-  root.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{state.active=b.dataset.tab;renderAccount();}));
+  let pendingOrders;
+  root.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",async()=>{
+    const tab=button.dataset.tab;
+    if(!state.customer||state.active===tab)return;
+    const customer=state.customer;
+    state.active=tab;
+    renderAccount();
+    if(tab!=="orders")return;
+
+    const request=pendingOrders?.customer===customer?pendingOrders:{
+      customer,promise:api("/account/orders?limit=50&offset=0")
+    };
+    pendingOrders=request;
+    const currentView=content.firstElementChild;
+    try{
+      const {orders}=await request.promise;
+      if(state.customer!==customer)return;
+      state.orders=orders||[];
+      if(state.active==="orders"&&currentView?.isConnected)renderOrders();
+    }catch(error){
+      if(state.customer!==customer||state.active!=="orders"||!currentView?.isConnected)return;
+      if(error.status===401){authScreen("login","Your session has expired. Please sign in again.");return;}
+      feedback("Order history could not be refreshed. Showing the last loaded statuses.","error");
+    }finally{
+      if(pendingOrders===request)pendingOrders=null;
+    }
+  }));
   $("#waSignOut",root).addEventListener("click",async event=>{
     const button=event.currentTarget;
     button.disabled=true;
