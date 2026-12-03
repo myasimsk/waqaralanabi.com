@@ -502,7 +502,7 @@
     }
     catch(error){if(error.status===401)authScreen("login");else authScreen("login","Account service is currently unavailable. Please try again.");}
   }
-  function close(){if(!root.classList.contains("open"))return;accountOpener?.focus({preventScroll:true});root.inert=true;root.classList.remove("open");panel.setAttribute("aria-hidden","true");document.body.style.overflow="";}
+  function close(){if(!root.classList.contains("open"))return;root.querySelectorAll("[data-bank-form]").forEach(form=>form.reset());accountOpener?.focus({preventScroll:true});root.inert=true;root.classList.remove("open");panel.setAttribute("aria-hidden","true");document.body.style.overflow="";}
   root.querySelectorAll("[data-account-close]").forEach(b=>b.addEventListener("click",close));
   let pendingOrders;
   root.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",async()=>{

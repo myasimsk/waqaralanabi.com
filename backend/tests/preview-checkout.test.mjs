@@ -561,6 +561,14 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.deepEqual(bankSaved.json(),{suffix:"4567"});
       const stored=await db.query("SELECT ciphertext FROM refund_bank_details WHERE request_id=$1",[refund.requestId]);
       for(const value of Object.values(bankData))assert.equal(stored.rows[0].ciphertext.includes(Buffer.from(value)),false);
+      const encrypted=stored.rows[0].ciphertext;
+      const tampered=Buffer.from(encrypted);
+      tampered[tampered.length-1]^=1;
+      await db.query("UPDATE refund_bank_details SET ciphertext=$2 WHERE request_id=$1",[refund.requestId,tampered]);
+      const tamperResult=await revealBank();
+      assert.equal(tamperResult.statusCode,503);
+      assert.ok(!tamperResult.body.includes(bankData.account));
+      await db.query("UPDATE refund_bank_details SET ciphertext=$2 WHERE request_id=$1",[refund.requestId,encrypted]);
       const viewed=await revealBank();
       assert.equal(viewed.statusCode,200,viewed.body);
       assert.equal(viewed.json().account,bankData.account);

@@ -98,7 +98,12 @@ export async function buildApp() {
   );
 
   app.setErrorHandler((error, request, reply) => {
-    request.log.error({ err: error }, "Unhandled request error");
+    // JSON parser errors can contain fragments of the submitted input.
+    if (/\/bank-details(?:\?|$)/.test(request.url)) {
+      request.log.warn("Refund bank request could not be processed");
+    } else {
+      request.log.error({ err: error }, "Unhandled request error");
+    }
 
     const errorStatus =
       typeof error === "object" &&
