@@ -190,3 +190,7 @@ On storefront-preview, the PostgreSQL integration suite exercises customer authe
 The initial run caught a duplicate variable name in the regression fixture. After correction, [run 47188255691](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47188255691) passed the database tests, restore rehearsal, four Chrome viewport/theme combinations, TypeScript and build. The separate hosted checkout workflow is opt-in and was skipped. No hosted signed-in bank submission or physical-device test is recorded here.
 
 [Final run 47188636596](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47188636596) passed on `d80c226`. It also verified that modified ciphertext cannot be decrypted or revealed, and repeated the responsive checks and production build.
+
+### Hosted historical refund verification
+
+On preview backend `8bacfd4`, WA Circle Orders and WA Control Room order details both show PKR 6,500 recorded for WAT-20261203-48D8E98A44. The 1–4 December Finance CSV reports 650000 minor units refunded in simulated mode as a period total. The check created no settlement. The runtime bank encryption key, synthetic bank refund walkthrough, and exact Pages revision remain open. Render Shell is unavailable on the free plan.
