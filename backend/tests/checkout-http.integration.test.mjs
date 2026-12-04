@@ -230,6 +230,18 @@ test("real checkout HTTP routes reserve stock, enforce idempotency, accept bank 
     const setCookie = login.headers["set-cookie"];
     const cookieHeader = (Array.isArray(setCookie) ? setCookie[0] : setCookie).split(";")[0];
 
+    for (const kind of ["invoice", "packing-slip"]) {
+      const document = await app.inject({
+        url: "/admin/orders/" + codOrder.order.orderNumber + "/documents/" + kind,
+        headers: { cookie: cookieHeader },
+      });
+      assert.equal(document.statusCode, 200, document.body);
+      for (const value of [codBody.fullName, codBody.phone, codBody.email, codBody.addressLine1,
+        codBody.addressLine2, codBody.city, codBody.region, codBody.postalCode, codBody.countryCode]) {
+        assert.ok(document.body.includes(value), kind + " omitted " + value);
+      }
+    }
+
     const review = await app.inject({
       method: "PATCH",
       url: "/admin/orders/" + bankOrder.order.orderNumber + "/bank-transfer-review",
