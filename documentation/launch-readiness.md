@@ -115,3 +115,7 @@ WA Control Room follows the existing refund authority role (owner). It shows the
 Hosted acceptance remains open. Verify that Render has provisioned the stable, server-only REFUND_BANK_ENCRYPTION_SECRET declared in the preview Blueprint. Missing configuration blocks submission and reveal. Preserve the key through deploys and database recovery. Before any key replacement, settle or remove outstanding instructions, or migrate them securely. Use synthetic details for a signed-in owner/customer walkthrough. Physical iPhone and bank transfers remain outside automated verification.
 
 Isolated PostgreSQL and Chrome acceptance passed at implementation commit `d80c226`. [Verification run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47188636596)
+
+### Hosted historical refund verification
+
+On preview backend `8bacfd4`, WA Circle Orders and WA Control Room order details both show PKR 6,500 recorded for WAT-20261203-48D8E98A44. The 1–4 December Finance CSV reports 650000 minor units refunded in simulated mode as a period total. The check created no settlement. The runtime bank encryption key, synthetic bank refund walkthrough, and exact Pages revision remain open. Render Shell is unavailable on the free plan.
