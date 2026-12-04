@@ -27,7 +27,13 @@ import { customerReturnRoutes, adminReturnRoutes } from "./routes/returns.js";
 
 export async function buildApp() {
   const app = Fastify({
-    logger: { level: env.LOG_LEVEL },
+    logger: {
+      level: env.LOG_LEVEL,
+      serializers: {
+        req: request => ({ method: request.method }),
+        err: error => ({ type: "RequestError", message: "Request failed", stack: "", code: error?.code, statusCode: error?.statusCode }),
+      },
+    },
     trustProxy: false,
     bodyLimit: 7_500_000,
   });

@@ -10,6 +10,9 @@ import { z } from "zod";
 import { db } from "../db/pool.js";
 import { env } from "../config/env.js";
 
+// The local email simulator prints codes. Hosted origins require an email provider.
+const localEmailSimulator = env.NODE_ENV === "development" &&
+  ["localhost", "127.0.0.1", "[::1]"].includes(new URL(env.STOREFRONT_ORIGIN).hostname);
 const SESSION_COOKIE = "wa_customer_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 
@@ -156,7 +159,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         });
       }
 
-      if (env.NODE_ENV !== "development") {
+      if (!localEmailSimulator) {
         request.log.error("Account verification email provider is not configured.");
         return reply.code(503).send({
           error: "EMAIL_DELIVERY_UNAVAILABLE",
@@ -500,7 +503,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         });
       }
 
-      if (env.NODE_ENV !== "development") {
+      if (!localEmailSimulator) {
         request.log.error("Password reset email provider is not configured.");
         return reply.code(503).send({
           error: "EMAIL_DELIVERY_UNAVAILABLE",

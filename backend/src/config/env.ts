@@ -23,6 +23,9 @@ const schema = z.object({
     value.STOREFRONT_ORIGIN === "https://waqar-al-anabi-preview.pages.dev"
   ),
   { path: ["PREVIEW_CHECKOUT_ENABLED"], message: "Preview checkout requires the staging storefront and live commerce disabled." },
+).refine(
+  value => !value.COMMERCE_LAUNCH_READY || URL.parse(value.STOREFRONT_ORIGIN)?.hostname !== "waqar-al-anabi-preview.pages.dev",
+  { path: ["COMMERCE_LAUNCH_READY"], message: "Live commerce is unavailable on the preview storefront." },
 );
 const result = schema.safeParse(process.env);
 if (!result.success) {

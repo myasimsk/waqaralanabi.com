@@ -162,11 +162,15 @@ export async function customerReturnRoutes(app: FastifyInstance) {
       db.query<ReturnableItem & { orderId: string }>(returnableItems, [customer, null]),
       db.query(requestsQuery, [customer,true]),
     ]);
+    const policy = creditEnabled ? (await db.query(
+      "SELECT refund_to_credit,refund_reward_enabled,refund_reward_basis_points FROM circle_membership_settings WHERE id"
+    )).rows[0] : null;
     return {
       orders: orders.rows.map((order) => ({ ...order, items: items.rows.filter((item) => item.orderId === order.id && item.remainingQuantity > 0) }))
         .filter((order) => order.items.length),
       requests: requests.rows,
-      circleRefundAvailable: creditEnabled && Boolean((await db.query("SELECT refund_to_credit FROM circle_membership_settings WHERE id")).rows[0]?.refund_to_credit),
+      circleRefundAvailable: Boolean(policy?.refund_to_credit),
+      refundRewardBasisPoints: policy?.refund_to_credit && policy.refund_reward_enabled ? policy.refund_reward_basis_points : 0,
     };
   });
 
@@ -396,6 +400,10 @@ export async function adminReturnRoutes(app: FastifyInstance) {
         await rollback(client);
         return reply.code(403).send({ message: "Only the owner can authorize or record refunds." });
       }
+      if (settleAsCredit && record.kind === "refund" && record.refund_method !== "circle_credit") {
+        await rollback(client);
+        return reply.code(409).send({ message: "Customer consent is required for a WA Circle refund." });
+      }
       if (action === "complete") {
         const manual = await client.query(`SELECT 1 FROM order_return_requests r JOIN orders o ON o.id=r.order_id
           WHERE r.id=$1 AND ${manualBankCondition}`, [record.id]);
@@ -485,10 +493,6 @@ export async function adminReturnRoutes(app: FastifyInstance) {
       let issued = 0n;
       let restored = 0n;
       let reward = 0n;
-      if (settleAsCredit && record.refund_method === "money") {
-        await rollback(client);
-        return reply.code(409).send({ message: "The customer selected a monetary refund." });
-      }
       if (settleAsCredit || (action === "complete" && hasRefund && record.refund_method === "circle_credit")) {
         const rules = (await client.query(
           "SELECT refund_to_credit,exchange_to_credit FROM circle_membership_settings WHERE id FOR SHARE",

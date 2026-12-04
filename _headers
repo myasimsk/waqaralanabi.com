@@ -1,3 +1,6 @@
 # This file is deployed by the separate storefront-preview Pages project.
 /*
   X-Robots-Tag: noindex, nofollow
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

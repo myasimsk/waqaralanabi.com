@@ -158,7 +158,9 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const loginWith=password=>app.inject({method:"POST",url:"/admin/login",remoteAddress:"192.0.2.46",
         payload:{email:"support-acceptance@example.test",password}});
       assert.equal((await loginWith(adminPassword)).statusCode,401);
-      assert.equal((await loginWith(replacementPassword)).statusCode,200);
+      const activeStaffLogin = await loginWith(replacementPassword);
+      assert.equal(activeStaffLogin.statusCode,200);
+      const activeStaffCookie = activeStaffLogin.cookies.find(cookie => cookie.name === "wa_admin_session");
       const circleSettings = (method, cookies, payload) => app.inject({
         remoteAddress: "192.0.2.44", method, url: "/admin/circle", cookies, payload,
       });
@@ -590,6 +592,13 @@ test("preview checkout advertises test mode and rejects real contact and payment
         assert.equal(privateReveal.statusCode, 401);
         assert.ok(!privateReveal.body.includes(bankData.account));
       }
+      const staffDenial = await app.inject({method:"POST",url:bankPath.replace("/account/","/admin/"),
+        cookies:{[activeStaffCookie.name]:activeStaffCookie.value}});
+      assert.equal(staffDenial.statusCode,403);
+      assert.deepEqual(staffDenial.json(),{message:"Only the refund authoriser can view bank details."});
+      assert.match(staffDenial.headers["cache-control"],/no-store/);
+      const views = await db.query("SELECT count(*)::int AS count FROM refund_bank_events WHERE request_id=$1 AND event='viewed'",[refund.requestId]);
+      assert.equal(views.rows[0].count,0);
       const viewed=await revealBank();
       assert.equal(viewed.statusCode,200,viewed.body);
       assert.equal(viewed.json().account,bankData.account);
@@ -605,6 +614,12 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal((await submitBank()).statusCode,200);
       assert.equal((await submitBank({...bankData,holder:"Updated Test Holder"})).statusCode,200);
       assert.equal((await operate(refund.requestId,"complete",undefined,adminCookies,false,viewed.json().revision)).statusCode,409);
+      const missingChoice = await db.query("SELECT refund_method FROM order_return_requests WHERE id=$1",[refund.requestId]);
+      assert.equal(missingChoice.rows[0].refund_method,null);
+      const noConsent = await app.inject({method:"PATCH",url:"/admin/returns/"+refund.requestId,cookies:adminCookies,
+        payload:{action:"complete",note:"Synthetic consent check",settleAsCredit:true}});
+      assert.equal(noConsent.statusCode,409);
+      assert.match(noConsent.json().message,/consent/);
       const finalBank=(await revealBank()).json();
       assert.equal(finalBank.holder,"Updated Test Holder");
       assert.equal((await operate(refund.requestId,"complete",undefined,adminCookies,false,finalBank.revision)).statusCode,200);
@@ -928,6 +943,8 @@ test("preview checkout advertises test mode and rejects real contact and payment
         ...settings, refundToCredit: true, refundRewardEnabled: true,
       });
       assert.equal(enabledSettlement.statusCode, 200, enabledSettlement.body);
+      const refundOptions = async () => (await app.inject({url:"/account/returns",cookies:customerCookies,remoteAddress:"192.0.2.72"})).json();
+      assert.equal((await refundOptions()).refundRewardBasisPoints,500);
       const creditRefund = { ...refund, requestId: randomUUID(), refundMethod:"circle_credit" };
       const creditRequest = await app.inject({method:"POST",url:"/account/returns",cookies:customerCookies,remoteAddress:"192.0.2.72",payload:creditRefund});
       assert.equal(creditRequest.statusCode, 201, creditRequest.body);
@@ -935,6 +952,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
         ...enabledSettlement.json(), refundRewardEnabled: false, refundRewardBasisPoints: 1000,
       });
       assert.equal(changedReward.statusCode, 200, changedReward.body);
+      assert.equal((await refundOptions()).refundRewardBasisPoints,0);
       const acceptedRate = await db.query("SELECT refund_reward_basis_points FROM order_return_requests WHERE id=$1", [creditRefund.requestId]);
       assert.equal(acceptedRate.rows[0].refund_reward_basis_points, 500);
       for (const action of ["approve","receive","inspect_pass","authorize_refund"]) {
