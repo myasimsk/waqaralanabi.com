@@ -153,3 +153,4 @@ jobs:
           "$RUNNER_TEMP/wa-driver/node_modules/.bin/playwright-core" install --with-deps "$WA_BROWSER"
           export WA_PLAYWRIGHT_MODULE="$RUNNER_TEMP/wa-driver/node_modules/playwright-core/index.mjs"
           WA_GUEST_QA=1 WA_CHECK_FOCUS=1 WA_THEME=dark node qa/responsive-workspace.mjs
+          node qa/gallery-regression.mjs
