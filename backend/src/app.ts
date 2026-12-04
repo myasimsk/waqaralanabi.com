@@ -135,10 +135,11 @@ export async function buildApp() {
   await app.register(orderAdminRoutes, { prefix: "/admin/orders" });
   await app.register(inventoryRoutes, { prefix: "/admin/inventory" });
 
+  if (env.PREVIEW_CHECKOUT_ENABLED || env.COMMERCE_LAUNCH_READY) await app.register(orderDocumentRoutes);
+
   if (env.PREVIEW_CHECKOUT_ENABLED) {
     await app.register(storefrontContentRoutes);
     await app.register(storeCreditRoutes);
-    await app.register(orderDocumentRoutes);
     await app.register(replacementExpiryRoutes, { prefix: "/admin/replacement-expiry" });
     await app.register(circleRoutes, { prefix: "/admin/circle" });
     await app.register(commercialRoutes);
