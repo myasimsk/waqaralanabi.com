@@ -90,3 +90,17 @@ html[data-theme=dark] :is(.login-card h1 em,#adminRole){color:#efb8c9}
 .inventory-variant-builder { grid-template-columns:minmax(0,1fr); }
 .inventory-variant-builder label { min-width:0; }
 .inventory-variant-builder input[type=file] { display:block; width:100%; }
+
+/* Control Room reading and touch rhythm */
+.metric-card strong, :is(.table-wrap, .metric-grid) td { font-variant-numeric: tabular-nums; }
+.metric-card { border-top: 2px solid var(--line); min-width: 0; }
+.metric-card strong { overflow-wrap: anywhere; }
+.admin-shell :is(button,a,input,select,textarea,summary):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+#editProductVariants details { border-color: var(--line); }
+#editProductVariants summary { min-height: 44px; line-height: 1.45; }
+@media (max-width: 720px) {
+  .mobile-workspace select, .inventory-form :is(input,select,textarea) { font-size: 16px; }
+  .inventory-form :is(button,select), #uploadedProductPhotos button { min-height: 44px; }
+  #uploadedProductPhotos [data-photo-row] { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; overflow-wrap: anywhere; }
+  #editProductVariants label { overflow-wrap: anywhere; }
+}
