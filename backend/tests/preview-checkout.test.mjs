@@ -464,6 +464,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       });
       assert.equal(mixed.statusCode, 201);
       const originalNumber = mixed.json().order.orderNumber;
+      const replacementTracking = { courier: "Synthetic Replacement Courier", number: "QA-REPLACEMENT-2026" };
       for (const status of ["processing", "shipped", "delivered"]) {
         const updated = await app.inject({
           method: "PATCH", url: "/admin/orders/" + originalNumber + "/status", cookies: adminCookies,
@@ -521,9 +522,17 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const imageResponse=await app.inject({url:photoUrl,cookies:adminCookies});
       assert.equal(imageResponse.statusCode,200);
       assert.equal(imageResponse.rawPayload.toString("base64"),image);
+      const replacementStock = async () => (await db.query(
+        "SELECT stock_on_hand, reserved_quantity FROM product_variants WHERE id=$1", [replacementVariant.id],
+      )).rows[0];
+      const initialReplacement = await replacementStock();
       const replacementOrder = await operate(request.requestId, "approve", 25000);
       assert.equal(replacementOrder.statusCode, 200);
       assert.equal((await operate(request.requestId, "approve", 25000)).statusCode, 409);
+      assert.deepEqual(await replacementStock(), {
+        stock_on_hand: initialReplacement.stock_on_hand,
+        reserved_quantity: initialReplacement.reserved_quantity + 1,
+      });
       const replacementPrice = Number(products.at(-1).price_minor);
       const originalCredit = Number(exchange.json().creditMinor);
       const totals = await db.query("SELECT subtotal_minor, discount_minor, shipping_minor, total_minor FROM orders WHERE id=$1", [replacementOrder.json().replacementOrderId]);
@@ -592,7 +601,15 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.deepEqual(events.map(row=>row.event),["submitted","viewed","withdrawn","submitted","expired","submitted","updated","viewed","settled"]);
       assert.equal((await operate(refund.requestId, "complete")).statusCode, 409);
 
-      for (const action of ["receive", "inspect_pass"]) assert.equal((await operate(request.requestId, action)).statusCode, 200);
+      const returnedStock = async () => Number((await db.query(
+        "SELECT v.stock_on_hand FROM order_items i JOIN product_variants v ON v.id=i.variant_id WHERE i.id=$1",
+        [exchangeItem.id],
+      )).rows[0].stock_on_hand);
+      const initialReturned = await returnedStock();
+      assert.equal((await operate(request.requestId, "receive")).statusCode, 200);
+      assert.equal((await operate(request.requestId, "inspect_pass", undefined, adminCookies, true)).statusCode, 200);
+      assert.equal((await operate(request.requestId, "inspect_pass", undefined, adminCookies, true)).statusCode, 409);
+      assert.equal(await returnedStock(), initialReturned + 1);
       assert.equal((await operate(request.requestId, "complete")).statusCode, 409);
       const replacementNumber = (await db.query("SELECT order_number FROM orders WHERE id=$1", [
         replacementOrder.json().replacementOrderId,
@@ -600,9 +617,19 @@ test("preview checkout advertises test mode and rejects real contact and payment
       for (const status of ["processing", "shipped", "delivered"]) {
         const updated = await app.inject({
           method: "PATCH", url: "/admin/orders/" + replacementNumber + "/status", cookies: adminCookies,
-          payload: { status, reason: "Synthetic replacement fulfilment" },
+          payload: { status, reason: "Synthetic replacement fulfilment", tracking: status === "shipped" ? replacementTracking : undefined },
         });
         assert.equal(updated.statusCode, 200, updated.body);
+      }
+      assert.deepEqual(await replacementStock(), {
+        stock_on_hand: initialReplacement.stock_on_hand - 1,
+        reserved_quantity: initialReplacement.reserved_quantity,
+      });
+      for (const [scope, cookies] of [["account", customerCookies], ["admin", adminCookies]]) {
+        const detail = await app.inject({ url: "/" + scope + "/orders/" + replacementNumber, cookies });
+        assert.equal(detail.statusCode, 200, detail.body);
+        assert.equal(detail.json().order.courier_name, replacementTracking.courier);
+        assert.equal(detail.json().order.tracking_number, replacementTracking.number);
       }
       if (originalCredit > replacementPrice) {
         assert.equal((await operate(request.requestId, "authorize_refund")).statusCode, 200);
