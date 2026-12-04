@@ -464,13 +464,6 @@ test("preview checkout advertises test mode and rejects real contact and payment
       });
       assert.equal(mixed.statusCode, 201);
       const originalNumber = mixed.json().order.orderNumber;
-      const replacementTracking = { courier: "Synthetic Replacement Courier", number: "QA-REPLACEMENT-2026" };
-      const readExchangeFinance = async () => {
-        const report = await app.inject({ url: "/admin/finance?from=2000-01-01&to=2099-12-31", cookies: adminCookies });
-        assert.equal(report.statusCode, 200, report.body);
-        return report.json().summary;
-      };
-      const financeBeforeReplacement = await readExchangeFinance();
       for (const status of ["processing", "shipped", "delivered"]) {
         const updated = await app.inject({
           method: "PATCH", url: "/admin/orders/" + originalNumber + "/status", cookies: adminCookies,
@@ -535,16 +528,6 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const replacementOrder = await operate(request.requestId, "approve", 25000);
       assert.equal(replacementOrder.statusCode, 200);
       assert.equal((await operate(request.requestId, "approve", 25000)).statusCode, 409);
-      const repeatedDelivery = await app.inject({
-        method: "PATCH", url: "/admin/orders/" + replacementNumber + "/status", cookies: adminCookies,
-        payload: { status: "delivered", reason: "Synthetic duplicate delivery" },
-      });
-      assert.equal(repeatedDelivery.statusCode, 409);
-      const { rows: paymentRows } = await db.query(
-        "SELECT status, amount_minor, paid_at IS NOT NULL AS collected FROM payments WHERE order_id=$1",
-        [replacementOrder.json().replacementOrderId],
-      );
-      assert.deepEqual(paymentRows, [{ status: "paid", amount_minor: totals.rows[0].total_minor, collected: true }]);
       assert.deepEqual(await replacementStock(), {
         stock_on_hand: initialReplacement.stock_on_hand,
         reserved_quantity: initialReplacement.reserved_quantity + 1,
@@ -630,6 +613,13 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const replacementNumber = (await db.query("SELECT order_number FROM orders WHERE id=$1", [
         replacementOrder.json().replacementOrderId,
       ])).rows[0].order_number;
+      const replacementTracking = { courier: "Synthetic Replacement Courier", number: "QA-REPLACEMENT-2026" };
+      const readExchangeFinance = async () => {
+        const report = await app.inject({ url: "/admin/finance?from=2000-01-01&to=2099-12-31", cookies: adminCookies });
+        assert.equal(report.statusCode, 200, report.body);
+        return report.json().summary;
+      };
+      const financeBeforeReplacement = await readExchangeFinance();
       for (const status of ["processing", "shipped", "delivered"]) {
         const updated = await app.inject({
           method: "PATCH", url: "/admin/orders/" + replacementNumber + "/status", cookies: adminCookies,
@@ -637,6 +627,16 @@ test("preview checkout advertises test mode and rejects real contact and payment
         });
         assert.equal(updated.statusCode, 200, updated.body);
       }
+      const repeatedDelivery = await app.inject({
+        method: "PATCH", url: "/admin/orders/" + replacementNumber + "/status", cookies: adminCookies,
+        payload: { status: "delivered", reason: "Synthetic duplicate delivery" },
+      });
+      assert.equal(repeatedDelivery.statusCode, 409);
+      const { rows: paymentRows } = await db.query(
+        "SELECT status, amount_minor, paid_at IS NOT NULL AS collected FROM payments WHERE order_id=$1",
+        [replacementOrder.json().replacementOrderId],
+      );
+      assert.deepEqual(paymentRows, [{ status: "paid", amount_minor: totals.rows[0].total_minor, collected: true }]);
       assert.deepEqual(await replacementStock(), {
         stock_on_hand: initialReplacement.stock_on_hand - 1,
         reserved_quantity: initialReplacement.reserved_quantity,
