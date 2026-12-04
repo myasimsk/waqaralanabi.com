@@ -340,3 +340,11 @@ html[data-theme="dark"] .site-footer .footer-brand-lockup .brand-name {
 @media (max-width: 520px) {
   .wa-checkout-form :is(input:not([type="radio"]):not([type="checkbox"]),select,textarea) { font-size: 16px; }
 }
+
+
+/* Keep inactive payment explanations and mobile labels readable. */
+#checkoutPreviewModal .wa-payment-disabled { opacity: 1; }
+#checkoutPreviewModal .wa-payment-disabled :is(strong,small,b) { color: var(--ink); }
+#checkoutPreviewModal #waPlaceOrder { background: #741f2b; color: #fffaf5; }
+html:not([data-theme="dark"]) .mobile-app-nav .app-nav-item { color: #532337; }
+html:not([data-theme="dark"]) .newsletter input::placeholder { color: #fffaf5; opacity: 1; }
