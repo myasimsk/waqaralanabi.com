@@ -14,7 +14,7 @@ const delivery={recipientName:"Synthetic Guest",phone:"03000000000",addressLine1
 const order={order_number:"WAA-QA-123",guest_email:"guest@example.test",shipping_address_snapshot:delivery,status:"confirmed",payment_status:"pending",payment_method:"cod",currency:"PKR",total_minor:250000,shipping_minor:0,discount_minor:0,placed_at:"2026-12-04T00:00:00Z"};
 const replies={
   "/api/admin/orders/WAA-QA-123":{order,items:[]},
-  "/api/checkout/config":{previewOrdersEnabled:true},"/api/catalog":{products:[]},
+  "/api/checkout/config":{previewOrdersEnabled:true},"/api/catalog":{products:[{id:"synthetic-tee",slug:"synthetic-tee",name:"Signature Polo Shirt",category:"Men",price_minor:"650000",variants:[{id:"variant-one",colour:"Burgundy",size:"M",available:true,price_minor:"650000"}]}]},
   "/api/auth/me":{customer},"/api/account/profile":{customer},"/api/account/orders":{orders:[]},
   "/api/account/addresses":{addresses:[]},"/api/account/loyalty":{loyalty:{balance:"0"}},
   "/api/account/loyalty/transactions":{transactions:[]},"/api/account/store-credit":{balanceMinor:0,enabled:false,entries:[]},
@@ -88,6 +88,13 @@ try {
       await page.locator("#waLoginForm button[type=submit]").click();
       await page.getByText(/Second QA Member/).first().waitFor();
       await empty();
+      await page.getByRole("button",{name:"Close account",exact:true}).click();
+      await page.getByRole("button",{name:"View Signature Polo Shirt in Burgundy"}).press("Enter");
+      await page.locator("#confirmAddToBag").press("Enter");
+      await page.getByRole("button",{name:/Continue to checkout/}).click();
+      const checkout=page.locator("#waCheckoutForm");
+      await checkout.waitFor();
+      assert.ok(await checkout.evaluate(form=>form.scrollWidth<=form.clientWidth+1));
       await fit("Checkout storefront");
       await page.goto(origin+"/admin.html");
       await page.getByText(owner.email,{exact:true}).waitFor();
