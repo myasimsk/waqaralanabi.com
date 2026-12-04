@@ -1,3 +1,4 @@
+import { env } from "../config/env.js";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { db } from "../db/pool.js";
 import { requireCustomer } from "./account.js";
@@ -31,7 +32,7 @@ async function download(reply: FastifyReply, number: string, customerId: string 
   ].map(([label,value])=>'<dt>'+escape(label)+'</dt><dd>'+money(value)+'</dd>').join("")+'</dl>';
   const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
     '<title>'+title+' '+escape(number)+'</title><style>body{margin:3em auto;padding:0 1.25em;max-width:48em;font:16px system-ui;color:#231a1e}h1{color:#640a23}table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid #ddd;padding:.5em}dl{display:grid;grid-template-columns:1fr auto}dd{text-align:right}small{color:#55464b}</style>'+
-    '<header>WAQAR AL ANABI · People not trends<h1>'+title+'</h1></header><p>Preview document · simulated order</p><b>'+escape(number)+'</b><p>'+
+    '<header>WAQAR AL ANABI · People not trends<h1>'+title+'</h1></header>'+(env.PREVIEW_CHECKOUT_ENABLED?'<p>Preview document · simulated order</p>':'')+'<b>'+escape(number)+'</b><p>'+
     escape(new Intl.DateTimeFormat("en-GB",{dateStyle:"long",timeZone:"Asia/Karachi"}).format(order.placed_at))+' · Order '+escape(order.status)+' · Payment '+escape(order.payment_status)+'</p>'+
     '<h2>Delivery details</h2><p>'+[...addressLines,address.phone && 'Phone: '+address.phone,order.guest_email && 'Email: '+order.guest_email,order.delivery_estimate,order.courier_name && 'Courier: '+order.courier_name,order.tracking_number && 'Tracking: '+order.tracking_number].filter(Boolean).map(escape).join('<br>')+'</p><table><thead><tr><th>Piece / SKU</th><th>Colour / size</th><th>Qty</th>'+
     (packing?'':'<th>Amount</th>')+'</tr></thead><tbody>'+rows+'</tbody></table>'+totals+'</html>';
