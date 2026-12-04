@@ -124,6 +124,24 @@ try {
       await fit("Control Room order");
       assert.deepEqual(errors,[]);
       console.log(`Guest acceptance passed at ${width}px, ${process.env.WA_THEME||"light"}`);
+      if(width===390){
+        await page.getByRole("button",{name:"Close ×",exact:true}).click();
+        await page.getByRole("button",{name:/Inventory/}).click();
+        await page.getByRole("button",{name:"Edit product",exact:true}).click();
+        await page.locator("#editProductVariants summary").click();
+        await page.locator("#editProductVariants").getByLabel("Unit cost (PKR)").fill("1500.50");
+          await page.getByLabel("Gallery for Synthetic Cream secondary").selectOption("v:qa-variant");
+          page.once("dialog",dialog=>dialog.accept());
+          await page.locator('[data-remove-photo="qa-secondary"]').tap();
+          await page.getByText("Photo removed.",{exact:true}).waitFor();
+          assert.equal(await page.getByLabel("Gallery for Synthetic Cream secondary").count(),0);
+          assert.equal(await page.getByLabel("Gallery for Synthetic Burgundy primary").count(),1);
+          const pending=await page.locator("#editProductForm").evaluate(form=>form.readVariantChanges());
+          assert.equal(pending.variants[0].costMinor,150050);
+          assert.deepEqual(pending.assignments,[]);
+          await fit("Mobile media editor after fixture deletion");
+          console.log("390px media deletion preserved pending variant cost in "+(process.env.WA_THEME||"light"));
+      }
       await page.close();
       continue;
     }
@@ -152,19 +170,7 @@ try {
         const changes=await page.locator("#editProductForm").evaluate(form=>form.readVariantChanges());
         assert.equal(changes.variants[0].costMinor,150050);
         await fit("Bulk variant editor");
-        if(width===390){
-          await page.getByLabel("Gallery for Synthetic Cream secondary").selectOption("v:qa-variant");
-          page.once("dialog",dialog=>dialog.accept());
-          await page.locator('[data-remove-photo="qa-secondary"]').tap();
-          await page.getByText("Photo removed.",{exact:true}).waitFor();
-          assert.equal(await page.getByLabel("Gallery for Synthetic Cream secondary").count(),0);
-          assert.equal(await page.getByLabel("Gallery for Synthetic Burgundy primary").count(),1);
-          const pending=await page.locator("#editProductForm").evaluate(form=>form.readVariantChanges());
-          assert.equal(pending.variants[0].costMinor,150050);
-          assert.deepEqual(pending.assignments,[]);
-          await fit("Mobile media editor after fixture deletion");
-          console.log("390px media deletion preserved pending variant cost in "+(process.env.WA_THEME||"light"));
-        }
+
       }
     }
     await page.getByRole("button",{name:/Sign out/}).click();
