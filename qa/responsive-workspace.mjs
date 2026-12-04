@@ -157,7 +157,7 @@ try {
             await photoForm.locator('[name="alt"]').fill(alt);
             await photoForm.locator('[name="'+scope+'"]').selectOption(value);
             await photoForm.getByRole("button",{name:"Upload photo",exact:true}).tap();
-            await page.getByText("Photo uploaded.",{exact:true}).waitFor();
+            await page.locator("#uploadedProductPhotos [data-photo-row]").filter({hasText:alt}).waitFor();
             const photo=savedPhotos.find(row=>row.alt_text===alt);
             assert.equal(scope==="colour"?photo.colour:photo.variant_id,value);
           }
@@ -165,7 +165,7 @@ try {
           await uploaded.getByRole("button",{name:"Move up"}).tap();
           await page.locator("#uploadedProductPhotos [data-photo-row]").nth(1).filter({hasText:"Synthetic variant upload"}).waitFor();
           await uploaded.getByRole("button",{name:"Move up"}).tap();
-          await uploaded.getByText(/Main photo/).waitFor();
+          await uploaded.filter({hasText:"Main photo"}).waitFor();
           assert.equal(savedPhotos[0].alt_text,"Synthetic variant upload");
           await fit("Mobile media editor after upload and reorder");
           console.log("390px media upload and primary order saved in "+(process.env.WA_THEME||"light"));
