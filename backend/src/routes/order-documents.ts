@@ -8,7 +8,7 @@ const entities: Record<string,string> = { "&":"&amp;", "<":"&lt;", ">":"&gt;", '
 const escape = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, char => entities[char]!);
 
 async function download(reply: FastifyReply, number: string, customerId: string | null, packing: boolean) {
-  if (!/^WAT-[A-Z0-9-]{3,60}$/.test(number)) return reply.code(404).send({ message:"Order not found." });
+  if (!/^WA[AT]-[A-Z0-9-]{3,60}$/.test(number)) return reply.code(404).send({ message:"Order not found." });
   const result = await db.query(
     `SELECT o.order_number,o.placed_at,o.status,o.payment_status,o.currency,o.subtotal_minor,o.discount_minor,
        o.delivery_estimate,o.store_credit_minor,o.tax_minor,o.shipping_minor,o.total_minor,o.shipping_address_snapshot,o.guest_email,o.courier_name,o.tracking_number,
