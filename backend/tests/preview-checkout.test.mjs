@@ -465,6 +465,12 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(mixed.statusCode, 201);
       const originalNumber = mixed.json().order.orderNumber;
       const replacementTracking = { courier: "Synthetic Replacement Courier", number: "QA-REPLACEMENT-2026" };
+      const readExchangeFinance = async () => {
+        const report = await app.inject({ url: "/admin/finance?from=2000-01-01&to=2099-12-31", cookies: adminCookies });
+        assert.equal(report.statusCode, 200, report.body);
+        return report.json().summary;
+      };
+      const financeBeforeReplacement = await readExchangeFinance();
       for (const status of ["processing", "shipped", "delivered"]) {
         const updated = await app.inject({
           method: "PATCH", url: "/admin/orders/" + originalNumber + "/status", cookies: adminCookies,
@@ -529,6 +535,16 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const replacementOrder = await operate(request.requestId, "approve", 25000);
       assert.equal(replacementOrder.statusCode, 200);
       assert.equal((await operate(request.requestId, "approve", 25000)).statusCode, 409);
+      const repeatedDelivery = await app.inject({
+        method: "PATCH", url: "/admin/orders/" + replacementNumber + "/status", cookies: adminCookies,
+        payload: { status: "delivered", reason: "Synthetic duplicate delivery" },
+      });
+      assert.equal(repeatedDelivery.statusCode, 409);
+      const { rows: paymentRows } = await db.query(
+        "SELECT status, amount_minor, paid_at IS NOT NULL AS collected FROM payments WHERE order_id=$1",
+        [replacementOrder.json().replacementOrderId],
+      );
+      assert.deepEqual(paymentRows, [{ status: "paid", amount_minor: totals.rows[0].total_minor, collected: true }]);
       assert.deepEqual(await replacementStock(), {
         stock_on_hand: initialReplacement.stock_on_hand,
         reserved_quantity: initialReplacement.reserved_quantity + 1,
@@ -636,6 +652,22 @@ test("preview checkout advertises test mode and rejects real contact and payment
       }
       assert.equal((await operate(request.requestId, "complete")).statusCode, 200);
       assert.equal((await operate(request.requestId, "complete")).statusCode, 409);
+      const { rows: completionEvents } = await db.query(
+        "SELECT action FROM admin_audit_logs WHERE entity_id=$1 AND action IN ('return.inspect_pass', 'return.complete') ORDER BY action",
+        [request.requestId],
+      );
+      assert.deepEqual(completionEvents.map(event => event.action), ["return.complete", "return.inspect_pass"]);
+      const financeAfterReplacement = await readExchangeFinance();
+      for (const [field, amount] of Object.entries({
+        merchandise: replacementPrice,
+        shipping: 25000,
+        discounts: 0,
+        returned: originalCredit,
+        paid: totals.rows[0].total_minor,
+        net_revenue: replacementPrice + 25000 - originalCredit,
+      })) {
+        assert.equal(BigInt(financeAfterReplacement[field]) - BigInt(financeBeforeReplacement[field]), BigInt(amount), field);
+      }
       const failedApproval = await operate(failedRequest.requestId, "approve", 0);
       assert.equal(failedApproval.statusCode, 200, failedApproval.body);
       const failedReplacementId = failedApproval.json().replacementOrderId;
