@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-const {chromium}=await import(process.env.WA_PLAYWRIGHT_MODULE || "playwright-core");
-const browser=await chromium.launch({args:["--no-sandbox"],executablePath:process.env.CHROMIUM_EXECUTABLE_PATH});
+const engines=await import(process.env.WA_PLAYWRIGHT_MODULE || "playwright-core");
+const engine=process.env.WA_BROWSER||"chromium";
+const browser=await engines[engine].launch(engine==="chromium"?{args:["--no-sandbox"],executablePath:process.env.CHROMIUM_EXECUTABLE_PATH}:{});
 const id='cb3dcc98-dc76-48fa-badb-74ae737d03d7';
 const product={id,name:'Test Wishlist Shirt',category:'Unisex',price_minor:780000,currency:'PKR',available:true,is_active:true,uploaded_photos:[{id:'black',colour:'Black',alt_text:'Black synthetic photo'},{id:'burgundy',colour:'Burgundy',alt_text:'Burgundy synthetic photo'},{id:'burgundy-back',colour:'Burgundy',alt_text:'Burgundy back synthetic photo'}],variants:['Black','Burgundy','Cream'].map(colour=>({colour,size:'M',available:true}))};
 try{
  for(const width of [390,1440]){
-  const page=await browser.newPage({viewport:{width,height:900},hasTouch:width===390,isMobile:width===390});
+  const page=await browser.newPage({viewport:{width,height:900},hasTouch:width===390,isMobile:width===390&&engine!=="firefox"});
   let saved=false;
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -40,12 +41,15 @@ try{
   assert.match(await page.locator('#activeProductImage').getAttribute('src'),/burgundy$/);
   await page.locator('.product-zoom-trigger').click();
   assert.match(await page.locator('#productViewerImage').getAttribute('src'),/burgundy$/);
-  assert.equal(await page.locator('#productPhotoViewer').evaluate(dialog=>dialog.open),true);
+  assert.equal(await page.locator('#productPhotoViewer').evaluate(dialog=>dialog.open&&dialog.contains(document.activeElement)),true);
+  assert.equal(await page.locator('#productViewerImage').getAttribute('alt'),'Burgundy synthetic photo');
   if(width===390){
    const stage=page.locator('#productViewerImage').locator('..');
    const gesture=(type,touches,changedTouches=[])=>stage.evaluate((target,{type,touches,changedTouches})=>{
-    const points=xs=>xs.map((clientX,identifier)=>new Touch({identifier,target,clientX,clientY:160}));
-    target.dispatchEvent(new TouchEvent(type,{touches:points(touches),changedTouches:points(changedTouches),bubbles:true,cancelable:true}));
+    const points=xs=>xs.map(clientX=>({clientX,clientY:160}));
+    const event=new Event(type,{bubbles:true,cancelable:true});
+    Object.defineProperties(event,{touches:{value:points(touches)},changedTouches:{value:points(changedTouches)}});
+    target.dispatchEvent(event);
    },{type,touches,changedTouches});
    await gesture('touchstart',[240]);
    await gesture('touchmove',[130]);
@@ -72,6 +76,6 @@ try{
   assert.match(await page.locator('.bag-line img').getAttribute('src'),/burgundy$/);
   assert.deepEqual(errors,[]);
   await page.close();
-  console.log(width+'px colour galleries, zoom, missing photo and bag image passed');
+  console.log(engine+' '+width+'px colour galleries, zoom, missing photo and bag image passed');
  }
 }finally{await browser.close();}
