@@ -103,6 +103,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -115,3 +117,18 @@ jobs:
           WA_THEME=light node qa/responsive-workspace.mjs
           WA_THEME=dark node qa/responsive-workspace.mjs
           node qa/gallery-regression.mjs
+      - name: Capture visual comparison and check six widths
+        run: |
+          export WA_PLAYWRIGHT_MODULE="$RUNNER_TEMP/wa-driver/node_modules/playwright-core/index.mjs"
+          export CHROMIUM_EXECUTABLE_PATH="$(command -v google-chrome)"
+          export WA_VISUAL_DIR="$RUNNER_TEMP/wa-visual"
+          for mode in before after; do
+            for theme in light dark; do
+              WA_VISUAL_MODE="$mode" WA_THEME="$theme" node qa/responsive-workspace.mjs
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wa-visual-comparison
+          path: ${{ runner.temp }}/wa-visual
