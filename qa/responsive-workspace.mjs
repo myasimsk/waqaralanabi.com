@@ -230,6 +230,16 @@ try {
       await checkout.waitFor();
       assert.ok(await checkout.evaluate(form=>form.scrollWidth<=form.clientWidth+1));
       await fit("Checkout storefront");
+      if(process.env.WA_CHECK_FOCUS==="1"){
+        assert.equal(await page.evaluate(()=>document.activeElement.id),"checkoutPreviewClose");
+        await page.keyboard.press("Escape");
+        assert.equal(await page.locator("#checkoutPreviewModal").getAttribute("aria-hidden"),"true");
+        assert.equal(await page.locator("#bagDrawer").getAttribute("aria-hidden"),"false");
+        assert.equal(await page.evaluate(()=>document.activeElement.id),"checkoutButton");
+        await page.keyboard.press("Escape");
+        assert.equal(await page.locator("#bagDrawer").getAttribute("aria-hidden"),"true");
+        console.log(engine+" checkout Escape and focus passed at "+width+"px");
+      }
       await page.goto(origin+"/admin.html");
       await page.getByText(owner.email,{exact:true}).waitFor();
       await page.evaluate(()=>Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async value=>{window.qaCopied=value;}}}));
