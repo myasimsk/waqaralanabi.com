@@ -796,10 +796,20 @@ function requestLiveCatalogue(){
  if(!liveCatalogueRequest)liveCatalogueRequest=connectLiveCatalogue().finally(()=>{liveCatalogueRequest=null;});
  return liveCatalogueRequest;
 }
+let checkoutConfigRequest;
+function requestCheckoutConfig(){
+ if(!checkoutConfigRequest){
+  checkoutConfigRequest=(async()=>{
+   const response=await fetch(WA_API_BASE+"/checkout/config",{cache:"no-store",signal:AbortSignal.timeout(75000)});
+   if(!response.ok)throw new Error("Live checkout configuration is unavailable.");
+   return response.json();
+  })().finally(()=>{checkoutConfigRequest=null;});
+ }
+ return checkoutConfigRequest;
+}
 async function connectLiveCatalogue(){
  try{
-  const config=await fetch(WA_API_BASE+"/checkout/config",{cache:"no-store",signal:AbortSignal.timeout(75000)});
-  if(!config.ok||!(await config.json()).previewOrdersEnabled)throw new Error("Live catalogue is unavailable.");
+  if(!(await requestCheckoutConfig()).previewOrdersEnabled)throw new Error("Live catalogue is unavailable.");
   void loadStorefrontCopy();
   const response=await fetch(WA_API_BASE+"/catalog",{headers:{"Accept":"application/json"},signal:AbortSignal.timeout(25000)});
   if(!response.ok)throw new Error("Catalogue API returned "+response.status);
