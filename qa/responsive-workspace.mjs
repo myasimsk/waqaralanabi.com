@@ -58,6 +58,35 @@ try {
       {id:"qa-secondary",alt_text:"Synthetic Cream secondary",colour:"Cream",variant_id:null},
     ];
     const errors=[];
+    const measure=process.env.WA_PERF_BASELINE==="1"&&engine==="chromium"&&width===390;
+    if(measure){
+      const cdp=await page.context().newCDPSession(page);
+      await cdp.send("Network.enable");
+      await cdp.send("Network.emulateNetworkConditions",{offline:false,latency:150,downloadThroughput:200000,uploadThroughput:93750});
+      await cdp.send("Emulation.setCPUThrottlingRate",{rate:4});
+      await page.addInitScript(()=>{
+        window.waLab={lcp:null,layoutShift:0,longTaskMs:0};
+        for(const type of ["largest-contentful-paint","layout-shift","longtask"]){
+          if(!PerformanceObserver.supportedEntryTypes.includes(type))continue;
+          new PerformanceObserver(list=>{
+            for(const entry of list.getEntries()){
+              if(type==="largest-contentful-paint")window.waLab.lcp=entry.startTime;
+              if(type==="layout-shift"&&!entry.hadRecentInput)window.waLab.layoutShift+=entry.value;
+              if(type==="longtask")window.waLab.longTaskMs+=entry.duration;
+            }
+          }).observe({type,buffered:true});
+        }
+      });
+    }
+    const metrics=async surface=>{
+      if(!measure)return;
+      const data=await page.evaluate(()=>{
+        const navigation=performance.getEntriesByType("navigation")[0];
+        const resources=performance.getEntriesByType("resource");
+        return {...window.waLab,elapsedMs:Math.round(performance.now()),domContentLoadedMs:Math.round(navigation.domContentLoadedEventEnd),resources:resources.length,apiRequests:resources.filter(r=>new URL(r.name).pathname.startsWith("/api/")).length};
+      });
+      console.log("WA lab baseline "+surface+" "+JSON.stringify(data));
+    };
     page.setDefaultTimeout(8000);
     page.on("pageerror",error=>errors.push(error.message));
     await page.route("**/*",async route=>{
@@ -111,6 +140,7 @@ try {
     await page.addInitScript(theme=>localStorage.setItem("wa-theme",theme),process.env.WA_THEME||"light");
     await page.goto(origin+"/?store=pk");
     await fit("Storefront");
+    await metrics("storefront");
     const capture=async view=>{
       if(visualMode&&[390,1440].includes(width))await page.screenshot({
         path:join(visualDir,[visualMode,process.env.WA_THEME||"light",width,view].join("-")+".png"),animations:"disabled",
@@ -124,6 +154,7 @@ try {
     await page.locator(".wa-account-trigger:visible,.wa-mobile-account:visible").first().click();
     await page.locator("#waAccountRoot.open .wa-account-panel").waitFor();
     await page.locator("#waProfileForm").waitFor();
+    await metrics("circle profile, cumulative navigation");
     const account=page.locator("#waAccountContent");
     if(visualMode){
       for(const [tab,expected] of [["orders","Tracking WA-QA-TRACK"],["loyalty","WA Classic"],["returns","Replacement "+replacement],["wishlist","Signature Polo Shirt"],["updates","Replacement dispatched"],["support","Synthetic delivery enquiry"]]){
@@ -214,6 +245,7 @@ try {
         assert.equal(await page.evaluate(()=>window.qaCopied),value);
       }
       await fit("Control Room order");
+      await metrics("control room order");
       assert.deepEqual(errors,[]);
       console.log(`Guest acceptance passed at ${width}px, ${process.env.WA_THEME||"light"}`);
       if(width===390){
