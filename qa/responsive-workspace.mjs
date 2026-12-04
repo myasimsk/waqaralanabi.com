@@ -10,7 +10,10 @@ const origin="https://waqar-al-anabi-preview.pages.dev";
 const mediaTypes={html:"text/html",js:"application/javascript",css:"text/css",svg:"image/svg+xml"};
 const owner={id:"preview-owner",email:"owner@example.test",role:"owner"};
 const customer={fullName:"QA Member",email:"qa-member@example.test"};
+const delivery={recipientName:"Synthetic Guest",phone:"03000000000",addressLine1:"123 Synthetic Street",addressLine2:"Suite 42",city:"Test City",region:"Punjab",postalCode:"00000",countryCode:"PK"};
+const order={order_number:"WAA-QA-123",guest_email:"guest@example.test",shipping_address_snapshot:delivery,status:"confirmed",payment_status:"pending",payment_method:"cod",currency:"PKR",total_minor:250000,shipping_minor:0,discount_minor:0,placed_at:"2026-12-04T00:00:00Z"};
 const replies={
+  "/api/admin/orders/WAA-QA-123":{order,items:[]},
   "/api/checkout/config":{previewOrdersEnabled:true},"/api/catalog":{products:[]},
   "/api/auth/me":{customer},"/api/account/profile":{customer},"/api/account/orders":{orders:[]},
   "/api/account/addresses":{addresses:[]},"/api/account/loyalty":{loyalty:{balance:"0"}},
@@ -20,7 +23,7 @@ const replies={
   "/api/admin/commercial":{zones:[],discounts:[]},
   "/api/admin/storefront/content":{content:{announcement:"QA announcement",editorial:{},policyDrafts:{}}},
   "/api/admin/me":{admin:owner},
-  "/api/admin/orders":{orders:[],pagination:{total:0}},
+  "/api/admin/orders":{orders:[order],pagination:{total:1}},
   "/api/admin/customers":{customers:[{id:"customer",full_name:"Synthetic Customer",email:"customer@example.test",status:"active"}],pagination:{total:1}},
   "/api/admin/overview":{orders:{},revenue:{},inventory:{}},
   "/api/admin/inventory":{inventory:[{product_id:"qa-product",variant_id:"qa-variant",name:"QA Premium Tee",slug:"qa-premium-tee",variant_revision:"1",sku:"QA-TEE-BURGUNDY-M",category:"Unisex",colour:"Burgundy",size:"M",product_active:true,variant_active:true,stock_on_hand:30,reserved_quantity:2,available_quantity:28,low_stock_threshold:4}]},
@@ -28,8 +31,9 @@ const replies={
   "/api/admin/staff":{staff:[{...owner,is_active:true}]},
 };
 try {
-  for(const width of (process.env.WA_REPRESENTATIVE==="1"?[320,768,1440]:[320,375,390,430,768,1024,1280,1440,1920])){
+  for(const width of (process.env.WA_GUEST_QA==="1"?[390,1440]:process.env.WA_REPRESENTATIVE==="1"?[320,768,1440]:[320,375,390,430,768,1024,1280,1440,1920])){
     const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<=1024,isMobile:engine!=="firefox" && width<=430,reducedMotion:"reduce"});
+    let identity=customer;
     const errors=[];
     page.setDefaultTimeout(8000);
     page.on("pageerror",error=>errors.push(error.message));
@@ -38,6 +42,9 @@ try {
       if(url.origin!==origin)return route.abort();
       if(url.pathname.startsWith("/api/")){
 
+        if(url.pathname==="/api/auth/logout"){identity=null;return route.fulfill({json:{}});}
+        if(url.pathname==="/api/auth/login"){identity={fullName:"Second QA Member",email:"second@example.test"};return route.fulfill({json:{customer:identity}});}
+        if(url.pathname==="/api/account/profile")return route.fulfill({status:identity?200:401,json:{customer:identity}});
         return route.fulfill({json:replies[url.pathname]||{}});
       }
       const file=url.pathname==="/"? "index.html":basename(url.pathname);
@@ -59,6 +66,49 @@ try {
     await page.locator("#waAccountRoot.open .wa-account-panel").waitFor();
     await page.locator("#waProfileForm").waitFor();
     const account=page.locator("#waAccountContent");
+    if(process.env.WA_GUEST_QA==="1"){
+      const fields={fullName:"QA Draft",email:"draft@example.test",phone:"03000000000",addressLine1:"Line One",addressLine2:"Line Two",city:"Test City",region:"Punjab",postalCode:"00000"};
+      const seed=async()=>{
+        await page.locator("#waCheckoutForm").evaluate((form,values)=>{
+          for(const [key,value] of Object.entries(values))form.elements.namedItem(key).value=value;
+        },fields);
+        await page.locator("#waCheckoutReceiptFile").setInputFiles({name:"qa.png",mimeType:"image/png",buffer:Buffer.from("synthetic")});
+      };
+      const empty=async()=>{
+        assert.ok(await page.locator("#waCheckoutForm").evaluate((form,names)=>names.every(name=>!form.elements.namedItem(name).value),Object.keys(fields)));
+        assert.equal(await page.locator("#waCheckoutReceiptFile").evaluate(input=>input.files.length),0);
+      };
+      await seed();
+      await page.locator("#waSignOut").click();
+      await page.locator("#waLoginForm").waitFor();
+      await empty();
+      await seed();
+      await page.locator("#waLoginForm [name=email]").fill("second@example.test");
+      await page.locator("#waLoginForm [name=password]").fill("synthetic-test-password");
+      await page.locator("#waLoginForm button[type=submit]").click();
+      await page.getByText(/Second QA Member/).first().waitFor();
+      await empty();
+      await fit("Checkout storefront");
+      await page.goto(origin+"/admin.html");
+      await page.getByText(owner.email,{exact:true}).waitFor();
+      await page.evaluate(()=>Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async value=>{window.qaCopied=value;}}}));
+      if(width<=720)await page.getByLabel("Workspace",{exact:true}).selectOption("orders");
+      else await page.locator('.side-nav [data-view="orders"]').click();
+      await page.getByRole("row").filter({hasText:order.order_number}).getByRole("button",{name:/Details/}).click();
+      const detail=page.locator("#orderDetail");
+      await detail.getByText("Guest order",{exact:true}).waitFor();
+      const rendered=await detail.innerText();
+      for(const value of [...Object.values(delivery),order.guest_email])assert.ok(rendered.includes(value),value);
+      for(const [label,value] of [["Copy phone number",delivery.phone],["Copy delivery address","123 Synthetic Street\nSuite 42\nTest City, Punjab, 00000\nPK"]]){
+        await detail.getByRole("button",{name:label,exact:true}).click();
+        assert.equal(await page.evaluate(()=>window.qaCopied),value);
+      }
+      await fit("Control Room order");
+      assert.deepEqual(errors,[]);
+      console.log(`Guest acceptance passed at ${width}px, ${process.env.WA_THEME||"light"}`);
+      await page.close();
+      continue;
+    }
     for(const [tab,expected] of [["orders","Your first order is waiting."],["addresses","Saved addresses."],["loyalty","No points transactions yet."],["returns","No delivered, paid orders are eligible right now."],["wishlist","Save a piece from its product options to keep it here."],["updates","Your order, return, and support updates will appear here."],["support","Start a ticket"]]){
       await page.locator('#waAccountTabs [data-tab="'+tab+'"]').click();
       await account.getByText(expected,{exact:true}).waitFor();
