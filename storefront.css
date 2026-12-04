@@ -327,3 +327,16 @@ html[data-theme="dark"] .site-footer .footer-brand-lockup .brand-name {
   #shop .product-card h3 { overflow-wrap: anywhere; }
   .dedicated-product .product-page-related ul { gap: .25rem .85rem; }
 }
+
+/* Shopping surfaces */
+.storefront-shop-button { border-radius: 0; min-height: 48px; }
+#mobileMenu a { min-height: 44px; align-content: center; }
+.bag-drawer .drawer-head { padding-block: clamp(1rem, 3vw, 1.75rem); border-bottom: 1px solid var(--line); }
+.bag-line { border-radius: 0; }
+#checkoutPreviewModal { border-radius: 0; }
+.wa-checkout-form label { line-height: 1.45; }
+.wa-checkout-error:not(:empty), .wa-checkout-result:not([hidden]) { border-inline-start: 3px solid currentColor; padding-inline-start: .85rem; overflow-wrap: anywhere; }
+[data-option-color], [data-option-size] { min-height: 44px; }
+@media (max-width: 520px) {
+  .wa-checkout-form :is(input:not([type="radio"]):not([type="checkbox"]),select,textarea) { font-size: 16px; }
+}
