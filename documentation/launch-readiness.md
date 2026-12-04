@@ -167,3 +167,8 @@ The guest browser job in [run 47336333443](https://github.com/myasimsk/waqaralan
 ### Hosted product media deletion
 
 With owner approval, Control Room removed only the non-primary Cream photo from the Synthetic Media Acceptance Tee draft. The hosted editor reported “Photo removed”, the photo list retained the Burgundy M primary, and the eight visible variant inventory rows matched their pre-deletion values. The edit form still showed the removed Cream assignment after deletion. Commit `49ab98a` removes the obsolete assignment without resetting pending variant edits. Deployment and CI verification of the fix remain open. Original file response and order history were not independently checked during this deletion. Mobile media editing, gallery gestures and public/private media isolation remain open for this acceptance pass.
+
+
+### Media follow-up
+
+After a hosted reload, the draft's Burgundy M primary loaded at 1000 × 1200 pixels, the Cream assignment was absent, and all eight variant rows were present. Control Room order WAT-20261129-307434CC68 still showed one Burgundy M item with SKU QA-MEDIA-ACCEPTANCE-TEE-1-M at PKR 1,450. No further hosted deletion or order mutation was performed. This reload confirms persisted removal; it does not establish the exact deployed frontend revision or reproduce the same-session fix. Fixture regression f267ccc covers touch removal, pending cost retention, removal of a pending assignment for the deleted fixture photo, and editor overflow at 390 px. See Backend checks run 47383132987 for execution results. Gallery gestures, the complete mobile photo workflow, and dedicated public/private media isolation acceptance remain open.
