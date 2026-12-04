@@ -173,6 +173,7 @@ function loadEditableProductFields(form,product){
     const thumb=document.createElement("img");
     thumb.src=API+"/admin/inventory/products/"+product.product_id+"/photos/"+photo.id;
     thumb.width=48;thumb.height=60;thumb.alt="";thumb.loading="lazy";
+    label.dataset.savedPhotoAssignment = photo.id;
     label.append(thumb,document.createTextNode(" Gallery for "+photo.alt_text));
     const select=document.createElement("select");
     const original=photo.variant_id?"v:"+photo.variant_id:photo.colour?"c:"+photo.colour:"";
@@ -187,7 +188,7 @@ function loadEditableProductFields(form,product){
     }
     refresh();
     select.onfocus=refresh;
-    scopes.push(()=>select.value===original?[]:[{id:photo.id,expectedColour:photo.colour,expectedVariant:photo.variant_id,
+    scopes.push(()=>!label.isConnected||select.value===original?[]:[{id:photo.id,expectedColour:photo.colour,expectedVariant:photo.variant_id,
       colour:select.value.startsWith("c:")?select.value.slice(2):null,variantId:select.value.startsWith("v:")?select.value.slice(2):null}]);
     label.append(select);
     list.append(label);
@@ -926,6 +927,7 @@ function showProductPhotos(productId) {
     button.disabled=true;
     try{
       await api("/admin/inventory/products/"+encodeURIComponent(productId)+"/photos/"+encodeURIComponent(button.dataset.removePhoto),{method:"DELETE"});
+      $("#editProductVariants").querySelector(`[data-saved-photo-assignment="${CSS.escape(button.dataset.removePhoto)}"]`)?.remove();
       await loadInventory();
       if(photoForm.dataset.productId===productId&&!photoForm.hidden){
         showProductPhotos(productId);
