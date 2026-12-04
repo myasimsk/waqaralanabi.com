@@ -108,12 +108,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --prefix "$RUNNER_TEMP/wa-driver" --no-audit --no-fund playwright-core@1.56.1
+      - run: npm install --prefix "$RUNNER_TEMP/wa-driver" --no-audit --no-fund playwright-core@1.56.1 axe-core@4.10.3
       - name: Run focused guest checks in light and dark modes
         run: |
           export WA_PLAYWRIGHT_MODULE="$RUNNER_TEMP/wa-driver/node_modules/playwright-core/index.mjs"
           export CHROMIUM_EXECUTABLE_PATH="$(command -v google-chrome)"
           export WA_GUEST_QA=1 WA_CHECK_FOCUS=1
+          export WA_AXE_PATH="$RUNNER_TEMP/wa-driver/node_modules/axe-core/axe.min.js"
           WA_PERF_BASELINE=1 WA_THEME=light node qa/responsive-workspace.mjs
           WA_THEME=dark node qa/responsive-workspace.mjs
           node qa/gallery-regression.mjs
