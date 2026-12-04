@@ -27,7 +27,15 @@
   let accountOpener=null;
   const panel=$(".wa-account-panel",root), content=$("#waAccountContent",root), tabs=$("#waAccountTabs",root);
   function feedback(message,kind="") { const el=$("#waAccountFeedback",content); if(el){el.textContent=message;el.className="wa-account-feedback"+(kind?" "+kind:"");} }
+  let checkoutCustomer = null;
+  function syncCheckoutCustomer(customer) {
+    const identity = customer?.email?.trim().toLowerCase() ?? null;
+    if (identity === checkoutCustomer) return;
+    checkoutCustomer = identity;
+    window.dispatchEvent(new Event("wa:checkout-identity-changed"));
+  }
   function authScreen(mode="login",message="") {
+    syncCheckoutCustomer(null);
     state.customer=null; $("#waAccountNotice",root).textContent="YOUR WA ACCOUNT · SECURE CUSTOMER ACCESS"; tabs.hidden=true; $("#waSignOut",root).hidden=true;
     $("#waAccountTitle",root).textContent="Your WA Account";
     const login=mode==="login";
@@ -81,6 +89,7 @@
     const [profile,orders,addresses,loyalty]=await Promise.all([
       knownProfile||api("/account/profile"),api("/account/orders?limit=50&offset=0"),api("/account/addresses"),api("/account/loyalty")
     ]);
+    syncCheckoutCustomer(profile.customer);
     state.customer=profile.customer;state.orders=orders.orders||[];state.addresses=addresses.addresses||[];state.loyalty=loyalty.loyalty;
     renderAccount();
   }
