@@ -333,3 +333,18 @@ html[data-theme="dark"] .wa-account-loyalty{background:linear-gradient(135deg,rg
 .wa-order-help:hover{text-decoration:underline;text-underline-offset:4px}
 @media(max-width:520px){.wa-order-progress{gap:3px}.wa-order-progress li{font-size:8px;letter-spacing:.02em}.wa-order-progress:before{right:5px}.wa-order-progress li span:last-child{max-width:65px}}
 @media(prefers-reduced-motion:reduce){.wa-order-progress *{transition:none!important}}
+
+/* WA Circle editorial hierarchy */
+.wa-account-head { background: #641a32; }
+.wa-account-head:after, .wa-account-content h3:after { animation: none; }
+.wa-account-content { animation-duration: .22s; }
+.wa-account-content h3 { letter-spacing: -.045em; line-height: 1.15; }
+.wa-account-tabs button { min-height: 44px; letter-spacing: .045em; }
+.wa-account-panel :is(a,button,input,select,textarea):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.wa-account-order, .wa-address-card { border-radius: 0; overflow-wrap: anywhere; }
+.wa-order-help { font-size: 11px; }
+@media (max-width: 520px) {
+  .wa-account-content h3 { font-size: clamp(1.4rem, 7vw, 1.8rem); }
+  .wa-order-progress li { font-size: 9px; }
+  .wa-account-form :is(input,select,textarea) { font-size: 16px; }
+}
