@@ -93,7 +93,11 @@ try {
         path:join(visualDir,[visualMode,process.env.WA_THEME||"light",width,view].join("-")+".png"),animations:"disabled",
       });
     };
-    await capture("storefront");
+    if(visualMode&&[390,1440].includes(width)){
+      await page.locator("#shop").scrollIntoViewIfNeeded();
+      await capture("storefront");
+      await page.evaluate(()=>window.scrollTo(0,0));
+    }
     await page.locator(".wa-account-trigger:visible,.wa-mobile-account:visible").first().click();
     await page.locator("#waAccountRoot.open .wa-account-panel").waitFor();
     await page.locator("#waProfileForm").waitFor();
@@ -105,7 +109,7 @@ try {
       await page.locator("#adminTheme").waitFor();
       if(width<=720)await page.getByLabel("Workspace",{exact:true}).selectOption("inventory");
       else await page.locator('.side-nav [data-view="inventory"]').click();
-      await page.getByText("QA Premium Tee",{exact:true}).first().waitFor();
+      await page.getByRole("button",{name:"Edit product",exact:true}).waitFor();
       await fit("Control Room inventory");
       await capture("control-room");
       assert.deepEqual(errors,[],`Runtime errors at ${width}px`);
