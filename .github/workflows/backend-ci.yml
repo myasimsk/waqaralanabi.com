@@ -8,6 +8,7 @@ on:
     paths:
       - "backend/**"
       - "qa/refund-bank-ui.py"
+      - "qa/responsive-workspace.mjs"
       - "script.js"
       - "account.js"
       - "admin.js"
@@ -19,6 +20,7 @@ on:
     paths:
       - "backend/**"
       - "qa/refund-bank-ui.py"
+      - "qa/responsive-workspace.mjs"
       - "script.js"
       - "account.js"
       - "admin.js"
@@ -93,3 +95,20 @@ jobs:
         run: npm run typecheck
       - name: Build backend
         run: npm run build
+
+  guest-browser:
+    name: Guest checkout browser checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix "$RUNNER_TEMP/wa-driver" --no-audit --no-fund playwright-core@1.56.1
+      - name: Run focused guest checks in light and dark modes
+        run: |
+          export WA_PLAYWRIGHT_MODULE="$RUNNER_TEMP/wa-driver/node_modules/playwright-core/index.mjs"
+          export CHROMIUM_EXECUTABLE_PATH="$(command -v google-chrome)"
+          export WA_GUEST_QA=1
+          WA_THEME=light node qa/responsive-workspace.mjs
+          WA_THEME=dark node qa/responsive-workspace.mjs
