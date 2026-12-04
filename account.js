@@ -504,7 +504,7 @@
   async function open() {
     showPanel();
     try{
-      const [config,profile]=await Promise.allSettled([typeof requestCheckoutConfig==="function"?requestCheckoutConfig():api("/checkout/config"),api("/account/profile")]);
+      const [config,profile]=await Promise.allSettled([typeof window.WARequestCheckoutConfig==="function"?window.WARequestCheckoutConfig():api("/checkout/config"),api("/account/profile")]);
       if(config.status==="fulfilled")previewEnabled=Boolean(config.value.previewOrdersEnabled);
       if(profile.status==="rejected")throw profile.reason;
       await loadAccount(profile.value);
