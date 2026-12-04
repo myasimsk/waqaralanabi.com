@@ -79,7 +79,7 @@ test("real checkout HTTP routes reserve stock, enforce idempotency, accept bank 
       fullName: "Checkout Integration Test",
       phone: "03000000000",
       addressLine1: "123 Integration Test Street",
-      addressLine2: "",
+      addressLine2: "Synthetic Suite 42",
       city: "Test City",
       region: "Test Region",
       postalCode: "00000",
@@ -100,6 +100,24 @@ test("real checkout HTTP routes reserve stock, enforce idempotency, accept bank 
     const codOrder = codResponse.json();
     assert.equal(codOrder.order.status, "confirmed");
     assert.equal(codOrder.order.paymentStatus, "pending");
+    const savedOrder = await db.query(
+      "SELECT guest_email, customer_id, shipping_address_snapshot FROM orders WHERE order_number=$1",
+      [codOrder.order.orderNumber],
+    );
+    assert.deepEqual(savedOrder.rows[0], {
+      guest_email: codBody.email,
+      customer_id: null,
+      shipping_address_snapshot: {
+        recipientName: codBody.fullName,
+        phone: codBody.phone,
+        addressLine1: codBody.addressLine1,
+        addressLine2: codBody.addressLine2,
+        city: codBody.city,
+        region: codBody.region,
+        postalCode: codBody.postalCode,
+        countryCode: codBody.countryCode,
+      },
+    });
 
     const codRetry = await app.inject({
       method: "POST",
