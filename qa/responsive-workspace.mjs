@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { basename } from "node:path";
+import { mkdir, readFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { execFileSync } from "node:child_process";
 
 const engines=await import(process.env.WA_PLAYWRIGHT_MODULE || "playwright-core");
 const engine=process.env.WA_BROWSER||"chromium";
@@ -30,8 +31,12 @@ const replies={
   "/api/admin/finance":{summary:{paid:"10000",known_item_cost:"3000",cash_after_known_costs:"6500",units_without_cost:"1"},expenses:[{id:"test-expense",expense_date:"2026-11-29",category:"shipping",description:"Synthetic courier expense",amount_minor:"500"}]},
   "/api/admin/staff":{staff:[{...owner,is_active:true}]},
 };
+const visualMode=process.env.WA_VISUAL_MODE;
+const visualDir=process.env.WA_VISUAL_DIR;
+const baselineStyles=visualMode==="before"?Object.fromEntries(["storefront.css","account.css","admin.css"].map(file=>[file,execFileSync("git",["show","b6705e09176c456a91f784ba60105bb36ccd44e0:"+file])])):{};
+if(visualMode)await mkdir(visualDir,{recursive:true});
 try {
-  for(const width of (process.env.WA_GUEST_QA==="1"?[390,1440]:process.env.WA_REPRESENTATIVE==="1"?[320,768,1440]:[320,375,390,430,768,1024,1280,1440,1920])){
+  for(const width of (visualMode?[320,390,768,1024,1440,1920]:process.env.WA_GUEST_QA==="1"?[390,1440]:process.env.WA_REPRESENTATIVE==="1"?[320,768,1440]:[320,375,390,430,768,1024,1280,1440,1920])){
     const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<=1024,isMobile:engine!=="firefox" && width<=430,reducedMotion:"reduce"});
     let identity=customer;
     let savedPhotos=[
@@ -71,7 +76,7 @@ try {
       const file=url.pathname==="/"? "index.html":basename(url.pathname);
       try{
         return await route.fulfill({contentType:mediaTypes[file.split(".").at(-1)]||"application/octet-stream",
-          body:await readFile(new URL("../"+file,import.meta.url))});
+          body:baselineStyles[file]??await readFile(new URL("../"+file,import.meta.url))});
       }catch{return route.abort();}
     });
     const fit=async label=>{
@@ -83,10 +88,31 @@ try {
     await page.addInitScript(theme=>localStorage.setItem("wa-theme",theme),process.env.WA_THEME||"light");
     await page.goto(origin+"/?store=pk");
     await fit("Storefront");
+    const capture=async view=>{
+      if(visualMode&&[390,1440].includes(width))await page.screenshot({
+        path:join(visualDir,[visualMode,process.env.WA_THEME||"light",width,view].join("-")+".png"),animations:"disabled",
+      });
+    };
+    await capture("storefront");
     await page.locator(".wa-account-trigger:visible,.wa-mobile-account:visible").first().click();
     await page.locator("#waAccountRoot.open .wa-account-panel").waitFor();
     await page.locator("#waProfileForm").waitFor();
     const account=page.locator("#waAccountContent");
+    if(visualMode){
+      await fit("WA Circle profile");
+      await capture("circle");
+      await page.goto(origin+"/admin.html");
+      await page.locator("#adminTheme").waitFor();
+      if(width<=720)await page.getByLabel("Workspace",{exact:true}).selectOption("inventory");
+      else await page.locator('.side-nav [data-view="inventory"]').click();
+      await page.getByText("QA Premium Tee",{exact:true}).first().waitFor();
+      await fit("Control Room inventory");
+      await capture("control-room");
+      assert.deepEqual(errors,[],`Runtime errors at ${width}px`);
+      console.log(`${visualMode} ${process.env.WA_THEME} ${width}px storefront, WA Circle, Control Room passed`);
+      await page.close();
+      continue;
+    }
     if(process.env.WA_GUEST_QA==="1"){
       const fields={fullName:"QA Draft",email:"draft@example.test",phone:"03000000000",addressLine1:"Line One",addressLine2:"Line Two",city:"Test City",region:"Punjab",postalCode:"00000"};
       const seed=async()=>{
