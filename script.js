@@ -90,7 +90,7 @@ function renderProducts(){
  $("#productTotal").textContent=list.length+(list.length===1?" piece":" pieces");
  $("#productGrid").innerHTML=list.map((p,index)=>`<article class="product-card" style="--card-index:${index}">
   <div class="product-image-wrap">
-   <img class="product-image" src="${escapeTestHtml(productPhotoUrl(p.image,"card"))}" alt="${escapeTestHtml(p.imageAlt?.[p.image]||p.name+' — campaign reference')}" loading="lazy">
+   <img class="product-image" src="${escapeTestHtml(productPhotoUrl(p.image,"card"))}" alt="${escapeTestHtml(p.imageAlt?.[p.image]||p.name+' — campaign reference')}" loading="lazy" decoding="async">
    <button class="quick-add" type="button" data-add="${escapeTestHtml(p.id)}" aria-label="View ${escapeTestHtml(p.name)} details">Choose options <span aria-hidden="true">↗</span></button>
   </div>
   <div class="product-meta">
@@ -384,7 +384,16 @@ $("#productOptionsContent").addEventListener("click",e=>{
   closeProductOptions();saveBag();toast(p.name+" added to your bag");openBag();
  }
 });
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!photoDialog.open){closeCheckoutPreview();closeProductOptions();closeBag()}});
+document.addEventListener("keydown",e=>{
+ if(e.key!=="Escape"||photoDialog.open||$("#waAccountRoot")?.classList.contains("open"))return;
+ if($("#checkoutPreviewModal").classList.contains("open"))closeCheckoutPreview();
+ else if($("#productOptionsModal").classList.contains("open")&&!productPageSlug)closeProductOptions();
+ else if($("#bagDrawer").classList.contains("open"))closeBag();
+ else if($("#mobileMenu").classList.contains("open")){
+  setMobileMenu(false);
+  $("#menuToggle").focus({preventScroll:true});
+ }
+});
 function renderBag(){const count=bag.reduce((n,x)=>n+x.qty,0);const subtotal=bag.reduce((n,x)=>n+variantPrice(products.find(p=>String(p.id)===String(x.id)),x.color,x.size)*x.qty,0);$("#bagCount").textContent=count;$("#drawerCount").textContent="("+count+")";$("#subtotal").textContent=money(subtotal);const checkout=$("#checkoutButton");if(checkout)checkout.disabled=count===0;$("#bagItems").innerHTML=bag.length?bag.map((x,i)=>{const p=products.find(p=>String(p.id)===String(x.id));if(!p)return '';return `<div class="bag-line">${productGallery(p,x.color,x.size)[0]?'<img src="'+escapeTestHtml(productPhotoUrl(productGallery(p,x.color,x.size)[0],"thumb"))+'" alt="">':'<span class="bag-photo-missing" aria-hidden="true"></span>'}<div><h3>${escapeTestHtml(p.name)}</h3><p>${escapeTestHtml(x.color)} · Size ${escapeTestHtml(x.size)}</p><p>${money(variantPrice(p,x.color,x.size))}</p><div class="qty-controls"><button data-qty="${i}" data-delta="-1" aria-label="Decrease quantity">−</button><span>${x.qty}</span><button data-qty="${i}" data-delta="1" ${x.qty>=10?"disabled":""} aria-label="Increase quantity">+</button></div></div><button class="remove-item" data-remove="${i}" aria-label="Remove item">×</button></div>`}).join(""):'<div class="empty-bag">Your bag is waiting for something special.</div>';$$("[data-qty]").forEach(b=>b.onclick=()=>{const i=+b.dataset.qty;bag[i].qty+=+b.dataset.delta;if(bag[i].qty<1)bag.splice(i,1);saveBag()});$$("[data-remove]").forEach(b=>b.onclick=()=>{bag.splice(+b.dataset.remove,1);saveBag()})}
 /* Customer checkout: server-authoritative prices and stock; PKR / Pakistan only. */
 let previewCheckoutAttempt=null;
@@ -471,13 +480,16 @@ async function openCheckoutPreview(){
  $("#checkoutPreviewModal").classList.add("open");
  $("#checkoutPreviewBackdrop").classList.add("open");
  $("#checkoutPreviewModal").setAttribute("aria-hidden","false");
+ $("#checkoutPreviewClose").focus({preventScroll:true});
  void refreshCheckoutCredit();
 }
 function closeCheckoutPreview(){
+ const wasOpen=$("#checkoutPreviewModal").classList.contains("open");
  checkoutCreditRequest++;
  $("#checkoutPreviewModal").classList.remove("open");
  $("#checkoutPreviewBackdrop").classList.remove("open");
  $("#checkoutPreviewModal").setAttribute("aria-hidden","true");
+ if(wasOpen&&$("#bagDrawer").classList.contains("open"))$("#checkoutButton").focus({preventScroll:true});
  applyPendingCatalogue();
 }
 function checkoutVariantItems(){
