@@ -9,6 +9,7 @@ on:
       - "backend/**"
       - "qa/refund-bank-ui.py"
       - "qa/responsive-workspace.mjs"
+      - "qa/gallery-regression.mjs"
       - "script.js"
       - "account.js"
       - "admin.js"
@@ -21,6 +22,7 @@ on:
       - "backend/**"
       - "qa/refund-bank-ui.py"
       - "qa/responsive-workspace.mjs"
+      - "qa/gallery-regression.mjs"
       - "script.js"
       - "account.js"
       - "admin.js"
@@ -112,3 +114,4 @@ jobs:
           export WA_GUEST_QA=1
           WA_THEME=light node qa/responsive-workspace.mjs
           WA_THEME=dark node qa/responsive-workspace.mjs
+          node qa/gallery-regression.mjs
