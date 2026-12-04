@@ -285,3 +285,20 @@ Checkout now focuses its close control and Escape dismisses one shopping layer, 
 Three consecutive hosted GETs per route returned HTTP 200. Median time to first byte from the workspace was 4.738 s storefront HTML (24,677 bytes), 4.200 s Control Room HTML (32,645 bytes), 4.772 s readiness (41 bytes), and 6.227 s catalogue (17,405 bytes). These measurements include the workspace network path. Static HTML showed substantial variation too. The samples did not establish a Render cold start or measure authenticated Circle/Control Room rendering. The hosted browser's read-only scope did not expose Navigation or Resource Timing, and the sampled public catalogue listed no uploaded product photos for a real WebP transfer or revalidation comparison. Fixture WebP and cache evidence remains applicable. No field or speed-improvement claim is made.
 
 Representative source colour-pair ratios: WA Circle heading eyebrow 7.19:1, Control Room muted text on light paper 5.40:1 and on dark paper 9.08:1. This is a limited sample without a screen-reader or full WCAG conformance audit. Back-to-top now uses instant scrolling when reduced motion is requested. Actions 47398717297 passed all four jobs, including gallery regressions on Chromium, Firefox and Linux WebKit at 390 and 1440 CSS px. The mobile scenario dispatches synthetic touch events for swipe, pinch and double-tap and checks gallery initial focus and image alt. Physical iOS Safari and Android gesture behaviour, screen-reader announcements and controlled idle/warm profiling remain for hosted acceptance.
+
+
+### Prompt 16 targeted accessibility and request regression
+
+[Backend checks 47402015272](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47402015272) passed all four jobs at `a5ee821`. The Chromium log confirms that storefront startup and WA Circle opened against one overlapping checkout-configuration request per theme. The 390 px axe audit ran against the storefront, Circle profile, checkout dialog and Control Room order detail in both themes. It reported one confirmed light-mode newsletter placeholder contrast violation. The fix gives the email field an explicit cream background and dark text and adds a visible focus outline. The audit now fails on confirmed violations. The checkout fixture also checks focus and a native validation message on the first invalid field and verifies that the simulated payment error is rendered in the native alert live region.
+
+A read-only hosted sample returned HTTP 200 for all nine GETs. TTFB in seconds, first request / immediate follow-ups on the same curl connection:
+
+| Route | First | Follow-ups |
+| --- | ---: | ---: |
+| Cloudflare storefront HTML | 3.538 | 0.096 / 0.068 |
+| Cloudflare-proxied readiness | 4.058 | 0.095 / 0.094 |
+| Direct Render readiness | 3.083 | 0.094 / 0.085 |
+
+Static HTML and API routes all showed a large first-request gap. Connection reuse and the workspace network path are part of this comparison. Render sleep state was unobserved, so this cannot isolate provider cold starts or establish a before/after speed improvement. The earlier interrupted sample medians were 3.98 s for HTML, 3.77 s for proxied readiness and 7.46 s for direct readiness. The catalogue lacked uploaded product photos during prior hosted sampling. Existing isolated PostgreSQL HTTP checks in [47385273817](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47385273817) retain evidence for original and WebP delivery and public/private boundaries. Hosted transfer and cache revalidation for actual product media remain open.
+
+Axe flagged additional storefront and Circle contrast targets for manual review, including image-backed text. Browser assertions verify accessibility semantics and native validation behavior. Screen-reader announcements, physical devices, exact Cloudflare and Render revisions, authenticated hosted checks, provider-specific profiling and field Core Web Vitals remain open.

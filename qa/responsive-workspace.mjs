@@ -156,6 +156,7 @@ try {
         return {violations:summarize(violations),manual:summarize(incomplete)};
       },selector);
       console.log("WA axe "+(process.env.WA_THEME||"light")+" "+surface+" "+JSON.stringify(findings));
+      assert.deepEqual(findings.violations,[],surface+" has accessibility violations");
     };
     await fit("Storefront");
     await audit("storefront");
@@ -202,7 +203,8 @@ try {
       const submit=page.locator("#waPlaceOrder");
       await submit.click();
       assert.equal(checkoutRequests,0);
-      assert.ok(await form.locator(":invalid").count());
+      const firstInvalid = form.locator("input:invalid,select:invalid,textarea:invalid").first();
+      assert.ok(await firstInvalid.evaluate(field => field === document.activeElement && field.validationMessage.length > 0));
       await capture("checkout-validation");
       for(const [name,value] of Object.entries({fullName:"QA Guest",email:"guest@example.test",phone:"03000000000",addressLine1:"123 Synthetic Street",city:"Lahore"})){
         await form.locator('[name="'+name+'"]').fill(value);
@@ -213,7 +215,9 @@ try {
       assert.ok(await submit.isDisabled());
       await capture("checkout-processing");
       releaseCheckout();
-      await page.getByText("Simulated payment could not be recorded. Please try again.",{exact:true}).waitFor();
+      const paymentAlert = form.getByRole("alert");
+      await paymentAlert.filter({hasText:"Simulated payment could not be recorded. Please try again."}).waitFor();
+      assert.equal(await paymentAlert.getAttribute("aria-live"),null);
       await capture("checkout-payment-error");
       await submit.click();
       await page.locator("#waCheckoutResult").getByText("WAT-QA-CONFIRMATION",{exact:true}).waitFor();

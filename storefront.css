@@ -347,4 +347,10 @@ html[data-theme="dark"] .site-footer .footer-brand-lockup .brand-name {
 #checkoutPreviewModal .wa-payment-disabled :is(strong,small,b) { color: var(--ink); }
 #checkoutPreviewModal #waPlaceOrder { background: #741f2b; color: #fffaf5; }
 html:not([data-theme="dark"]) .mobile-app-nav .app-nav-item { color: #532337; }
-html:not([data-theme="dark"]) .newsletter input::placeholder { color: #fffaf5; opacity: 1; }
+html:not([data-theme="dark"]) .newsletter input[type="email"] {
+  background: #fffaf5;
+  color: #332428 !important;
+  padding-inline: 10px;
+}
+html:not([data-theme="dark"]) .newsletter input[type="email"]::placeholder { color: #69564e; opacity: 1; }
+.newsletter input[type="email"]:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
