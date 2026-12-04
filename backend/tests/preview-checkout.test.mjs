@@ -518,6 +518,12 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const photoUrl="/admin/returns/"+request.requestId+"/photos/"+uploaded.photos[0].id;
       assert.equal((await app.inject(photoUrl)).statusCode,401);
       assert.equal((await app.inject({remoteAddress:"192.0.2.23",url:photoUrl,cookies:secondCookies})).statusCode,401);
+      for (const cookies of [{}, secondCookies]) {
+        const publicReturnPhoto = await app.inject({
+          url: "/catalog/photos/" + uploaded.photos[0].id, cookies, remoteAddress: "192.0.2.92",
+        });
+        assert.equal(publicReturnPhoto.statusCode, 404);
+      }
       const imageResponse=await app.inject({url:photoUrl,cookies:adminCookies});
       assert.equal(imageResponse.statusCode,200);
       assert.equal(imageResponse.rawPayload.toString("base64"),image);
@@ -577,6 +583,13 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(tamperResult.statusCode,503);
       assert.ok(!tamperResult.body.includes(bankData.account));
       await db.query("UPDATE refund_bank_details SET ciphertext=$2 WHERE request_id=$1",[refund.requestId,encrypted]);
+      for (const cookies of [{}, secondCookies]) {
+        const privateReveal = await app.inject({
+          method: "POST", url: bankPath.replace("/account/", "/admin/"), cookies, remoteAddress: "192.0.2.93",
+        });
+        assert.equal(privateReveal.statusCode, 401);
+        assert.ok(!privateReveal.body.includes(bankData.account));
+      }
       const viewed=await revealBank();
       assert.equal(viewed.statusCode,200,viewed.body);
       assert.equal(viewed.json().account,bankData.account);
