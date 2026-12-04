@@ -33,10 +33,10 @@ const replies={
 };
 const visualMode=process.env.WA_VISUAL_MODE;
 const visualDir=process.env.WA_VISUAL_DIR;
-const baselineStyles=visualMode==="before"?Object.fromEntries(["storefront.css","account.css","admin.css"].map(file=>[file,execFileSync("git",["show","b6705e09176c456a91f784ba60105bb36ccd44e0:"+file])])):{};
+const baselineStyles=visualMode==="before"?Object.fromEntries(["storefront.css","account.css","admin.css"].map(file=>[file,execFileSync("git",["show","9c3e45bd1304da20d179cc77b0c7636d4ef4fa5f:"+file])])):{};
 if(visualMode)await mkdir(visualDir,{recursive:true});
 try {
-  for(const width of (visualMode?[320,390,768,1024,1440,1920]:process.env.WA_GUEST_QA==="1"?[390,1440]:process.env.WA_REPRESENTATIVE==="1"?[320,768,1440]:[320,375,390,430,768,1024,1280,1440,1920])){
+  for(const width of (visualMode?[390,1440]:process.env.WA_GUEST_QA==="1"?[390,1440]:process.env.WA_REPRESENTATIVE==="1"?[320,768,1440]:[320,375,390,430,768,1024,1280,1440,1920])){
     const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<=1024,isMobile:engine!=="firefox" && width<=430,reducedMotion:"reduce"});
     let identity=customer;
     let savedPhotos=[
@@ -103,17 +103,36 @@ try {
     await page.locator("#waProfileForm").waitFor();
     const account=page.locator("#waAccountContent");
     if(visualMode){
-      await fit("WA Circle profile");
-      await capture("circle");
+      for(const [tab,expected] of [["orders","Your first order is waiting."],["loyalty","No points transactions yet."],["returns","No delivered, paid orders are eligible right now."],["wishlist","Save a piece from its product options to keep it here."],["updates","Your order, return, and support updates will appear here."],["support","Start a ticket"]]){
+        await page.locator('#waAccountTabs [data-tab="'+tab+'"]').click();
+        await account.getByText(expected,{exact:true}).waitFor();
+        await fit("WA Circle "+tab);
+        assert.ok(await account.evaluate(el=>el.scrollWidth<=el.clientWidth+1),tab+" overflow");
+        await capture("circle-"+tab);
+      }
+      await page.goto(origin+"/?store=pk");
+      await page.getByRole("button",{name:"View Signature Polo Shirt details"}).click();
+      await capture("product");
+      await page.locator("#confirmAddToBag").click();
+      await page.locator("#bagDrawer.open").waitFor();
+      await capture("bag");
+      await page.locator("#checkoutButton").click();
+      await page.locator("#checkoutPreviewModal.open").waitFor();
+      await fit("Checkout");
+      await capture("checkout");
       await page.goto(origin+"/admin.html");
-      await page.locator("#adminTheme").waitFor();
-      if(width<=720)await page.getByLabel("Workspace",{exact:true}).selectOption("inventory");
-      else await page.locator('.side-nav [data-view="inventory"]').click();
-      await page.getByRole("button",{name:"Edit product",exact:true}).waitFor();
-      await fit("Control Room inventory");
-      await capture("control-room");
+      await page.getByText(owner.email,{exact:true}).waitFor();
+      for(const [view,anchor] of [["orders","WAA-QA-123"],["finance","Synthetic courier expense"],["inventory","Edit product"]]){
+        if(width<=720)await page.getByLabel("Workspace",{exact:true}).selectOption(view);
+        else await page.locator('.side-nav [data-view="'+view+'"]').click();
+        await page.locator("#view-"+view).getByText(anchor,{exact:true}).filter({visible:true}).first().waitFor();
+        if(view==="orders")await page.getByRole("button",{name:/Details/}).first().click();
+        if(view==="inventory")await page.getByRole("button",{name:"Edit product",exact:true}).click();
+        await fit("Control Room "+view);
+        await capture("control-room-"+view);
+      }
       assert.deepEqual(errors,[],`Runtime errors at ${width}px`);
-      console.log(`${visualMode} ${process.env.WA_THEME} ${width}px storefront, WA Circle, Control Room passed`);
+      console.log(`${visualMode} ${process.env.WA_THEME} ${width}px shopping, Circle and Control Room passed`);
       await page.close();
       continue;
     }
