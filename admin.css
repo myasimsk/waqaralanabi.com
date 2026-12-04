@@ -104,3 +104,12 @@ html[data-theme=dark] :is(.login-card h1 em,#adminRole){color:#efb8c9}
   #uploadedProductPhotos [data-photo-row] { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; overflow-wrap: anywhere; }
   #editProductVariants label { overflow-wrap: anywhere; }
 }
+
+/* Operational records and financial reading */
+#orderDetail { overflow-wrap: anywhere; }
+.admin-shell :is(.metric-card strong,td input[type="number"]) { font-variant-numeric: tabular-nums; }
+.admin-shell :is(.toolbar,.form-grid,fieldset) { min-width: 0; }
+@media (max-width:720px) {
+  #orderDetail button, .admin-shell .toolbar :is(button,input,select) { min-height: 44px; }
+  .admin-shell .toolbar { flex-wrap: wrap; }
+}
