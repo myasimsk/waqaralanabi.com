@@ -119,3 +119,5 @@ Isolated PostgreSQL and Chrome acceptance passed at implementation commit `d80c2
 ### Hosted historical refund verification
 
 On preview backend `8bacfd4`, WA Circle Orders and WA Control Room order details both show PKR 6,500 recorded for WAT-20261203-48D8E98A44. The 1–4 December Finance CSV reports 650000 minor units refunded in simulated mode as a period total. The check created no settlement. The runtime bank encryption key, synthetic bank refund walkthrough, and exact Pages revision remain open. Render Shell is unavailable on the free plan.
+
+Hosted follow-up: the signed-in synthetic account had no eligible delivered, paid orders for a new return. Updates showed the historical delivery notification. Returning to Orders displayed the existing recorded refund without a page reload. A newly changed order was not exercised. A fresh synthetic delivered order and authorised monetary claim are needed to exercise bank submission, runtime key validation and settlement. The encryption configuration was not changed and the encrypted-row count was not verified.
