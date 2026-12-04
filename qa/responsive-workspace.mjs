@@ -126,7 +126,7 @@ try {
       console.log(`Guest acceptance passed at ${width}px, ${process.env.WA_THEME||"light"}`);
       if(width===390){
         await page.getByRole("button",{name:"Close ×",exact:true}).click();
-        await page.getByRole("button",{name:/Inventory/}).click();
+        await page.getByLabel("Workspace",{exact:true}).selectOption("inventory");
         await page.getByRole("button",{name:"Edit product",exact:true}).click();
         await page.locator("#editProductVariants summary").click();
         await page.locator("#editProductVariants").getByLabel("Unit cost (PKR)").fill("1500.50");
