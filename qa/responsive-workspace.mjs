@@ -34,6 +34,10 @@ try {
   for(const width of (process.env.WA_GUEST_QA==="1"?[390,1440]:process.env.WA_REPRESENTATIVE==="1"?[320,768,1440]:[320,375,390,430,768,1024,1280,1440,1920])){
     const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<=1024,isMobile:engine!=="firefox" && width<=430,reducedMotion:"reduce"});
     let identity=customer;
+    let savedPhotos=[
+      {id:"qa-primary",alt_text:"Synthetic Burgundy primary",colour:"Burgundy",variant_id:"qa-variant"},
+      {id:"qa-secondary",alt_text:"Synthetic Cream secondary",colour:"Cream",variant_id:null},
+    ];
     const errors=[];
     page.setDefaultTimeout(8000);
     page.on("pageerror",error=>errors.push(error.message));
@@ -45,6 +49,13 @@ try {
         if(url.pathname==="/api/auth/logout"){identity=null;return route.fulfill({json:{}});}
         if(url.pathname==="/api/auth/login"){identity={fullName:"Second QA Member",email:"second@example.test"};return route.fulfill({json:{customer:identity}});}
         if(url.pathname==="/api/account/profile")return route.fulfill({status:identity?200:401,json:{customer:identity}});
+        if(url.pathname==="/api/admin/inventory"){
+          return route.fulfill({json:{inventory:replies[url.pathname].inventory.map(row=>({...row,uploaded_photos:savedPhotos}))}});
+        }
+        if(route.request().method()==="DELETE"&&url.pathname==="/api/admin/inventory/products/qa-product/photos/qa-secondary"){
+          savedPhotos=savedPhotos.filter(photo=>photo.id!=="qa-secondary");
+          return route.fulfill({json:{}});
+        }
         return route.fulfill({json:replies[url.pathname]||{}});
       }
       const file=url.pathname==="/"? "index.html":basename(url.pathname);
@@ -141,6 +152,19 @@ try {
         const changes=await page.locator("#editProductForm").evaluate(form=>form.readVariantChanges());
         assert.equal(changes.variants[0].costMinor,150050);
         await fit("Bulk variant editor");
+        if(width===390){
+          await page.getByLabel("Gallery for Synthetic Cream secondary").selectOption("v:qa-variant");
+          page.once("dialog",dialog=>dialog.accept());
+          await page.locator('[data-remove-photo="qa-secondary"]').tap();
+          await page.getByText("Photo removed.",{exact:true}).waitFor();
+          assert.equal(await page.getByLabel("Gallery for Synthetic Cream secondary").count(),0);
+          assert.equal(await page.getByLabel("Gallery for Synthetic Burgundy primary").count(),1);
+          const pending=await page.locator("#editProductForm").evaluate(form=>form.readVariantChanges());
+          assert.equal(pending.variants[0].costMinor,150050);
+          assert.deepEqual(pending.assignments,[]);
+          await fit("Mobile media editor after fixture deletion");
+          console.log("390px media deletion preserved pending variant cost in "+(process.env.WA_THEME||"light"));
+        }
       }
     }
     await page.getByRole("button",{name:/Sign out/}).click();
