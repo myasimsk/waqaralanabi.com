@@ -348,3 +348,13 @@ html[data-theme="dark"] .wa-account-loyalty{background:linear-gradient(135deg,rg
   .wa-order-progress li { font-size: 9px; }
   .wa-account-form :is(input,select,textarea) { font-size: 16px; }
 }
+
+/* Membership, service and account records */
+.wa-account-loyalty { border-radius: 0; border-inline-start: 3px solid var(--wine); }
+.wa-account-loyalty-grid > div { border-radius: 0; }
+.wa-account-loyalty strong { font-variant-numeric: tabular-nums; }
+.wa-account-empty { border-radius: 0; line-height: 1.6; }
+.wa-account-content :is(.wa-ticket-message,.wa-wishlist-product) { overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .wa-account-tabs button { border-radius: 0; font-size: 10px; line-height: 1.2; white-space: normal; }
+}
