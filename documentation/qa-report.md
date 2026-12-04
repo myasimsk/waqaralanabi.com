@@ -229,3 +229,11 @@ The guest browser job in [run 47336333443](https://github.com/myasimsk/waqaralan
 - Neither hosted replacement view displayed courier or tracking. The tracking reference in WA Circle belongs to the original order. Whether replacement tracking was saved or omitted during simulated fulfilment remains open.
 - Exact Black M restock and Beige M reservation/stock deduction counts, and uniqueness of payment and settlement rows, remain unverified. The hosted views show the final state but do not expose the historical movement counts or transaction cardinality. No inventory figures were inferred. Retain the existing isolated failed-inspection and reservation-expiry evidence. Use read-only preview ledger evidence or a focused isolated exchange regression to close the remaining gaps.
 - Hosted acceptance Actions run 47378219513 on checkpoint 01f2e27 was skipped. No new regression pass is claimed. This follow-up made documentation changes only.
+
+
+### Exchange regression follow-up
+
+- Backend Actions run 47379707205 for `036b146` executed the PostgreSQL suite (8 passed, 0 failed), including replacement reservation and deduction, one-time returned-item restock, and replacement courier/tracking persistence and both authenticated order-detail API responses.
+- The hosted dispatch reference was entered in the operational-note prompt. The dispatch handler sends tracking only from the separate courier and tracking fields. This explains why that input did not populate replacement tracking. The original order's tracking remains separate. No hosted records were edited.
+- `0e6916a` adds assertions for repeat delivery rejection, one collected payment of the expected amount, single inspection and completion audit events, and Finance deltas for replacement merchandise, delivery, returned merchandise, collected payment and net revenue. Verify its separate CI result before treating the new assertions as passed.
+- Hosted Neon row-level reconciliation and historical stock counts remain unverified. The tracking integration checks cover API responses. Dedicated browser-fixture verification of replacement rendering remains open.
