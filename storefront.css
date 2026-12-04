@@ -312,3 +312,18 @@ html[data-theme="dark"] .site-footer .footer-brand-lockup .brand-name {
 }
 .editorial-banner{text-align:center;padding:1rem clamp(1rem,5vw,4rem);font-weight:600;overflow-wrap:anywhere}
 .footer-brand-column>a,.wa-faq-list p{overflow-wrap:anywhere}
+
+/* Editorial storefront rhythm */
+#shop .product-meta { padding-block: 14px 19px; border-bottom: 1px solid var(--line); }
+#shop .product-card h3 { font-size: clamp(.88rem, 1.15vw, 1.1rem); font-weight: 600; letter-spacing: -.025em; line-height: 1.25; }
+#shop .product-card .quick-add { min-height: 44px; }
+.dedicated-product .product-page-back { min-height: 44px; display: inline-flex; align-items: center; text-underline-offset: .27em; }
+.product-page-related a { display: inline-block; padding-block: .55rem; text-underline-offset: .25em; }
+#mainContent :is(button,a):focus-visible,
+#productPhotoViewer button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.product-specification p { line-height: 1.65; overflow-wrap: anywhere; }
+@media (max-width: 430px) {
+  #shop .product-meta { padding-block: 11px 15px; }
+  #shop .product-card h3 { overflow-wrap: anywhere; }
+  .dedicated-product .product-page-related ul { gap: .25rem .85rem; }
+}
