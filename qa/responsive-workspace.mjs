@@ -139,7 +139,18 @@ try {
     };
     await page.addInitScript(theme=>localStorage.setItem("wa-theme",theme),process.env.WA_THEME||"light");
     await page.goto(origin+"/?store=pk");
+    const audit=async (surface,selector)=>{
+      if(!process.env.WA_AXE_PATH||width!==390)return;
+      if(!await page.evaluate(()=>Boolean(window.axe)))await page.addScriptTag({path:process.env.WA_AXE_PATH});
+      const findings=await page.evaluate(async selector=>{
+        const {violations,incomplete}=await window.axe.run(selector||document,{runOnly:{type:"rule",values:["button-name","label","image-alt","aria-dialog-name","aria-valid-attr","aria-valid-attr-value","color-contrast"]}});
+        const summarize=rules=>rules.map(rule=>({id:rule.id,targets:rule.nodes.map(node=>node.target)}));
+        return {violations:summarize(violations),manual:summarize(incomplete)};
+      },selector);
+      console.log("WA axe "+(process.env.WA_THEME||"light")+" "+surface+" "+JSON.stringify(findings));
+    };
     await fit("Storefront");
+    await audit("storefront");
     await metrics("storefront");
     const capture=async view=>{
       if(visualMode&&[390,1440].includes(width))await page.screenshot({
@@ -156,6 +167,7 @@ try {
     await page.locator("#waProfileForm").waitFor();
     await metrics("circle profile, cumulative navigation");
     const account=page.locator("#waAccountContent");
+    await audit("Circle profile",".wa-account-panel");
     if(visualMode){
       for(const [tab,expected] of [["orders","Tracking WA-QA-TRACK"],["loyalty","WA Classic"],["returns","Replacement "+replacement],["wishlist","Signature Polo Shirt"],["updates","Replacement dispatched"],["support","Synthetic delivery enquiry"]]){
         await page.locator('#waAccountTabs [data-tab="'+tab+'"]').click();
@@ -230,6 +242,8 @@ try {
       await checkout.waitFor();
       assert.ok(await checkout.evaluate(form=>form.scrollWidth<=form.clientWidth+1));
       await fit("Checkout storefront");
+      assert.equal(await page.locator("#waCheckoutError").getAttribute("role"),"alert");
+      await audit("checkout","#checkoutPreviewModal");
       if(process.env.WA_CHECK_FOCUS==="1"){
         assert.equal(await page.evaluate(()=>document.activeElement.id),"checkoutPreviewClose");
         await page.keyboard.press("Escape");
@@ -255,6 +269,7 @@ try {
         assert.equal(await page.evaluate(()=>window.qaCopied),value);
       }
       await fit("Control Room order");
+      await audit("Control Room order","#orderDetail");
       await metrics("control room order");
       assert.deepEqual(errors,[]);
       console.log(`Guest acceptance passed at ${width}px, ${process.env.WA_THEME||"light"}`);
