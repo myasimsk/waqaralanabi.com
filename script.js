@@ -807,6 +807,7 @@ function requestCheckoutConfig(){
  }
  return checkoutConfigRequest;
 }
+window.WARequestCheckoutConfig=requestCheckoutConfig;
 async function connectLiveCatalogue(){
  try{
   if(!(await requestCheckoutConfig()).previewOrdersEnabled)throw new Error("Live catalogue is unavailable.");
