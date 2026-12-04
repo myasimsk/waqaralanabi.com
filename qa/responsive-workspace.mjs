@@ -52,6 +52,10 @@ try {
       "/api/account/notifications":{notifications:[{id:"qa-update",summary:"Replacement dispatched",category:"orders",created_at:fixtureDate}]},
       "/api/account/support":{tickets:[{id:"qa-ticket",subject:"Synthetic delivery enquiry",status:"open",unread:true}]},
     };
+    const checkConfig=Boolean(process.env.WA_AXE_PATH)&&!visualMode&&width===390;
+    let configReads=0;
+    let releaseConfig;
+    const configGate=new Promise(resolve=>{releaseConfig=resolve;});
     let identity=customer;
     let savedPhotos=[
       {id:"qa-primary",alt_text:"Synthetic Burgundy primary",colour:"Burgundy",variant_id:"qa-variant"},
@@ -103,6 +107,10 @@ try {
           return route.fulfill({json:{previewClaimAccepted:true,order:{orderNumber:"WAT-QA-CONFIRMATION",subtotalMinor:650000,totalMinor:650000,paymentMethod:"cod"}}});
         }
         if(visualMode&&populated[url.pathname])return route.fulfill({json:populated[url.pathname]});
+        if(checkConfig&&url.pathname==="/api/checkout/config"){
+          configReads++;
+          await configGate;
+        }
         if(url.pathname==="/api/auth/logout"){identity=null;return route.fulfill({json:{}});}
         if(url.pathname==="/api/auth/login"){identity={fullName:"Second QA Member",email:"second@example.test"};return route.fulfill({json:{customer:identity}});}
         if(url.pathname==="/api/account/profile")return route.fulfill({status:identity?200:401,json:{customer:identity}});
@@ -162,9 +170,15 @@ try {
       await capture("storefront");
       await page.evaluate(()=>window.scrollTo(0,0));
     }
+    const profileRequest=checkConfig?page.waitForRequest(r=>new URL(r.url()).pathname==="/api/account/profile"):null;
     await page.locator(".wa-account-trigger:visible,.wa-mobile-account:visible").first().click();
+    if(profileRequest){
+      await profileRequest;
+      releaseConfig();
+    }
     await page.locator("#waAccountRoot.open .wa-account-panel").waitFor();
     await page.locator("#waProfileForm").waitFor();
+    if(checkConfig){assert.equal(configReads,1);console.log("WA shared config "+(process.env.WA_THEME||"light")+" requests="+configReads);}
     await metrics("circle profile, cumulative navigation");
     const account=page.locator("#waAccountContent");
     await audit("Circle profile",".wa-account-panel");
