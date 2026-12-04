@@ -56,6 +56,16 @@ try {
           savedPhotos=savedPhotos.filter(photo=>photo.id!=="qa-secondary");
           return route.fulfill({json:{}});
         }
+        if(url.pathname==="/api/admin/inventory/products/qa-product/photos"){
+          const input=route.request().postDataJSON();
+          if(route.request().method()==="POST"){
+            assert.ok(input.data);
+            savedPhotos.push({id:"qa-upload-"+savedPhotos.length,alt_text:input.alt,colour:input.colour,variant_id:input.variantId});
+          }else if(route.request().method()==="PATCH"){
+            savedPhotos=input.ids.map(id=>savedPhotos.find(photo=>photo.id===id));
+          }
+          return route.fulfill({json:{}});
+        }
         return route.fulfill({json:replies[url.pathname]||{}});
       }
       const file=url.pathname==="/"? "index.html":basename(url.pathname);
@@ -140,6 +150,25 @@ try {
           assert.equal(pending.variants[0].costMinor,150050);
           assert.deepEqual(pending.assignments,[]);
           await fit("Mobile media editor after fixture deletion");
+          const photoForm=page.locator("#productPhotoForm");
+          const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aT1sAAAAASUVORK5CYII=","base64");
+          for(const [alt,scope,value] of [["Synthetic colour upload","colour","Burgundy"],["Synthetic variant upload","variantId","qa-variant"]]){
+            await photoForm.locator('[name="photo"]').setInputFiles({name:"synthetic.png",mimeType:"image/png",buffer:png});
+            await photoForm.locator('[name="alt"]').fill(alt);
+            await photoForm.locator('[name="'+scope+'"]').selectOption(value);
+            await photoForm.getByRole("button",{name:"Upload photo",exact:true}).tap();
+            await page.getByText("Photo uploaded.",{exact:true}).waitFor();
+            const photo=savedPhotos.find(row=>row.alt_text===alt);
+            assert.equal(scope==="colour"?photo.colour:photo.variant_id,value);
+          }
+          const uploaded=page.locator("#uploadedProductPhotos p").filter({hasText:"Synthetic variant upload"});
+          await uploaded.getByRole("button",{name:"Move up"}).tap();
+          await page.locator("#uploadedProductPhotos [data-photo-row]").nth(1).filter({hasText:"Synthetic variant upload"}).waitFor();
+          await uploaded.getByRole("button",{name:"Move up"}).tap();
+          await uploaded.getByText(/Main photo/).waitFor();
+          assert.equal(savedPhotos[0].alt_text,"Synthetic variant upload");
+          await fit("Mobile media editor after upload and reorder");
+          console.log("390px media upload and primary order saved in "+(process.env.WA_THEME||"light"));
           console.log("390px media deletion preserved pending variant cost in "+(process.env.WA_THEME||"light"));
       }
       await page.close();
