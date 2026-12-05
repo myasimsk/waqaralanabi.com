@@ -40,3 +40,42 @@ All four jobs passed on `ea74bec` in [run 47526307176](https://github.com/myasim
 Hosted GET checks returned 200 for storefront, readiness, catalogue and checkout configuration, and 401 for anonymous orders, staff and Finance CSV. The storefront sent noindex. Render reported `475fb1e`, connected database, disabled live commerce and enabled simulated checkout. Cloudflare last reported `7fc067e`, which includes WA-001. Hosted promotion of WA-002 and interactive hosted verification remain pending. There were seven public products and zero uploaded photographs, which blocks a real-media cache sample. No hosted orders were created.
 
 The full control-by-control audit and Phases B–F remain open. Prior and rerun fixture evidence does not establish physical-device or signed-in hosted acceptance.
+
+## Phase A individual results
+
+The existing checkout and gallery suites and new storefront controls suite ran on this frontend. Fixture passes exercise the application in browsers with controlled API responses. API passes exercise PostgreSQL in CI. Hosted passes identify live HTTP checks only.
+
+| Check | Result and scope |
+| --- | --- |
+| Root landing page and Pakistan URL | Pass · Hosted both HTTP 200, tracked HTML matches and noindex present |
+| Qatar, Dubai, France, USA, Australia, United Kingdom | Pass · Each shows Coming soon and offers no shopping link in browser fixture |
+| Pakistan selection | Pass · Browser fixture opens shop and renders fixture catalogue |
+| Country switch | Pass · Visible header control returns to gate on wider layouts. Mobile gate revisit uses root navigation |
+| Refresh and browser Back | Pass · Pakistan context survives refresh and Back after gate revisit |
+| Theme control | Pass · Light-to-dark and dark-to-light |
+| Men, Women and Unisex | Pass · Each selects its own product category |
+| All pieces and sorting | Pass · Featured, price ascending, price descending and name order verified |
+| Size and colour | Pass · M + Burgundy leaves the matching fixture |
+| Collection search | Pass · Empty result exposes reset, which restores three products |
+| Header or bottom search | Pass · Search narrows catalogue and Close dismisses it |
+| Shipping, returns, privacy and terms | Pass · Each footer policy opens its own disclosure. Final legal copy remains pending |
+| Shopping Help | Pass · Every FAQ disclosure opens |
+| Instagram | Pass · Configured account URL matches. External profile visit pending |
+| Newsletter | Pass · Requires consent, displays service error, allows retry and confirms signup in fixture. Hosted submission pending |
+| Back to top | Pass · Returns scroll position to zero |
+| Mobile menu and skip link | Pass · Prior Chromium, Firefox and Linux WebKit fixture evidence. Hosted HTML and three CSS files match corrected source. Hosted interactive pass pending |
+| Colour, gallery and fallback | Pass · Existing color-photo selection, full-screen focus/alt, swipe, pinch, double-tap, close and bag image assertions executed in fixture |
+| Checkout input validation | Pass · Existing browser fixture checks required field focus and native alert |
+| Processing, retry and confirmation | Pass · Existing browser fixture checks disabled submit during processing, rejection alert and successful retry with confirmation and account option |
+| Checkout identity | Pass · Fixture switches account and checks clearance of draft fields and receipt |
+| Simulated methods and proof | Pass · Existing PostgreSQL suite checks synthetic order creation, proof validation/access, submission and payment review |
+| Free default shipping and configured quote | Pass · Existing PostgreSQL tests exercise both using isolated settings |
+| Lost confirmation and guest claim | Pass · Existing PostgreSQL fixture checks repeated key, claim secret and guest registration safeguards |
+| Invoice | Pass · PostgreSQL tests exercise authorised download and anonymous and unrelated account denial |
+| Live checkout configuration | Pass · Hosted HTTP 200 and previewOrdersEnabled true. No new hosted order during this checkpoint |
+| Signed-in hosted checkout and receipt | Blocked · Authorised customer access remains open |
+| Remaining navigation and buttons | Pending · All header, mobile, footer, Contact and lookbook destinations still require individual action evidence |
+| Remaining shopping controls | Pending · Dedicated product URL, missing product, exact size/stock combinations, related products, wishlist, bag quantity/price/refresh and empty-state interactions |
+| Remaining checkout and recovery | Pending · Browser coverage of every field, member order confirmation, proof rejection/re-upload, interrupted network and hosted identity isolation |
+
+[Run 47526834544](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47526834544) passed all four jobs on `f4b4185`. The new checks completed in all 18 browser configurations (Chromium, Firefox and Linux WebKit at 390, 768 and 1440 px in light and dark). The backend job reported nine passes. Cloudflare reported `f4b4185` and Render `475fb1e`. This checkpoint still has pending Phase A rows. Continue there before opening Phase B.

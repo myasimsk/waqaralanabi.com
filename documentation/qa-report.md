@@ -355,3 +355,7 @@ Preview migrations use a transaction, advisory lock and migration ledger. The is
 ### Master QA in progress
 
 The [Master QA register](master-qa.md) records fresh evidence and remaining checks. Both mobile contrast fixes passed CI on `ea74bec`. Owner acceptance remains pending the rest of the audit and signed-in hosted verification.
+
+### Phase A storefront control checkpoint
+
+[Run 47526834544](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47526834544) passed all four jobs. The storefront controls suite ran 18 browser configurations across Chromium, Firefox and Linux WebKit at 390, 768 and 1440 px in light and dark. Hosted Cloudflare `f4b4185` served the WA-001 and WA-002 assets byte for byte and preserved noindex. Render `475fb1e` returned connected, live commerce false and simulated checkout enabled. Hosted signed-in and remaining control-level checks are open in the [Master QA matrix](master-qa.md#phase-a-individual-results).
