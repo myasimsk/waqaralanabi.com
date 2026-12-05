@@ -2,7 +2,7 @@
 
 ## Prompt 18 decision
 
-**Owner-acceptance-ready for supervised synthetic testing. Public launch is blocked.** Owner sign-off is pending. This table and the [current evidence](qa-report.md#prompt-18-current-evidence) supersede earlier open-item lists. Use the [device checklist](owner-acceptance-checklist.md) and [operating guide](owner-operating-guide.md).
+**Owner acceptance pending Render update. Public launch is blocked.** Owner sign-off is pending. This table and the [current evidence](qa-report.md#prompt-18-current-evidence) supersede earlier open-item lists. Use the [device checklist](owner-acceptance-checklist.md) and [operating guide](owner-operating-guide.md).
 
 ### Production checklist
 
@@ -22,7 +22,9 @@
 
 **Stop and roll back** if privacy, price, payment, stock or recovery checks fail. Pause new orders, preserve the transaction trail, restore the last verified application and routing, then reconcile in-flight orders before reopening. Database recovery requires separate review to preserve newer transactions.
 
-**Deployment exception.** Pages matched the tested application release. Render returned readiness without the new API revision or live-commerce headers on repeated checks. The preview flag and repository guard support simulated operation. Confirm the running Render revision and explicit live-commerce value in the provider dashboard or readiness response before final sign-off. A documentation-only descendant is acceptable when the application files match.
+**Render deployment mismatch confirmed on 5 December 2026.** The preview service reports live commit `e83e66bd969a56cd910b5693523fbedc04c1aed6` on `storefront-preview`. Auto-Deploy is Off. The backend predates the security fixes and readiness headers in the tested release. Render explicitly shows `COMMERCE_LAUNCH_READY=false` and `PREVIEW_CHECKOUT_ENABLED=true`. Direct GETs to `/ready` and `/checkout/config` returned HTTP 200, database connected and `previewOrdersEnabled=true`.
+
+**Owner acceptance pending backend update.** Manually deploy tested commit `475fb1efa79b57327f8d57ff539e8fcbd43d17aa` to the existing preview service using its current settings and refund key. `e9c2f6f` differs only in documentation. No migration files changed between the live and tested commits. Startup still runs preview initialization and scheduled cleanup. After deployment verify the live SHA, connected database, `X-WA-Live-Commerce=false` and simulated checkout. This verification was read-only.
 
 <details>
 <summary>Historical evidence through Prompt 17</summary>
