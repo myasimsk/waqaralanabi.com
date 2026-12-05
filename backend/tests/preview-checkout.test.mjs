@@ -410,7 +410,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(unsubmitted.statusCode, 409);
       assert.equal(unsubmitted.json().error, "PENDING_PROOF_NOT_FOUND");
 
-      const image = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lLsAAAAASUVORK5CYII=";
+      const image = draftImages[0].data;
       const photoProduct = catalogue.json().products[0];
       const photoPath = "/admin/inventory/products/" + photoProduct.id + "/photos";
       const photo = { mime: "image/png", data: image, alt: "Synthetic catalogue photo", colour: photoProduct.variants[0].colour };
@@ -1130,6 +1130,15 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(principal,paidMinor);
       assert.equal(restoredCredit,checkoutCredit);
       assert.equal((await splitCustomerReturns()).json().orders.some(order=>order.id===splitOrder.id),false);
+      const remoteAddress = "192.0.2.115";
+      for (const [prefix,cookies] of [["auth",customerCookies],["admin",adminCookies]]) {
+        const logout = {method:"POST",url:"/"+prefix+"/logout",cookies,remoteAddress};
+        assert.equal((await app.inject({...logout,headers:{origin:"https://other.invalid"}})).statusCode,403);
+        const me = {url:"/"+prefix+"/me",cookies,remoteAddress};
+        assert.equal((await app.inject(me)).statusCode,200);
+        assert.ok((await app.inject(logout)).statusCode < 300);
+        assert.equal((await app.inject(me)).statusCode,401);
+      }
 
 
     }

@@ -24,7 +24,10 @@ const schema = z.object({
   ),
   { path: ["PREVIEW_CHECKOUT_ENABLED"], message: "Preview checkout requires the staging storefront and live commerce disabled." },
 ).refine(
-  value => !value.COMMERCE_LAUNCH_READY || URL.parse(value.STOREFRONT_ORIGIN)?.hostname !== "waqar-al-anabi-preview.pages.dev",
+  value => !value.COMMERCE_LAUNCH_READY || (
+    value.NODE_ENV === "test" && URL.parse(value.STOREFRONT_ORIGIN)?.hostname === "localhost" &&
+    ["localhost","127.0.0.1","[::1]"].includes(URL.parse(value.DATABASE_URL)?.hostname ?? "")
+  ),
   { path: ["COMMERCE_LAUNCH_READY"], message: "Live commerce is unavailable on the preview storefront." },
 );
 const result = schema.safeParse(process.env);
