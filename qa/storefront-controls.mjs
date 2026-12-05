@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { basename } from "node:path";
+
+const engines = await import(process.env.WA_PLAYWRIGHT_MODULE || "playwright-core");
+const engine = process.env.WA_BROWSER || "chromium";
+const browser = await engines[engine].launch(engine === "chromium" ? {
+  executablePath: process.env.CHROMIUM_EXECUTABLE_PATH, args: ["--no-sandbox"],
+} : {});
+const origin = "https://waqar-al-anabi-preview.pages.dev";
+const products = [
+  ["zeta-polo", "Zeta Polo", "Men", 650000, "Burgundy", "M"],
+  ["alpha-set", "Alpha Set", "Women", 900000, "Cream", "L"],
+  ["beta-tee", "Beta Tee", "Unisex", 350000, "Black", "S"],
+].map(([slug,name,category,price,colour,size])=>({
+  id:slug, slug, name, category, price_minor:String(price),
+  variants:[{id:slug+"-variant",colour,size,available:true,price_minor:String(price)}],
+}));
+const mime = {html:"text/html",css:"text/css",js:"application/javascript",svg:"image/svg+xml"};
+try {
+  for (const width of [390,768,1440]) {
+    for (const theme of ["light","dark"]) {
+      const page = await browser.newPage({viewport:{width,height:900},hasTouch:width<1024,reducedMotion:"reduce"});
+      await page.addInitScript(theme=>localStorage.setItem("wa-theme",theme),theme);
+      let signups=0;
+      await page.route("**/*",async route=>{
+        const url=new URL(route.request().url());
+        if(url.origin!==origin)return route.abort();
+        if(url.pathname==="/api/catalog")return route.fulfill({json:{products}});
+        if(url.pathname==="/api/checkout/config")return route.fulfill({json:{previewOrdersEnabled:true}});
+        if(url.pathname==="/api/newsletter"){
+          assert.deepEqual(route.request().postDataJSON(),{email:"audit@example.test",consent:true,website:""});
+          signups++;
+          return route.fulfill(signups===1?{status:503,json:{message:"Synthetic signup unavailable"}}:{json:{}});
+        }
+        if(url.pathname.startsWith("/api/"))return route.fulfill({status:404,json:{}});
+        const file=url.pathname==="/"? "index.html":basename(url.pathname);
+        try {
+          await route.fulfill({contentType:mime[file.split(".").at(-1)]||"application/octet-stream",
+            body:await readFile(new URL("../"+file,import.meta.url))});
+        } catch { await route.abort(); }
+      });
+      const by=selector=>page.locator(selector);
+      const wait=async (test,label)=>{
+        await page.waitForFunction(test,null,{timeout:5000}).catch(error=>{throw new Error(label,{cause:error});});
+        console.log([engine,theme,width,label].join(" · "));
+      };
+      const gate=by("#countryGate");
+      await page.goto(origin+"/");
+      await gate.waitFor();
+      for(const market of ["Qatar","Dubai","France","USA","Australia","United Kingdom"]){
+        const card=gate.getByRole("listitem").filter({hasText:market});
+        assert.match(await card.innerText(),/Coming soon/);
+        assert.equal(await card.getByRole("link").count(),0);
+        console.log([engine,theme,width,market+" coming soon"].join(" · "));
+      }
+      await by("#countryContinue").click();
+      await wait(()=>!document.body.classList.contains("country-gate-open"),"Pakistan selection");
+      await wait(()=>document.querySelector("#productGrid").textContent.includes("Alpha Set"),"Catalogue data");
+      await page.reload();
+      await wait(()=>!document.body.classList.contains("country-gate-open"),"Pakistan refresh");
+      if(await by("#countrySwitch").isVisible()) await by("#countrySwitch").click();
+      else await page.goto(origin+"/");
+      await gate.waitFor();
+      await page.goBack();
+      await wait(()=>!document.body.classList.contains("country-gate-open"),"Country switch and browser back");
+      await by("#themeToggle").click();
+      assert.equal(await by("html").getAttribute("data-theme"),theme==="light"?"dark":"light");
+      await by("#themeToggle").click();
+      const names=()=>by("#productGrid .product-title").allTextContents();
+      for(const product of products){
+        await by(`#filters [data-filter="${product.category}"]`).click();
+        assert.deepEqual(await names(),[product.name]);
+        console.log([engine,theme,width,product.category+" collection"].join(" · "));
+      }
+      await by('#filters [data-filter="All"]').click();
+      for(const [order,expected] of Object.entries({featured:[0,1,2],low:[2,0,1],high:[1,0,2],name:[1,2,0]})){
+        await by("#sortSelect").selectOption(order);
+        assert.deepEqual(await names(),expected.map(i=>products[i].name));
+        console.log([engine,theme,width,order+" sort"].join(" · "));
+      }
+      await by("#collectionSize").selectOption("M");
+      await by("#collectionColour").selectOption("Burgundy");
+      assert.deepEqual(await names(),["Zeta Polo"]);
+      await by("#collectionSearch").fill("missing fabrication");
+      await by("#clearCollection").click();
+      assert.equal((await names()).length,3);
+      console.log([engine,theme,width,"Size/colour and empty search reset"].join(" · "));
+      await by(await by("#searchToggle").isVisible() ? "#searchToggle" : "#mobileSearchAction").click();
+      await by("#searchInput").fill("alpha");
+      assert.deepEqual(await names(),["Alpha Set"]);
+      await by("#searchClose").click();
+      assert.equal(await by("#searchInput").isVisible(),false);
+      await by("#collectionSearch").fill("");
+      console.log([engine,theme,width,"Header search and close"].join(" · "));
+      for(const target of ["shipping","returns","privacy","terms"]){
+        await by(`.footer-column a[href="#footer-policy-${target}"]`).first().click();
+        assert.equal(await by(`#footer-policy-${target}`).getAttribute("open"),"");
+        console.log([engine,theme,width,target+" footer policy"].join(" · "));
+      }
+      for(const item of await by("#help details").all()){
+        await item.locator("summary").click();
+        assert.equal(await item.getAttribute("open"),"");
+      }
+      assert.equal(await by(".footer-social-link").getAttribute("href"),"https://instagram.com/_waqaralanabi");
+      console.log([engine,theme,width,"Help disclosures and configured Instagram destination"].join(" · "));
+      const form=by("#newsletterForm");
+      await form.locator('[name="email"]').fill("audit@example.test");
+      await form.locator('button[type="submit"]').click();
+      assert.equal(signups,0);
+      await form.locator('[name="consent"]').check();
+      await form.locator('button[type="submit"]').click();
+      await wait(()=>document.querySelector("#newsletterMessage").textContent.includes("Synthetic signup unavailable"),"Newsletter validation and failure");
+      await form.locator('button[type="submit"]').click();
+      await wait(()=>document.querySelector("#newsletterMessage").textContent.includes("signed up"),"Newsletter retry and confirmation");
+      await by("#backTop").click();
+      await wait(()=>window.scrollY===0,"Back to top");
+      await page.close();
+    }
+  }
+} finally {
+  await browser.close();
+}
