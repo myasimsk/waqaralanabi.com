@@ -52,6 +52,10 @@ export async function onRequest(context) {
   try {
     const response = await fetch(new Request(upstream.toString(), init));
     const responseHeaders = new Headers(response.headers);
+    if (suffix === "/ready") {
+      const revision = context.env.CF_PAGES_COMMIT_SHA;
+      if (/^[a-f0-9]{40}$/i.test(revision || "")) responseHeaders.set("X-WA-Pages-Revision", revision);
+    }
     const publishedPhoto = context.request.method === "GET" && /^\/catalog\/photos\/[a-f0-9-]+$/i.test(suffix);
     if (!publishedPhoto || ![200,304].includes(response.status)) responseHeaders.set("Cache-Control", "no-store");
     return new Response(response.body, {

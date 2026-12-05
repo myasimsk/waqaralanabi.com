@@ -83,7 +83,11 @@ export async function buildApp() {
     status: "ok",
     service: "waqar-al-anabi-api",
   }));
-    app.get("/ready", async (_request, reply) => {
+  app.get("/ready", async (_request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const revision = process.env.RENDER_GIT_COMMIT;
+    if (revision && /^[a-f0-9]{40}$/i.test(revision)) reply.header("X-WA-API-Revision", revision);
+    reply.header("X-WA-Live-Commerce", String(env.COMMERCE_LAUNCH_READY));
     try {
       await db.query("SELECT 1");
       return { status: "ready", database: "connected" };
