@@ -1,5 +1,27 @@
 # Storefront preview QA
 
+## Prompt 18 current evidence
+
+5 December 2026 · Owner acceptance pending. This register supersedes earlier pending lists. The historical entries below retain individual test scopes and dates.
+
+[CI on 475fb1e](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47494758671) passed all four jobs. Nine backend tests ran with zero skips. The restore drill, typecheck, build, Chromium, Firefox and Linux WebKit checks passed. [Automated hosted purchase](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47494758685) was deliberately skipped. No hosted orders, changes to historical records or financial policy updates were required.
+
+Cloudflare Pages reported 475fb1e. Both HTML pages and all 15 sampled local asset URLs matched the tested files byte for byte. Static fragment targets resolved in both pages. The storefront returned noindex and the framing policy. Readiness through Pages and directly through Render returned 200 with a connected database. Checkout configuration advertised preview orders. Anonymous requests for orders, staff, Finance CSV, an existing invoice and the receipt route returned 401. Main was ca669b6. Domain configuration was outside this review.
+
+| Area | Verified evidence | Outstanding acceptance |
+|---|---|---|
+| Identity and staff | Fixture switches customer in the same tab and clears checkout fields and receipt. PostgreSQL rejects revoked staff and denies active support access to a populated refund. Earlier hosted owner and customer sessions worked. | Repeat using existing signed-in preview accounts. Verify role boundaries and logout on the deployed build. |
+| Product photos | Hosted draft retained the main Burgundy image and eight variants after reload. Current fixture verifies immediate removal of a secondary assignment while preserving an unsaved cost. | Verify before reload on a disposable hosted draft. |
+| Replacement | Earlier hosted WAT-20261204-20A13D58E5 reconciled as PKR 8,900 less 6,500 plus 250 exchange delivery = 2,650. Tracking was entered in a note. API and browser fixtures cover dedicated tracking. | Compare both signed-in views for a replacement with saved courier and tracking. Preserve the historical record. |
+| Stock and Finance | Earlier hosted reports showed PKR 13,000 simulated monetary refunds for 1–4 December. Isolated tests reconcile one-time restock, collection and split settlements. | Provider read-only evidence for historical row counts, stock movements and order-level settlement uniqueness is unavailable. Period totals alone cannot establish these. |
+| Performance and images | One concurrent batch measured first byte at 6.53 s for store HTML, 6.32 s for admin HTML and 3.43 s for proxied readiness. HTML and assets required revalidation. Seven public products had zero uploaded photos. | Real WebP transfers and cache revalidation, provider cold/warm profiling and field Core Web Vitals remain open. This sample cannot establish a speed change. |
+| Interface | Static links and sampled assets resolved. Prior automated checkout, gallery, alert and theme checks passed. Missing photographs and draft policy copy require owner content. | Physical gestures, VoiceOver, text contrast over real assets, external links and signed-in controls need owner review. |
+
+**Deployment exception.** Pages matched the tested application release. Render returned readiness without the new API revision or live-commerce headers on repeated checks. The preview flag and repository guard support simulated operation. Confirm the running Render revision and explicit live-commerce value in the provider dashboard or readiness response before final sign-off. A documentation-only descendant is acceptable when the application files match.
+
+<details>
+<summary>Historical evidence through Prompt 17</summary>
+
 ## Scope and environment
 
 Testing used Chromium with emulated viewports of 320, 375, 390, 430, 768, 1024, 1280, 1440 and 1920 CSS pixels. Touch was emulated on phones and tablets. No physical devices or non-Chromium engines were available for this pass. All writes were synthetic and scoped to the preview.
@@ -327,3 +349,5 @@ Financial checks cover server-priced variants, discount eligibility and final-us
 Preview migrations use a transaction, advisory lock and migration ledger. The isolated dump/restore drill compares orders, stock reservations, payments, media and disabled expiry. Hosted recovery, encryption-key recovery and historical reconciliation remain unverified. The review used synthetic fixtures and required no hosted database access.
 
 [Backend checks 47493798377](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47493798377) passed all four jobs on `5b79291`. The log records nine tests passed with zero skipped, a successful restore drill, Chrome refund and reward assertions at 390 and 1440 px in both themes, and successful typecheck and build. Cross-origin logout was blocked and both revoked session cookies were rejected on replay. Chromium, Firefox and Linux WebKit compatibility checks passed. [Hosted acceptance](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47493798441) was skipped.
+
+</details>

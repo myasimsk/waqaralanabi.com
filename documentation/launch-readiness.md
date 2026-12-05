@@ -1,5 +1,32 @@
 # Launch readiness
 
+## Prompt 18 decision
+
+**Owner-acceptance-ready for supervised synthetic testing. Public launch is blocked.** Owner sign-off is pending. This table and the [current evidence](qa-report.md#prompt-18-current-evidence) supersede earlier open-item lists. Use the [device checklist](owner-acceptance-checklist.md) and [operating guide](owner-operating-guide.md).
+
+### Production checklist
+
+| Status and responsibility | Required evidence |
+|---|---|
+| Complete for preview · Development | Catalogue, variant and media editing, simulated checkout, customer portal, order processing, returns, replacements, staff controls and Finance passed isolated regression checks. PostgreSQL restore drill passed. |
+| Open · Owner + provider | Complete device sign-off and authenticated preview checks in the QA report. Match provider revisions to the tested code. Record all exceptions. |
+| Open · Development + provider | Isolate production database, hosts, API, secrets, sessions and media from test data. Limit database privileges, require TLS, verify CORS, secure cookies, rate limits, monitoring and log redaction. Rehearse migrations. |
+| Open · Development + owner | Build and test a separately gated production release. Current startup guard restricts live mode to local tests. Several routes and Finance filters are preview-specific. Verify production order identifiers, reporting, returns and permissions before any activation. |
+| Open · Provider + development | Set up official sender, deliverability and verified order claiming. Test registration, password recovery, notifications and revoked access. Confirm owner sign-in and recovery method. |
+| Open · Provider + development + owner | Approve payment methods and merchant accounts. Test provider signatures, retries, duplicate prevention, cancellation, refunds, COD remittance and bank reconciliation against order and Finance totals in sandbox. Agree courier booking and tracking procedure. |
+| Open · Provider + owner | Confirm durable PostgreSQL media capacity, retention and deletion for originals, receipts and return evidence. Restore an actual backup into isolation, compare counts and hashes, reconcile orders, stock and payments, and record recovery time. |
+| Open · Provider + owner | Verify restricted recovery of the existing refund encryption key separately from database backups. Test recovery with synthetic ciphertext. Preserve the working key and keep it out of source, screenshots and reports. |
+| Open · Owner | Approve photographs for every colour, measurements, fabric, care, descriptions, prices, costs, SKU inventory and availability. Remove test listings and placeholder content from the production catalogue. |
+| Open · Owner | Approve legal, privacy and financial copy, staff roles and support contacts. Confirm free Pakistan standard purchase delivery, seven-day returns and exchanges, inspection, 7–10 day refunds and exchange charges. Keep optional loyalty, rewards, credit and expiry disabled without specific approval. |
+| Open · Owner + provider + development | Record release and rollback revisions, backup, DNS state and named operator. Require explicit owner approval before domain changes or live commerce. Verify certificates, redirects, indexing, checkout and reconciliation after controlled cutover. |
+
+**Stop and roll back** if privacy, price, payment, stock or recovery checks fail. Pause new orders, preserve the transaction trail, restore the last verified application and routing, then reconcile in-flight orders before reopening. Database recovery requires separate review to preserve newer transactions.
+
+**Deployment exception.** Pages matched the tested application release. Render returned readiness without the new API revision or live-commerce headers on repeated checks. The preview flag and repository guard support simulated operation. Confirm the running Render revision and explicit live-commerce value in the provider dashboard or readiness response before final sign-off. A documentation-only descendant is acceptable when the application files match.
+
+<details>
+<summary>Historical evidence through Prompt 17</summary>
+
 The preview can be used for supervised synthetic acceptance testing. Public launch is blocked. Passing checkout tests alone does not establish operational readiness.
 
 | Classification | Open item | Evidence required to close |
@@ -234,3 +261,5 @@ The [QA report](qa-report.md#prompt-17-security-and-financial-integrity) records
 The review used synthetic fixtures. Hosted records, financial settings and the refund key were untouched.
 
 [Backend checks 47493798377](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47493798377) passed all four jobs on `5b79291`. The log records nine tests passed with zero skipped, a successful restore drill, Chrome refund and reward assertions at 390 and 1440 px in both themes, and successful typecheck and build. Cross-origin logout was blocked and both revoked session cookies were rejected on replay. Chromium, Firefox and Linux WebKit compatibility checks passed. [Hosted acceptance](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47493798441) was skipped.
+
+</details>
