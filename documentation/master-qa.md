@@ -4,9 +4,9 @@ Baseline b6488f0. Phase A started. Pass means an observed result on the stated b
 
 | ID | Phase | Scenario | Status |
 | --- | --- | --- | --- |
-| A01 | A | Hosted storefront and Render readiness and checkout configuration | Pending |
+| A01 | A | Hosted storefront and Render readiness and checkout configuration | Pass · HTTP 200, noindex, 475fb1e, database connected, live commerce false and simulated checkout true |
 | A02 | A | Country selector, navigation, search, collections, sort, footer, policies, newsletter | Pending |
-| A03 | A | Open hamburger, all five links, contrast, 44 px targets and close on selection | Pending CI |
+| A03 | A | Open hamburger, all five links, contrast, 44 px targets and close on selection | Pass in Chromium at 390 px in both themes · WebKit evidence pending |
 | A04 | A | Product options, availability, photos, gallery, details, wishlist and bag | Pending |
 | A05 | A | Guest and member checkout, payment proof, discounts, recovery, confirmation and invoice | Pending |
 | B01 | B | Circle sessions, account isolation, profile, addresses, orders, tracking, invoices and wishlist | Pending |
@@ -28,5 +28,7 @@ Baseline b6488f0. Phase A started. Pass means an observed result on the stated b
 | Issue | Severity | Reproduction and expected result | Actual and cause | Correction and evidence |
 | --- | --- | --- | --- | --- |
 | WA-001 | High | On an iPhone in light mode open the top-left menu. All five links should be readable on cream, with 4.5:1 contrast and 44 px targets. | Owner reported near-white links. Header-scoped important foreground declarations and the separately themed dropdown surface compete in the cascade. | Removed mobile links from the white header override. Gave the dropdown explicit foreground/background pairs for both themes. Added an open-menu browser assertion for visibility, contrast, touch height and closing after selection. Hosted verification pending. |
+
+| WA-002 | Medium | Dark storefront axe scan after opening and selecting a menu option. The keyboard skip link should remain readable. | Axe confirmed low contrast on the skip link. Theme-dependent colour tokens did not guarantee a contrasting pair. | Set a fixed cream surface and burgundy text and border. Recheck in CI. |
 
 Continue with Phase A. Expand grouped matrix entries into individual checks as they are exercised. Signed-in preview records were still pending at b6488f0. Use synthetic fixtures for destructive or financial checks and retain separate evidence for actual hosted behaviour.

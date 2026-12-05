@@ -1915,8 +1915,8 @@ body{font-family:var(--sans);background:var(--cream);color:var(--ink)}
 /* Final accessibility and interaction polish */
 .skip-link{
  position:fixed;z-index:10000;top:12px;left:12px;
- padding:12px 16px;background:var(--cream);color:var(--wine);
- border:2px solid var(--wine);font-weight:700;letter-spacing:.04em;
+ padding:12px 16px;background:#fffaf5;color:#532337;
+ border:2px solid #532337;font-weight:700;letter-spacing:.04em;
  transform:translateY(-160%);transition:transform .18s ease;
 }
 .skip-link:focus{transform:translateY(0);outline:3px solid var(--gold);outline-offset:3px}
