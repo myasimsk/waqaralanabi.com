@@ -219,3 +219,18 @@ Representative source colour-pair ratios: WA Circle heading eyebrow 7.19:1, Cont
 Final acceptance retains exact hosted deployment revisions, signed-in hosted rendering, manual contrast over real assets, screen-reader announcements, physical iOS/Android interactions and provider-specific cold/warm and product-media cache measurements. Field Core Web Vitals remain unmeasured.
 
 All four jobs in [Backend checks 47402907807](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47402907807) passed on `7c1b8f1`. This closes the Prompt 16 fixture-based checks. Hosted acceptance was skipped and the final acceptance items above remain open.
+
+### Prompt 17 security and financial integrity
+
+The [QA report](qa-report.md#prompt-17-security-and-financial-integrity) records severity, fixes and evidence. High findings addressed in source include vulnerable image dependencies and the live-commerce startup guard. Medium changes protect refund consent and minimise sensitive log data. The optional promotional reward estimate is a Low presentation fix.
+
+| Priority | Outstanding production requirement |
+| --- | --- |
+| Critical | Owner approval for a separate production configuration, isolated data, recovery and rollback. The preview build actively rejects live commerce outside local tests. Verify durable PostgreSQL media, backup retention, restoration and secure recovery of the existing refund key. |
+| High | Configure verified customer email and recovery, confirm owner authentication and staff access, and verify deployed HTTPS, cookies, headers, revisions and restricted database credentials. Validate provider-side throttling, log privacy and retention of receipts and return photographs. |
+| High | Obtain explicit owner approval for any live payment or settlement path and reconcile it independently. Loyalty, credit, rewards and expiry require separate policy approval. Pakistan standard purchase delivery is free. |
+| Medium | Confirm least-privilege staff reads, hosted inventory and Finance reconciliation, and authenticated behaviour on physical devices. The isolated support-role denial completes the backend reveal check. Hosted role verification remains open. |
+
+The review used synthetic fixtures. Hosted records, financial settings and the refund key were untouched.
+
+[Backend checks 47493798377](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47493798377) passed all four jobs on `5b79291`. The log records nine tests passed with zero skipped, a successful restore drill, Chrome refund and reward assertions at 390 and 1440 px in both themes, and successful typecheck and build. Cross-origin logout was blocked and both revoked session cookies were rejected on replay. Chromium, Firefox and Linux WebKit compatibility checks passed. [Hosted acceptance](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47493798441) was skipped.
