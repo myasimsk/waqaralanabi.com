@@ -193,8 +193,6 @@ html[data-theme="dark"] .site-header{
 }
 html[data-theme="light"] .site-header .desktop-nav a,
 html[data-theme="dark"] .site-header .desktop-nav a,
-html[data-theme="light"] .site-header .mobile-menu a,
-html[data-theme="dark"] .site-header .mobile-menu a,
 html[data-theme="light"] .site-header .icon-button,
 html[data-theme="dark"] .site-header .icon-button,
 html[data-theme="light"] .site-header .bag-button,

@@ -9,18 +9,25 @@
   }
 
   .site-header .mobile-menu.open {
+    --menu-paper: #fffaf5;
+    --menu-text: #532337;
     display: grid !important;
     position: absolute;
     inset: 100% 0 auto;
     flex: none;
-    background: var(--paper) !important;
-    color: var(--ink);
+    background: var(--menu-paper) !important;
+    color: var(--menu-text);
     max-height: min(60vh, 350px);
     overflow-y: auto;
   }
 
-  .site-header .mobile-menu.open a {
-    color: var(--ink) !important;
+  html[data-theme="dark"] .site-header .mobile-menu.open {
+    --menu-paper: #171315;
+    --menu-text: #f8eee5;
+  }
+
+  html[data-theme] .site-header .mobile-menu.open a {
+    color: var(--menu-text) !important;
     min-height: 44px;
     display: flex;
     align-items: center;

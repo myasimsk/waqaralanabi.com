@@ -147,6 +147,30 @@ try {
     };
     await page.addInitScript(theme=>localStorage.setItem("wa-theme",theme),process.env.WA_THEME||"light");
     await page.goto(origin+"/?store=pk");
+    if(width <= 700 && !visualMode){
+      const toggle=page.getByRole("button",{name:"Open menu"});
+      await toggle.click();
+      const menu=page.getByRole("navigation",{name:"Mobile menu"});
+      const links=await menu.getByRole("link").all();
+      assert.equal(links.length,await page.locator("#mobileMenu a").count());
+      assert.ok(links.length >= 5);
+      for(const link of links){
+        assert.ok(await link.isVisible());
+        const result=await link.evaluate(anchor=>{
+          const luminance=color=>color.match(/\d+/g).slice(0,3).map(Number).map(value=>{
+            const channel=value/255;
+            return channel<=0.04045?channel/12.92:((channel+0.055)/1.055)**2.4;
+          }).reduce((sum,value,index)=>sum+value*[0.2126,0.7152,0.0722][index],0);
+          const text=luminance(getComputedStyle(anchor).color);
+          const paper=luminance(getComputedStyle(anchor.closest("nav")).backgroundColor);
+          return {contrast:(Math.max(text,paper)+0.05)/(Math.min(text,paper)+0.05),height:anchor.getBoundingClientRect().height};
+        });
+        assert.ok(result.contrast >= 4.5 && result.height >= 44,JSON.stringify(result));
+      }
+      await links[0].click();
+      assert.equal(await menu.count(),0);
+      console.log(`WA-001 ${engine} ${process.env.WA_THEME||"light"} ${width}px opened menu passed (${links.length} links)`);
+    }
     const audit=async (surface,selector)=>{
       if(!process.env.WA_AXE_PATH||width!==390)return;
       if(!await page.evaluate(()=>Boolean(window.axe)))await page.addScriptTag({path:process.env.WA_AXE_PATH});
