@@ -32,3 +32,11 @@ Baseline b6488f0. Phase A started. Pass means an observed result on the stated b
 | WA-002 | Medium | Dark storefront axe scan after opening and selecting a menu option. The keyboard skip link should remain readable. | Axe confirmed low contrast on the skip link. Theme-dependent colour tokens did not guarantee a contrasting pair. | Set a fixed cream surface and burgundy text and border. Recheck in CI. |
 
 Continue with Phase A. Expand grouped matrix entries into individual checks as they are exercised. Signed-in preview records were still pending at b6488f0. Use synthetic fixtures for destructive or financial checks and retain separate evidence for actual hosted behaviour.
+
+## First verification checkpoint
+
+All four jobs passed on `ea74bec` in [run 47526307176](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47526307176). Chromium, Firefox and Linux WebKit opened the hamburger at 390 px in each theme. Six menu cases passed. Each case checked all five links, minimum 4.5:1 contrast, minimum 44 px height and closure on selection. The Chromium accessibility gate passed after the WA-002 fix. The earlier [run 47526182499](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47526182499) reproduced WA-002 and passed Firefox, WebKit and the nine isolated backend tests with zero skips. The restore drill passed. These runners provide desktop and mobile browser emulation evidence.
+
+Hosted GET checks returned 200 for storefront, readiness, catalogue and checkout configuration, and 401 for anonymous orders, staff and Finance CSV. The storefront sent noindex. Render reported `475fb1e`, connected database, disabled live commerce and enabled simulated checkout. Cloudflare last reported `7fc067e`, which includes WA-001. Hosted promotion of WA-002 and interactive hosted verification remain pending. There were seven public products and zero uploaded photographs, which blocks a real-media cache sample. No hosted orders were created.
+
+The full control-by-control audit and Phases B–F remain open. Prior and rerun fixture evidence does not establish physical-device or signed-in hosted acceptance.

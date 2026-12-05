@@ -263,3 +263,7 @@ The review used synthetic fixtures. Hosted records, financial settings and the r
 [Backend checks 47493798377](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47493798377) passed all four jobs on `5b79291`. The log records nine tests passed with zero skipped, a successful restore drill, Chrome refund and reward assertions at 390 and 1440 px in both themes, and successful typecheck and build. Cross-origin logout was blocked and both revoked session cookies were rejected on replay. Chromium, Firefox and Linux WebKit compatibility checks passed. [Hosted acceptance](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47493798441) was skipped.
 
 </details>
+
+### Master QA in progress
+
+The [Master QA register](master-qa.md) records fresh evidence and remaining checks. Both mobile contrast fixes passed CI on `ea74bec`. Owner acceptance remains pending the rest of the audit and signed-in hosted verification.
