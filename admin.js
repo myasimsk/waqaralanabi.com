@@ -1087,17 +1087,29 @@ async function loadFinance(offset=0){
     });
   }catch(error){if(loading.isConnected)loading.textContent=error.message;}
 }
-financeFilter.addEventListener("submit",event=>{
+financeFilter.addEventListener("submit",async event=>{
   event.preventDefault();
   if(event.submitter?.id!=="downloadFinance"){
     void loadFinance();
     return;
   }
+  const button=event.submitter;
   const dates=new URLSearchParams(new FormData(financeFilter));
-  const link=document.createElement("a");
-  link.href=API+"/admin/finance/summary.csv?"+dates;
-  link.download="";
-  link.click();
+  button.disabled=true;
+  try{
+    const response=await fetch(API+"/admin/finance/summary.csv?"+dates,{credentials:"include"});
+    if(!response.ok||!response.headers.get("Content-Type")?.startsWith("text/csv")){
+      const body=await response.json().catch(()=>({}));
+      throw new Error(body.message||"The Finance report could not be downloaded.");
+    }
+    const url=URL.createObjectURL(await response.blob());
+    const link=document.createElement("a");
+    link.href=url;
+    link.download="wa-finance-"+dates.get("from")+"-to-"+dates.get("to")+".csv";
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(error){notice(error.message);}
+  finally{button.disabled=false;}
 });
 let pendingExpense;
 expenseForm.addEventListener("submit",async event=>{

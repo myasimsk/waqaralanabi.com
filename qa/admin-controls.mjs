@@ -242,7 +242,7 @@ try{
     assert.equal(expense.amount_minor,12575);
     const csv=page.waitForEvent("download");
     await by("#downloadFinance").click();
-    assert.equal((await csv).suggestedFilename(),"finance.csv");
+    assert.equal((await csv).suggestedFilename(),"wa-finance-2026-12-01-to-2026-12-05.csv");
     console.log(`Control Room ${engine} ${theme} ${width}px inventory editor and workspace actions passed`);
     await open("staff");
     const staffForm=by("#staffForm");
