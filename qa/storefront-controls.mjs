@@ -117,6 +117,23 @@ try {
       await wait(()=>document.querySelector("#newsletterMessage").textContent.includes("signed up"),"Newsletter retry and confirmation");
       await by("#backTop").click();
       await wait(()=>window.scrollY===0,"Back to top");
+      for(const [selector,category] of [
+        [".category-men","Men"],[".category-women","Women"],
+        ['#siteFooter a[data-filter="Men"]',"Men"],['#siteFooter a[data-filter="Women"]',"Women"],
+        ['#siteFooter a[data-filter="All"]',"All"],[".storefront-shop-button","All"],
+      ]){
+        await by("#collectionSearch").fill("missing item");
+        await by(selector).click();
+        assert.equal(await by(`#filters [data-filter="${category}"]`).getAttribute("aria-pressed"),"true");
+        assert.equal(await by("#collectionSearch").inputValue(),"");
+        assert.equal((await names()).length,category==="All"?3:1);
+        console.log([engine,theme,width,selector+" navigation"].join(" · "));
+      }
+      for(const look of ["sweatshirt","tee","trousers"]){
+        await by(`[data-look="${look}"]`).click();
+        assert.equal(await by("#collectionSearch").inputValue(),look);
+        console.log([engine,theme,width,look+" lookbook"].join(" · "));
+      }
       await page.goto(origin+"/?store=pk&product=zeta-polo");
       await by("h1#productOptionsTitle").waitFor();
       assert.equal(await by("h1#productOptionsTitle").innerText(),"Zeta Polo");
@@ -138,7 +155,7 @@ try {
       await page.reload();
       await by("h1#productOptionsTitle").waitFor();
       await by(await by("#bagOpen").isVisible()?"#bagOpen":"#mobileBagAction").click();
-      assert.equal(await by("#bagItems .bag-line h3").innerText(),"Zeta Polo");
+      assert.equal(await by("#bagItems .bag-line h3").textContent(),"Zeta Polo");
       await by("#bagItems .remove-item").click();
       assert.equal(await by("#bagItems .bag-line").count(),0);
       assert.ok(await by("#checkoutButton").isDisabled());
