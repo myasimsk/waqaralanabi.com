@@ -10,6 +10,7 @@ on:
       - "qa/refund-bank-ui.py"
       - "qa/responsive-workspace.mjs"
       - "qa/storefront-controls.mjs"
+      - "qa/admin-controls.mjs"
       - "qa/checkout-regression.mjs"
       - "qa/gallery-regression.mjs"
       - "script.js"
@@ -25,6 +26,7 @@ on:
       - "qa/refund-bank-ui.py"
       - "qa/responsive-workspace.mjs"
       - "qa/storefront-controls.mjs"
+      - "qa/admin-controls.mjs"
       - "qa/checkout-regression.mjs"
       - "qa/gallery-regression.mjs"
       - "script.js"
@@ -123,6 +125,7 @@ jobs:
           WA_THEME=dark node qa/responsive-workspace.mjs
           node qa/gallery-regression.mjs
           node qa/storefront-controls.mjs
+          node qa/admin-controls.mjs
           node qa/checkout-regression.mjs
       - name: Capture visual comparison and check six widths
         run: |
@@ -163,3 +166,4 @@ jobs:
           WA_GUEST_QA=1 WA_CHECK_FOCUS=1 WA_THEME=dark node qa/responsive-workspace.mjs
           node qa/gallery-regression.mjs
           node qa/storefront-controls.mjs
+          node qa/admin-controls.mjs

@@ -17,7 +17,7 @@
 @media(max-width:1050px){.inventory-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.inventory-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-.nav-item[hidden] { display: none; }
+.nav-item[hidden], [data-go][hidden] { display: none; }
 
 .inventory-variant-builder { display: grid; gap: .75rem; min-width: 0; margin-block: 1rem; border: 1px solid var(--line); padding: .75rem; }
 .variant-size-options { display: flex; flex-wrap: wrap; gap: .75rem; }

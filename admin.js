@@ -1162,12 +1162,21 @@ async function loadActivity() {
 }
 async function enterAdmin(admin) {
   state.admin=admin; $("#adminEmail").textContent=admin.email; $("#adminRole").textContent=admin.role.toUpperCase();
-  $('[data-view="support"]').hidden=!["owner","manager","support"].includes(admin.role);
-  $('[data-view="circle"]').hidden=admin.role!=="owner";
-  $('[data-view="content"]').hidden=!["owner","manager"].includes(admin.role);
-  $('[data-view="commercial"]').hidden=admin.role!=="owner";
-  $('[data-view="finance"]').hidden=!["owner","manager"].includes(admin.role);
-  $('[data-view="staff"]').hidden=admin.role!=="owner";
+  const permissions={
+    returns:["owner","manager","support"],
+    support:["owner","manager","support"],
+    circle:["owner"],
+    content:["owner","manager"],
+    commercial:["owner"],
+    finance:["owner","manager"],
+    staff:["owner"],
+    activity:["owner","manager"],
+    newsletter:["owner","manager","support"],
+  };
+  for(const [view,roles] of Object.entries(permissions)){
+    const hidden=!roles.includes(admin.role);
+    document.querySelectorAll(`[data-view="${view}"], [data-go="${view}"]`).forEach(control=>{control.hidden=hidden;});
+  }
   showLogin(false); setView("overview");
   try { await loadOverview(); } catch(e) { notice(e.message); }
 }
