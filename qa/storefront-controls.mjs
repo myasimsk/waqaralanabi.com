@@ -18,6 +18,7 @@ const products = [
 }));
 products[0].specifications = { completeLook:["alpha-set"], related:["beta-tee"] };
 products[0].variants.push({id:"sold-out",colour:"Burgundy",size:"XL",available:false,price_minor:"650000"});
+products[0].variants.push({id:"black-small",colour:"Black",size:"S",available:true,price_minor:"700000"});
 const mime = {html:"text/html",css:"text/css",js:"application/javascript",svg:"image/svg+xml"};
 try {
   for (const width of [390,768,1440]) {
@@ -134,17 +135,44 @@ try {
         assert.equal(await by("#collectionSearch").inputValue(),look);
         console.log([engine,theme,width,look+" lookbook"].join(" · "));
       }
+      for(const entry of await by("#siteFooter [data-client-services]:visible").all()){
+        await entry.click();
+        await by("#waLoginForm").waitFor();
+        await page.getByRole("button",{name:"Close account"}).click();
+      }
+      if(await by("#mobileSearchAction").isVisible()){
+        for(const [label,hash] of [["Home","#top"],["Discover collection","#shop"],["Our story","#story"]]){
+          await page.getByRole("navigation",{name:"App navigation"}).getByRole("link",{name:label,exact:true}).click();
+          assert.equal(new URL(page.url()).hash,hash);
+        }
+        await by("#mobileBagAction").click();
+        assert.equal(await by("#bagDrawer").getAttribute("aria-hidden"),"false");
+        await by("#bagClose").click();
+        await by(".wa-mobile-account").click();
+        await by("#waLoginForm").waitFor();
+        await page.getByRole("button",{name:"Close account"}).click();
+      }
       await page.goto(origin+"/?store=pk&product=zeta-polo");
       await by("h1#productOptionsTitle").waitFor();
       assert.equal(await by("h1#productOptionsTitle").innerText(),"Zeta Polo");
       assert.match(await page.title(),/^Zeta Polo/);
       const related=by(".product-page-related");
       assert.match(await related.filter({hasText:"Complete the Look"}).getByRole("link",{name:"Alpha Set"}).getAttribute("href"),/product=alpha-set/);
+      await related.filter({hasText:"Complete the Look"}).getByRole("link",{name:"Alpha Set"}).click();
+      assert.equal(await by("h1#productOptionsTitle").innerText(),"Alpha Set");
+      await page.goBack();
+      await by("h1#productOptionsTitle").waitFor();
       await related.filter({hasText:"More from the collection"}).getByRole("link",{name:"Beta Tee"}).click();
       assert.equal(await by("h1#productOptionsTitle").innerText(),"Beta Tee");
       await page.goBack();
       await by("h1#productOptionsTitle").waitFor();
       assert.ok(await by('[data-option-size="XL"]').isDisabled());
+      assert.ok(await by('[data-option-size="S"]').isDisabled());
+      await by('[data-option-color="Black"]').click();
+      assert.ok(await by('[data-option-size="M"]').isDisabled());
+      await by('[data-option-size="S"]').click();
+      assert.match(await by(".options-price").innerText(),/7,000/);
+      await by('[data-option-color="Burgundy"]').click();
       await by('[data-option-size="M"]').click();
       await by("#confirmAddToBag").click();
       assert.match(await by("#subtotal").innerText(),/6,500/);

@@ -273,6 +273,11 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(secondLogin.statusCode,200);
       const secondCookie=secondLogin.cookies.find(cookie=>cookie.name==="wa_customer_session");
       const secondCookies={ [secondCookie.name]:secondCookie.value };
+      // Reload the wishlist using the original session, then confirm the other account is isolated.
+      assert.equal((await wish("POST",wishPath)).statusCode,200);
+      assert.equal((await wish("GET","/account/wishlist")).json().products.length,1);
+      assert.deepEqual((await wish("GET","/account/wishlist",secondCookies)).json().products,[]);
+      assert.equal((await wish("DELETE",wishPath)).statusCode,200);
       assert.equal((await app.inject({remoteAddress:"192.0.2.23",url:"/account/orders/"+registration.orderNumber,cookies:secondCookies})).statusCode,404);
       const address=await app.inject({remoteAddress:"192.0.2.23",method:"POST",url:"/account/addresses",cookies:customerCookies,payload:{
         recipientName:"Synthetic QA",addressLine1:"123 Test Street",city:"Test City",countryCode:"PK",
@@ -901,6 +906,9 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(replay.statusCode, 200);
       assert.equal(replay.json().order.orderNumber, confirmation.orderNumber);
       assert.equal(replay.json().order.storeCreditMinor, "10000");
+      const memberHistory=await app.inject({url:"/account/orders",cookies:customerCookies,remoteAddress:"192.0.2.83"});
+      assert.equal(memberHistory.statusCode,200);
+      assert.ok(memberHistory.json().orders.some(item=>item.order_number===confirmation.orderNumber));
       const invoicePath="/account/orders/"+confirmation.orderNumber+"/invoice";
       const documentRequest=(url,cookies)=>app.inject({url,cookies,remoteAddress:"192.0.2.83"});
       assert.equal((await documentRequest(invoicePath,{})).statusCode,401);
