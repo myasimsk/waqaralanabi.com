@@ -56,6 +56,15 @@ try {
     let configReads=0;
     let releaseConfig;
     const configGate=new Promise(resolve=>{releaseConfig=resolve;});
+    let addresses=[];
+    let addressWrites=0;
+    let wishlist=[];
+    let tickets=[];
+    let messages=[];
+    let noticeRead=false;
+    let ticketRead=false;
+    let testingActions=false;
+    const auditPiece={...replies["/api/catalog"].products[0],is_active:true,available:true,currency:"PKR"};
     let identity=customer;
     let savedPhotos=[
       {id:"qa-primary",alt_text:"Synthetic Burgundy primary",colour:"Burgundy",variant_id:"qa-variant"},
@@ -98,6 +107,45 @@ try {
       if(url.origin!==origin)return route.abort();
       if(url.pathname.startsWith("/api/")){
 
+        if(testingActions){
+          const path=url.pathname, method=route.request().method();
+          const send=json=>route.fulfill({json});
+          if(path==="/api/account/addresses"&&method==="GET")return send({addresses});
+          if(path.startsWith("/api/account/addresses")&&method!=="GET"){
+            addressWrites++;
+            if(method==="DELETE")addresses=[];
+            else if(path.endsWith("/default"))addresses[0].is_default=true;
+            else {
+              const {label,recipientName,phone,addressLine1,city,countryCode}=route.request().postDataJSON();
+              addresses=[{id:"qa-address",label,recipient_name:recipientName,phone,address_line_1:addressLine1,city,country_code:countryCode,is_default:false}];
+            }
+            return send({});
+          }
+          if(path==="/api/account/wishlist")return send({products:wishlist});
+          if(path==="/api/account/wishlist/"+auditPiece.id){
+            wishlist=method==="POST"?[auditPiece]:[];
+            return send({});
+          }
+          if(path==="/api/account/notifications")return send({notifications:[{id:"qa-update",summary:"Order update",category:"orders",created_at:fixtureDate,read_at:noticeRead?fixtureDate:null}]});
+          if(path==="/api/account/notifications/qa-update"&&method==="PATCH"){noticeRead=true;return send({});}
+          if(path==="/api/account/support"){
+            if(method==="GET")return send({tickets:tickets.map(t=>({...t,unread:!ticketRead}))});
+            const {subject,body}=route.request().postDataJSON();
+            tickets=[{id:"qa-ticket",subject,status:"open"}];
+            messages=[{id:"first",body,author:"customer",created_at:fixtureDate}];
+            return send({id:"qa-ticket"});
+          }
+          if(path==="/api/account/support/qa-ticket")return send({ticket:tickets[0],messages});
+          if(path==="/api/account/support/qa-ticket/read"){
+            assert.equal(route.request().postDataJSON().messageId,messages.at(-1).id);
+            ticketRead=true;
+            return send({});
+          }
+          if(path==="/api/account/support/qa-ticket/messages"){
+            messages.push({id:"reply",body:route.request().postDataJSON().body,author:"customer",created_at:fixtureDate});
+            return send({});
+          }
+        }
         if(visualMode&&url.pathname==="/api/checkout/orders"){
           checkoutRequests++;
           if(checkoutRequests===1){
@@ -281,6 +329,80 @@ try {
       await tabs.locator('[data-tab="profile"]').click();
       console.log(`WA Circle profile save and account empty states passed at ${width}px`);
 
+      testingActions=true;
+      const openAccount=()=>page.locator(".wa-account-trigger:visible,.wa-mobile-account:visible").first().click();
+      const closeAccount=()=>page.getByRole("button",{name:"Close account",exact:true}).click();
+      const tab=name=>tabs.locator(`[data-tab="${name}"]`).click();
+      const visible=label=>account.getByText(label,{exact:true}).waitFor();
+      await tab("addresses");
+      const address=page.locator("#waAddressForm");
+      await address.locator('[type="submit"]').click();
+      assert.equal(addressWrites,0);
+      for(const [name,value] of Object.entries({label:"QA Home",recipientName:"QA Member",phone:"03000000000",addressLine1:"12 QA Street",city:"Lahore"})){
+        await address.locator(`[name="${name}"]`).fill(value);
+      }
+      await address.locator('[type="submit"]').click();
+      await visible("Address saved successfully.");
+      await page.locator("[data-edit-address]").click();
+      await address.locator("[name=label]").fill("Discard this");
+      await address.getByRole("button",{name:"Cancel editing"}).click();
+      await visible("QA Home");
+      assert.equal(addressWrites,1);
+      await page.locator("[data-edit-address]").click();
+      await address.locator("[name=label]").fill("QA Studio");
+      await address.locator('[type="submit"]').click();
+      await visible("QA Studio");
+      await page.locator("[data-default-address]").click();
+      await visible("Default address updated.");
+      await closeAccount();
+      await openAccount();
+      await page.locator(".wa-address-default").waitFor();
+      page.once("dialog",dialog=>dialog.accept());
+      await page.locator("[data-delete-address]").click();
+      await visible("Address removed.");
+      assert.equal(await page.locator(".wa-address-card").count(),0);
+      await tab("updates");
+      await visible("Order update");
+      assert.match(await account.innerText(),/New ·/);
+      await page.locator("[data-update-id]").click();
+      await visible("Your first order is waiting.");
+      await closeAccount();
+      await openAccount();
+      await tab("updates");
+      await visible("Order update");
+      assert.doesNotMatch(await account.innerText(),/New ·/);
+      await tab("support");
+      await visible("Start a ticket");
+      await account.getByLabel("Subject").fill("Synthetic question");
+      await account.getByLabel("Message").fill("Where is my preview order?");
+      await account.getByRole("button",{name:"Send to Client Services"}).click();
+      await visible("Where is my preview order?");
+      await account.getByLabel("Reply").fill("Thank you for your help.");
+      await account.getByRole("button",{name:"Send reply"}).click();
+      await visible("Thank you for your help.");
+      await account.getByRole("button",{name:"All tickets"}).click();
+      await visible("Synthetic question");
+      assert.doesNotMatch(await account.innerText(),/New reply/);
+      await account.getByRole("button",{name:"Open ticket"}).click();
+      await visible("Thank you for your help.");
+      await closeAccount();
+      await page.getByRole("button",{name:"View Signature Polo Shirt in Burgundy"}).press("Enter");
+      await page.getByRole("button",{name:"Save to wishlist"}).click();
+      await page.getByRole("button",{name:"Saved to wishlist"}).waitFor();
+      await page.getByRole("button",{name:"Close product options"}).click();
+      await openAccount();
+      await tab("wishlist");
+      await visible("Signature Polo Shirt");
+      await account.getByRole("button",{name:"View options"}).click();
+      await page.locator("#productOptionsTitle").waitFor();
+      await page.getByRole("button",{name:"Close product options"}).click();
+      await openAccount();
+      await tab("wishlist");
+      await account.getByRole("button",{name:"Remove",exact:true}).click();
+      await visible("Save a piece from its product options to keep it here.");
+      testingActions=false;
+      await tab("profile");
+      console.log(`WA Circle actions passed at ${width}px`);
       const fields={fullName:"QA Draft",email:"draft@example.test",phone:"03000000000",addressLine1:"Line One",addressLine2:"Line Two",city:"Test City",region:"Punjab",postalCode:"00000"};
       const seed=async()=>{
         await page.locator("#waCheckoutForm").evaluate((form,values)=>{
