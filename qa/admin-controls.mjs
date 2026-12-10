@@ -37,7 +37,11 @@ try{
     await page.addInitScript(theme=>localStorage.setItem("wa-theme",theme),theme);
     let role="owner",loggedIn=true;
     const calls=[];
-    let createdDraft;
+    let createdDraft, draftStock, zone, discount, expense;
+    const mutations=new Map();
+    let row={product_id:"fixture-draft",variant_id:"fixture-variant",variant_revision:1,name:"QA Draft",
+      slug:"qa-draft",category:"Unisex",colour:"Burgundy",size:"M",sku:"QA-BUR-M",price_minor:650050,
+      product_active:false,variant_active:true,stock_on_hand:12,available_quantity:12,reserved_quantity:0,low_stock_threshold:2};
     let fixtureStaff;
     const staffUpdates=[];
     await page.route("**/*",async route=>{
@@ -47,6 +51,42 @@ try{
       if(url.pathname.startsWith("/api/admin/")){
         calls.push(url);
         const resource=url.pathname.slice("/api/admin/".length);
+        const method=route.request().method();
+        if(method!=="GET")mutations.set(resource,route.request().postDataJSON());
+        if(resource==="inventory")return route.fulfill({json:{inventory:createdDraft?[row]:[]}});
+        if(resource==="inventory/products/fixture-draft"&&method==="PATCH"){
+          const edit=mutations.get(resource);
+          row={...row,name:edit.name,description:edit.description,price_minor:edit.priceMinor,product_active:edit.isActive,specifications:edit.specifications};
+          return route.fulfill({json:{}});
+        }
+        if(resource==="inventory/variants/fixture-variant"&&method==="PATCH"){
+          const edit=mutations.get(resource);
+          row={...row,sku:edit.sku,stock_on_hand:edit.stockOnHand,variant_price_minor:edit.priceMinor,cost_minor:edit.costMinor};
+          return route.fulfill({json:{}});
+        }
+        if(resource==="inventory/variants/bulk-stock"){
+          draftStock=mutations.get(resource).rows[0].stockOnHand;
+          row.stock_on_hand=draftStock;
+          return route.fulfill({json:{updated:1}});
+        }
+        if(resource==="commercial")return route.fulfill({json:{zones:zone?[zone]:[],discounts:discount?[discount]:[]}});
+        if(resource==="commercial/zone"){
+          const data=mutations.get(resource);
+          zone={...data,free_from:data.freeFrom,revision:1};
+          return route.fulfill({json:{}});
+        }
+        if(resource==="commercial/discount"){
+          const data=mutations.get(resource);
+          discount={...data,max_uses:data.maxUses,product_ids:data.productIds,uses:0,revision:1};
+          return route.fulfill({json:{}});
+        }
+        if(resource==="finance")return route.fulfill({json:{summary:{},expenses:expense?[expense]:[]}});
+        if(resource==="finance/expenses"){
+          const data=mutations.get(resource);
+          expense={id:data.id,description:data.description,category:data.category,expense_date:data.date,amount_minor:data.amountMinor};
+          return route.fulfill({json:{}});
+        }
+        if(resource==="finance/summary.csv")return route.fulfill({contentType:"text/csv",headers:{"Content-Disposition":"attachment; filename=finance.csv"},body:"metric,value\nnet_revenue,0\n"});
         if(resource==="inventory/products"&&route.request().method()==="POST"){
           createdDraft=route.request().postDataJSON();
           return route.fulfill({json:{product:{id:"fixture-draft",variant_count:8,photo_count:0}}});
@@ -132,6 +172,78 @@ try{
     assert.equal(createdDraft.variants[0].priceMinor,660050);
     assert.equal(createdDraft.variants[0].costMinor,150075);
     assert.equal(new Set(createdDraft.variants.map(v=>v.sku)).size,8);
+    const editProduct=by("#editProductForm");
+    const draftRow=by("#inventoryRows tr").filter({hasText:"QA Draft"});
+    await draftRow.getByRole("button",{name:"Edit product"}).click();
+    await editProduct.locator("[name=name]").fill("Discard this name");
+    page.once("dialog",dialog=>dialog.dismiss());
+    if(await workspace.isVisible())await workspace.selectOption("orders");
+    else await by('.side-nav [data-view="orders"]').click();
+    assert.equal(await workspace.inputValue(),"inventory");
+    assert.equal(await editProduct.locator("[name=name]").inputValue(),"Discard this name");
+    page.once("dialog",dialog=>dialog.accept());
+    await by("#cancelProductEdit").click();
+    await editProduct.waitFor({state:"hidden"});
+    await draftRow.getByRole("button",{name:"Edit product"}).click();
+    await editProduct.locator("[name=name]").fill("QA Draft Updated");
+    await editProduct.locator("[name=isActive]").check();
+    await editProduct.locator('[type="submit"]').click();
+    await by("#inventoryRows").getByText("QA Draft Updated",{exact:true}).waitFor();
+    assert.equal(mutations.get("inventory/products/fixture-draft").isActive,true);
+    await by("#inventoryRows").getByRole("button",{name:"Edit product"}).click();
+    assert.equal(await editProduct.locator("[name=name]").inputValue(),"QA Draft Updated");
+    await editProduct.locator("[name=isActive]").uncheck();
+    await editProduct.locator('[type="submit"]').click();
+    await editProduct.waitFor({state:"hidden"});
+    assert.equal(mutations.get("inventory/products/fixture-draft").isActive,false);
+    await by("#inventoryRows").getByRole("button",{name:"Edit variant"}).click();
+    const variant=by("#editVariantForm");
+    for(const [name,value] of Object.entries({sku:"QA-UPDATED-M",stockOnHand:"15",variantPrice:"6700.25",cost:"1400.75"}))
+      await variant.locator(`[name="${name}"]`).fill(value);
+    await variant.locator('[type="submit"]').click();
+    await by("#inventoryRows").getByText("QA-UPDATED-M",{exact:true}).waitFor();
+    const edited=mutations.get("inventory/variants/fixture-variant");
+    assert.deepEqual([edited.sku,edited.stockOnHand,edited.priceMinor,edited.costMinor],["QA-UPDATED-M",15,670025,140075]);
+    await by("#inventorySearch").fill("missing item");
+    await by("#inventoryRows").getByText("No matching inventory records.").waitFor();
+    await by("#inventorySearch").fill("QA-UPDATED-M");
+    await by("#inventoryFilter").selectOption("inactive");
+    await by("#inventoryRows").getByText("QA-UPDATED-M",{exact:true}).waitFor();
+    await by("#inventoryRows [name=stockOnHand]").fill("16");
+    await by("#bulkStockForm [name=reason]").fill("Synthetic stock count");
+    await by("#bulkStockForm").getByRole("button").click();
+    await page.waitForFunction(()=>document.querySelector("#inventoryRows [name=stockOnHand]")?.defaultValue==="16");
+    assert.equal(draftStock,16);
+
+    await open("commercial");
+    const zoneForm=by("#zoneRule");
+    await zoneForm.locator("[name=region]").selectOption("punjab");
+    await zoneForm.locator("[name=fee]").fill("50.25");
+    await zoneForm.locator('[type="submit"]').click();
+    await by("#commercialFeedback").getByText("Draft saved.").waitFor();
+    await zoneForm.locator("[data-existing]").selectOption("punjab");
+    assert.equal(await zoneForm.locator("[name=fee]").inputValue(),"50.25");
+    assert.equal(zone.enabled,false);
+    const discountForm=by("#discountRule");
+    for(const [name,value] of Object.entries({code:"QA10",amount:"10",starts:"2026-12-01",ends:"2026-12-30",maxUses:"3"}))
+      await discountForm.locator(`[name="${name}"]`).fill(value);
+    await discountForm.locator('[type="submit"]').click();
+    await discountForm.locator("[data-existing] option[value=QA10]").waitFor({state:"attached"});
+    await discountForm.locator("[data-existing]").selectOption("QA10");
+    assert.equal(await discountForm.locator("[name=amount]").inputValue(),"10");
+    assert.equal(discount.enabled,false);
+
+    await open("finance");
+    const expenseForm=by("#expenseForm");
+    for(const [name,value] of Object.entries({description:"Synthetic packing expense",date:"2026-12-05",amount:"125.75"}))
+      await expenseForm.locator(`[name="${name}"]`).fill(value);
+    await expenseForm.locator('button[type="submit"],button:not([type])').click();
+    await by("#financeResults").getByText("Synthetic packing expense",{exact:true}).waitFor();
+    assert.equal(expense.amount_minor,12575);
+    const csv=page.waitForEvent("download");
+    await by("#downloadFinance").click();
+    assert.equal((await csv).suggestedFilename(),"finance.csv");
+    console.log(`Control Room ${engine} ${theme} ${width}px inventory editor and workspace actions passed`);
     await open("staff");
     const staffForm=by("#staffForm");
     await staffForm.locator("[name=email]").fill("synthetic-staff@example.test");
