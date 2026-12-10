@@ -168,3 +168,34 @@ The Control Room audit starts from existing passing evidence. C01 and C02 remain
 | Catalogue mutations | PostgreSQL covers draft creation, variants, overlapping saves, duplicate SKU rejection, publishing and active catalogue response | Map each editor action to its observable result |
 | Staff permissions | PostgreSQL covers staff creation/login, role-based denials, deactivation revocation and owner-only refund reveal | Verify accessible staff UI states and audit log presentation |
 | Hosted access | Anonymous protected endpoints were denied on tested Render revision | Authorised admin controls with the approved session and records |
+
+### Phase C workspace and product checkpoint
+
+| ID | Individual scenario | Scope and result |
+| --- | --- | --- |
+| C03 | Overview, Customers, Inventory, Orders, Returns, Client Services, Circle, Delivery & discounts, Storefront copy, Finance, Staff, Activity and Newsletter | Pass · each owner workspace selected and rendered at 390, 768 and 1440 px |
+| C04 | Dashboard shortcuts and mobile Workspace selector | Pass · each shortcut opens its intended workspace. Selection stays in sync |
+| C05 | Theme toggle and viewport overflow | Pass · Chromium, Firefox and Linux WebKit at all three widths in both themes |
+| C06 | Customer, order and newsletter search | Pass · Enter sends the typed search to the corresponding endpoint |
+| C07 | Staff role navigation | Pass · Manager, Support and Fulfilment see their allowed workspaces and no restricted shortcuts |
+| C08 | Restricted inventory controls | Pass · Staff can open the inventory register. Support and Fulfilment cannot see product/variant forms. The backend manager gate remains in place |
+| C09 | Sign-out | Pass · Request sent and reload shows login after fixture session revocation. PostgreSQL also covers real session revocation |
+| C10 | Audit presentation | Pass · Activity shows fixture action and reason |
+| C11 | Variant generation and validation | Pass · Empty colours rejected, two colours and four sizes generate eight distinct SKUs |
+| C12 | Draft creation | Pass · Browser verifies unpublished payload, description, size guide, product price and exact variant price, cost and stock |
+| C13 | Editor media and draft publication | Pass · Existing browser coverage verifies uploads, colour/variant scope, reordering, primary and preserving unsaved cost when removing another photo. PostgreSQL covers actual creation, duplicate SKU rejection, publishing and scoped photo durability |
+| C14 | Staff lifecycle and role enforcement | Pass for creation, password replacement, deactivation, reactivation, session revocation and restricted-resource denials in PostgreSQL. Browser editor controls tracked in C18 |
+| C15 | Hosted synthetic orders, inventory, customer and Finance reads | Blocked · Hosted browser landed on the administrator login screen with no authorised session |
+| C16 | Remaining inventory editor actions | Pending · Complete save/edit round-trip, bulk UX, photo replacement, unpublishing, unsaved-navigation behaviour and historical-order preservation |
+| C17 | Remaining workspace actions | Pending · Individual filters, pagination, modals, customer mutations, delivery, discounts, marketing, storefront content, Circle, support and expenses |
+| C18 | Staff editor actions | Pass · Browser creates a synthetic staff entry, changes Support to Fulfilment, deactivates and reactivates it, and checks password submission and clearing. PostgreSQL separately covers actual password replacement and session revocation |
+| C19 | Financial transaction reconciliation | Deferred to Phase D per scope |
+
+| Issue | Severity | Reproduction | Correction |
+| --- | --- | --- | --- |
+| WA-004 | Medium | Sign in with a restricted staff role. Activity, Returns or Newsletter entries or dashboard shortcuts can lead to a denied workspace. | Sidebar, mobile selector and dashboard shortcuts now match the existing role gates. |
+| WA-005 | Medium | Support or Fulfilment opens Inventory. Write controls appear although the API rejects their use. | Inventory reads remain available. Product and stock write controls are hidden for read-only roles. |
+
+C01 and C02 remain open. Protected hosted acceptance requires an existing authorised session. Detailed Finance reconciliation remains in Phase D.
+
+[Run 48635905154](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48635905154) covers checkpoint `30f1366`. Cloudflare reported the same revision and the admin script matched byte for byte. Render reported `475fb1e`, database connected and live commerce disabled. WA-004 and WA-005 change frontend presentation only. Current count across C03–C18 is **13 passed, zero unresolved failures, one blocked and two pending**. C01 and C02 are overlapping overview rows. C19 is out of scope for this phase.

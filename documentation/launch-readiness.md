@@ -287,3 +287,7 @@ The [Phase A matrix](master-qa.md#phase-a-follow-up-results) records 35 passed, 
 ### Phase B accessible acceptance closed
 
 The [WA Circle matrix](master-qa.md#phase-b--wa-circle) records 11 passed, zero unresolved failures, one blocked and zero pending detailed rows. [Run 48631764259](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48631764259) covers saved addresses, notification markers and recovery, support and wishlist controls on isolated browser fixtures. Actual email verification and password recovery remain blocked pending an official sender. Phase C starts from the previously passing Control Room and PostgreSQL evidence.
+
+### Phase C Control Room checkpoint
+
+WA-004 and WA-005 align staff-visible workspaces and catalogue controls with existing backend permissions. Owner and staff browser fixtures cover dashboard and Workspace navigation, variant generation, draft submission and staff editor actions. Cloudflare served the corrected admin script at `30f1366`. The [Phase C matrix](master-qa.md#phase-c-workspace-and-product-checkpoint) links [CI](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48635905154) and records remaining editor and workspace actions. Hosted record reads are blocked by the absence of an authorised admin session. No hosted data or settings were changed.
