@@ -133,3 +133,24 @@ The existing checkout and gallery suites and new storefront controls suite ran o
 [Run 48617164605](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48617164605) passed all four jobs at `2cd629c`, including the nine-width recovery suite. Earlier cases retain their evidence above.
 
 [Run 48619253627](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48619253627) verifies the Phase A closure checkpoint `3e33fa2`. The consolidated A06–A42 acceptance rows record **35 passed, zero unresolved failures, two blocked and zero pending**. A01–A05 are overlapping overview rows and are excluded from that count. A33 and A34 carry forward as hosted exceptions. The prior integration run hit its shared test-client rate limit. The fixture uses its own client address on rerun. Production throttling was kept intact.
+
+## Phase B started · WA Circle
+
+Existing Phase A and Prompt 17 evidence is reused where it covers the same control. Browser fixtures and PostgreSQL cases do not establish hosted verification.
+
+| ID | Account scenario | Evidence and scope |
+| --- | --- | --- |
+| B04 | Open/close and sign in/out | Pass · Existing workspace fixtures open, sign out, sign back in as second synthetic member and check checkout fields clear. Post-logout API replay denied in PostgreSQL |
+| B05 | Guest account claim | Pass · PostgreSQL covers wrong claim token, successful one-time registration and reuse rejection |
+| B06 | Profile save and reopen | Pass · Profile save and reopening verified in browser fixtures |
+| B07 | Orders, tracking and invoice | Pass · Hosted synthetic account listed orders and downloaded invoice. Browser fixture showed replacement tracking. PostgreSQL denies anonymous and unrelated customer invoice access |
+| B08 | Address actions | Partial · PostgreSQL confirms creation and second-account isolation. Browser edit, default selection, cancel and deletion remain open |
+| B09 | Membership and wallet | Pass · Browser fixture shows tier and next tier, credit ledger and disabled spending. PostgreSQL reconciles issue, spend, reversal and refund allocation |
+| B10 | Return and exchange states | Pass · Populated browser fixture displays refund and replacement references. PostgreSQL verifies scoped claims, photos, inspection, masked bank details and simulated settlement |
+| B11 | Notifications | Partial · Browser fixture displays updates and PostgreSQL checks earned events. Browser mark-as-read and destination navigation remain open |
+| B12 | Client Services | Partial · Existing hosted Contact entry opens service. PostgreSQL verifies ticket creation, scoped reads, both-side replies, read state, closure and reopening. Browser submit and thread controls remain open |
+| B13 | Wishlist | Pass · A37 tests persistence, duplicate prevention, removal and customer ownership at HTTP layer. Browser save/remove controls remain open |
+| B14 | Empty account states | Pass · Orders, addresses, loyalty, returns, wishlist, updates and support rendered their empty or initial states |
+| B15 | Actual email verification and recovery | Blocked · Verified email sender unavailable. No production sender changes |
+
+[Run 48619783788](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48619783788) passed all four jobs on `41442ac`. Chromium exercised the profile and account tabs at 390 and 1440 px in both themes. Firefox and Linux WebKit exercised both widths in dark mode. Phase B stays open for the remaining address, wishlist, updates and support controls.

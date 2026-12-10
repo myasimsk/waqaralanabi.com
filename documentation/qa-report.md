@@ -367,3 +367,7 @@ WA-003 fixed the footer Shop all pieces action retaining the previous category. 
 ### Phase A accessible acceptance closed
 
 The [Phase A matrix](master-qa.md#phase-a-follow-up-results) records 35 passed, zero unresolved failures, two hosted exceptions and zero pending acceptance rows. Wishlist and member checkout used PostgreSQL fixtures, while mobile navigation and exact variant/recommendation paths used browser fixtures. Existing hosted invoice evidence was reused. [CI on 3e33fa2](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48619253627) is the closure run. A33 and A34 carry forward to final acceptance. No hosted orders, settings or records were changed.
+
+### Phase B first checkpoint
+
+[Run 48619783788](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48619783788) passed all four jobs on `41442ac`. Profile edits persisted after reopening the panel and the seven account tabs rendered their empty or initial states. The [Phase B matrix](master-qa.md#phase-b-started--wa-circle) records remaining account controls and hosted limitations.
