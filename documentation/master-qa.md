@@ -9,8 +9,8 @@ Baseline b6488f0. Phase A closed for accessible checks. Hosted exceptions carry 
 | A03 | A | Open hamburger, all five links, contrast, 44 px targets and close on selection | Pass · Chromium, Firefox and WebKit at 390 px in both themes. Hosted exception A33 |
 | A04 | A | Product options, availability, photos, gallery, details, wishlist and bag | Pass · browser and PostgreSQL fixtures |
 | A05 | A | Guest and member checkout, payment proof, discounts, recovery, confirmation and invoice | Pass · isolated checkout and signed-in hosted invoice. Hosted exception A34 |
-| B01 | B | Circle sessions, account isolation, profile, addresses, orders, tracking, invoices and wishlist | Pending |
-| B02 | B | Membership, loyalty, wallet, returns, exchanges, notifications and Client Services | Pending |
+| B01 | B | Circle sessions, account isolation, profile, addresses, orders, tracking, invoices and wishlist | Pass · isolated fixtures and earlier hosted order/invoice access |
+| B02 | B | Membership, loyalty, wallet, returns, exchanges, notifications and Client Services | Pass · isolated fixtures |
 | B03 | B | Official email verification and password recovery | Blocked · official sender unavailable |
 | C01 | C | Control Room navigation, workspaces, product drafts, variants, media and publishing | Pending |
 | C02 | C | Owner/admin/staff visibility and backend permissions, customers, settings and audits | Pending |
@@ -134,7 +134,7 @@ The existing checkout and gallery suites and new storefront controls suite ran o
 
 [Run 48619253627](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48619253627) verifies the Phase A closure checkpoint `3e33fa2`. The consolidated A06–A42 acceptance rows record **35 passed, zero unresolved failures, two blocked and zero pending**. A01–A05 are overlapping overview rows and are excluded from that count. A33 and A34 carry forward as hosted exceptions. The prior integration run hit its shared test-client rate limit. The fixture uses its own client address on rerun. Production throttling was kept intact.
 
-## Phase B started · WA Circle
+## Phase B · WA Circle
 
 Existing Phase A and Prompt 17 evidence is reused where it covers the same control. Browser fixtures and PostgreSQL cases do not establish hosted verification.
 
@@ -144,13 +144,27 @@ Existing Phase A and Prompt 17 evidence is reused where it covers the same contr
 | B05 | Guest account claim | Pass · PostgreSQL covers wrong claim token, successful one-time registration and reuse rejection |
 | B06 | Profile save and reopen | Pass · Profile save and reopening verified in browser fixtures |
 | B07 | Orders, tracking and invoice | Pass · Hosted synthetic account listed orders and downloaded invoice. Browser fixture showed replacement tracking. PostgreSQL denies anonymous and unrelated customer invoice access |
-| B08 | Address actions | Partial · PostgreSQL confirms creation and second-account isolation. Browser edit, default selection, cancel and deletion remain open |
+| B08 | Address actions | Pass · Browser fixture validates required fields, creates, cancels an edit, saves an edit, selects default, reopens and deletes. PostgreSQL confirms creation and ownership isolation |
 | B09 | Membership and wallet | Pass · Browser fixture shows tier and next tier, credit ledger and disabled spending. PostgreSQL reconciles issue, spend, reversal and refund allocation |
 | B10 | Return and exchange states | Pass · Populated browser fixture displays refund and replacement references. PostgreSQL verifies scoped claims, photos, inspection, masked bank details and simulated settlement |
-| B11 | Notifications | Partial · Browser fixture displays updates and PostgreSQL checks earned events. Browser mark-as-read and destination navigation remain open |
-| B12 | Client Services | Partial · Existing hosted Contact entry opens service. PostgreSQL verifies ticket creation, scoped reads, both-side replies, read state, closure and reopening. Browser submit and thread controls remain open |
-| B13 | Wishlist | Pass · A37 tests persistence, duplicate prevention, removal and customer ownership at HTTP layer. Browser save/remove controls remain open |
+| B11 | Notifications | Pass · Browser fixture counts one unread marker, opens Orders via the update, then shows zero unread markers after reopen. Loading, temporary error and recovery exercised. No separate numeric badge exists |
+| B12 | Client Services | Pass · Browser fixture submits a ticket, sends a reply, returns to the list, opens the conversation, checks read state and verifies closed threads offer no reply. PostgreSQL covers scoped reads and staff actions |
+| B13 | Wishlist | Pass · Browser fixture saves from product options, reopens Circle, views product options from the saved item and removes it to restore the empty state. A37 covers duplicate prevention and account ownership |
 | B14 | Empty account states | Pass · Orders, addresses, loyalty, returns, wishlist, updates and support rendered their empty or initial states |
 | B15 | Actual email verification and recovery | Blocked · Verified email sender unavailable. No production sender changes |
 
-[Run 48619783788](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48619783788) passed all four jobs on `41442ac`. Chromium exercised the profile and account tabs at 390 and 1440 px in both themes. Firefox and Linux WebKit exercised both widths in dark mode. Phase B stays open for the remaining address, wishlist, updates and support controls.
+[Run 48619783788](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48619783788) passed all four jobs on `41442ac`. Chromium exercised the profile and account tabs at 390 and 1440 px in both themes. Firefox and Linux WebKit exercised both widths in dark mode. That checkpoint covered the first account cases.
+
+
+[Run 48631764259](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48631764259) is the Phase B closure run on `c9b7998`. The detailed B04–B15 rows record **11 passed, zero unresolved failures, one blocked and zero pending**. The overview rows B01–B03 overlap and are excluded from the count. Chromium exercised 390 and 1440 px in both themes. Firefox and Linux WebKit exercised both widths in dark mode. Fixtures preserved hosted records. Actual email verification and recovery remain blocked. No application defect was reproduced in this follow-up, so there is no new issue ID.
+
+## Phase C · Entry evidence
+
+The Control Room audit starts from existing passing evidence. C01 and C02 remain open while the individual controls are audited.
+
+| Area | Reusable evidence | Next coverage |
+| --- | --- | --- |
+| Product media | Mobile browser fixture covers adding photos, preserving unsaved cost when deleting a secondary image and setting primary order | Full draft editor, bulk operation controls and tablet/desktop flow |
+| Catalogue mutations | PostgreSQL covers draft creation, variants, overlapping saves, duplicate SKU rejection, publishing and active catalogue response | Map each editor action to its observable result |
+| Staff permissions | PostgreSQL covers staff creation/login, role-based denials, deactivation revocation and owner-only refund reveal | Verify accessible staff UI states and audit log presentation |
+| Hosted access | Anonymous protected endpoints were denied on tested Render revision | Authorised admin controls with the approved session and records |

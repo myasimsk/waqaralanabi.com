@@ -283,3 +283,7 @@ The [Phase A matrix](master-qa.md#phase-a-follow-up-results) records 35 passed, 
 ### Phase B first checkpoint
 
 [Run 48619783788](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48619783788) passed all four jobs on `41442ac`. Profile edits persisted after reopening the panel and the seven account tabs rendered their empty or initial states. The [Phase B matrix](master-qa.md#phase-b-started--wa-circle) records remaining account controls and hosted limitations.
+
+### Phase B accessible acceptance closed
+
+The [WA Circle matrix](master-qa.md#phase-b--wa-circle) records 11 passed, zero unresolved failures, one blocked and zero pending detailed rows. [Run 48631764259](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48631764259) covers saved addresses, notification markers and recovery, support and wishlist controls on isolated browser fixtures. Actual email verification and password recovery remain blocked pending an official sender. Phase C starts from the previously passing Control Room and PostgreSQL evidence.
