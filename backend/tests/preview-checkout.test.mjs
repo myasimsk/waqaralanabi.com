@@ -115,7 +115,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(history.json().orders[0].order_number, registration.orderNumber);
 
       const wishPath = "/account/wishlist/" + catalogue.json().products[0].id;
-      const wish = (method, url, cookies = customerCookies) => app.inject({ method, url, cookies });
+      const wish = (method, url, cookies = customerCookies) => app.inject({ method, url, cookies, remoteAddress:"192.0.2.86" });
       assert.equal((await wish("POST", wishPath, {})).statusCode, 401);
       const repeatedWishlistSaves = await Promise.all([wish("POST", wishPath), wish("POST", wishPath)]);
       assert.ok(repeatedWishlistSaves.every(response => response.statusCode === 200));
