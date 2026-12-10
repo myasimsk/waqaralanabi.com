@@ -37,6 +37,7 @@ try{
     await page.addInitScript(theme=>localStorage.setItem("wa-theme",theme),theme);
     let role="owner",loggedIn=true;
     const calls=[];
+    let createdDraft;
     await page.route("**/*",async route=>{
       const url=new URL(route.request().url());
       if(url.origin!==origin)return route.abort();
@@ -44,6 +45,10 @@ try{
       if(url.pathname.startsWith("/api/admin/")){
         calls.push(url);
         const resource=url.pathname.slice("/api/admin/".length);
+        if(resource==="inventory/products"&&route.request().method()==="POST"){
+          createdDraft=route.request().postDataJSON();
+          return route.fulfill({json:{product:{id:"fixture-draft",variant_count:8,photo_count:0}}});
+        }
         if(resource==="logout"){loggedIn=false;return route.fulfill({json:{}});}
         if(resource==="me")return route.fulfill(loggedIn?{json:{admin:{id:"qa-owner",email:"owner@example.test",role}}}:{status:401,json:{}});
         return route.fulfill({json:payloads[resource]||{}});
@@ -93,6 +98,24 @@ try{
     await by("#newProductColours").fill("Burgundy, Cream");
     await by("#buildProductVariants").click();
     assert.equal(await by("#newVariantRows tr").count(),8);
+    const draft=by("#productForm");
+    for(const [field,value] of Object.entries({name:"QA Draft",slug:"qa-draft",price:"6500.50",
+      description:"Synthetic description",sizeGuide:"Chest 106 cm",gsm:"240"})){
+      await draft.locator(`[name="${field}"]`).fill(value);
+    }
+    await by("#newVariantRows [data-price]").first().fill("6600.50");
+    await by("#newVariantRows [data-cost]").first().fill("1500.75");
+    await by("#newVariantRows [data-stock]").first().fill("12");
+    await draft.getByRole("button",{name:"Save product and variants"}).click();
+    await by("#notice").getByText(/Product saved with 8 variants/).waitFor();
+    assert.equal(createdDraft.isActive,false);
+    assert.equal(createdDraft.priceMinor,650050);
+    assert.equal(createdDraft.description,"Synthetic description");
+    assert.equal(createdDraft.specifications.sizeGuide,"Chest 106 cm");
+    assert.equal(createdDraft.variants[0].stockOnHand,12);
+    assert.equal(createdDraft.variants[0].priceMinor,660050);
+    assert.equal(createdDraft.variants[0].costMinor,150075);
+    assert.equal(new Set(createdDraft.variants.map(v=>v.sku)).size,8);
     await by("#logoutButton").click();
     await by("#loginEmail").waitFor();
     assert.ok(calls.some(url=>url.pathname==="/api/admin/logout"));
@@ -108,6 +131,9 @@ try{
         assert.equal(await by(`.side-nav [data-view="${view}"]`).isVisible(),false);
         assert.equal(await by(`[data-go="${view}"]:visible`).count(),0);
       }
+      await open("inventory");
+      assert.equal(await by("#productForm").isVisible(),staffRole==="manager");
+      assert.equal(await by("#variantForm").isVisible(),staffRole==="manager");
       await open("orders");
     }
     console.log(`Control Room ${engine} ${theme} ${width}px owner and staff controls passed`);

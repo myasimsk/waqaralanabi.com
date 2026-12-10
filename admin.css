@@ -113,3 +113,8 @@ html[data-theme=dark] :is(.login-card h1 em,#adminRole){color:#efb8c9}
   #orderDetail button, .admin-shell .toolbar :is(button,input,select) { min-height: 44px; }
   .admin-shell .toolbar { flex-wrap: wrap; }
 }
+
+/* Keep stock visible for staff whose role cannot edit the catalogue. */
+.inventory-read-only :is(.inventory-form, #bulkStockForm, [data-stock-form], [data-edit-product], [data-edit-variant], [data-product-status]) {
+  display: none;
+}

@@ -1162,6 +1162,7 @@ async function loadActivity() {
 }
 async function enterAdmin(admin) {
   state.admin=admin; $("#adminEmail").textContent=admin.email; $("#adminRole").textContent=admin.role.toUpperCase();
+  $("#view-inventory").classList.toggle("inventory-read-only",!["owner","manager"].includes(admin.role));
   const permissions={
     returns:["owner","manager","support"],
     support:["owner","manager","support"],
