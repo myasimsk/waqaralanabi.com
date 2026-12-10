@@ -113,6 +113,12 @@ try {
         }
         if(url.pathname==="/api/auth/logout"){identity=null;return route.fulfill({json:{}});}
         if(url.pathname==="/api/auth/login"){identity={fullName:"Second QA Member",email:"second@example.test"};return route.fulfill({json:{customer:identity}});}
+        if(url.pathname==="/api/account/profile"&&route.request().method()==="PATCH"){
+          const changes=route.request().postDataJSON();
+          assert.equal(changes.fullName,"Updated QA Member");
+          identity={...identity,...changes};
+          return route.fulfill({json:{customer:identity}});
+        }
         if(url.pathname==="/api/account/profile")return route.fulfill({status:identity?200:401,json:{customer:identity}});
         if(url.pathname==="/api/admin/inventory"){
           return route.fulfill({json:{inventory:replies[url.pathname].inventory.map(row=>({...row,uploaded_photos:savedPhotos}))}});
@@ -255,6 +261,26 @@ try {
       continue;
     }
     if(process.env.WA_GUEST_QA==="1"){
+      const profile=page.locator("#waProfileForm");
+      await profile.locator("[name=fullName]").fill("Updated QA Member");
+      await profile.locator("button[type=submit]").click();
+      await account.getByText("Your details have been updated.",{exact:true}).waitFor();
+      await page.getByRole("button",{name:"Close account",exact:true}).click();
+      await page.locator(".wa-account-trigger:visible,.wa-mobile-account:visible").first().click();
+      await page.getByRole("heading",{name:/Updated QA Member/}).waitFor();
+      const tabs=page.locator("#waAccountTabs");
+      for(const [tab,message] of [
+        ["orders","Your first order is waiting."],["addresses","Saved addresses."],
+        ["loyalty","No points transactions yet."],["returns","No delivered, paid orders are eligible right now."],
+        ["wishlist","Save a piece from its product options to keep it here."],
+        ["updates","Your order, return, and support updates will appear here."],["support","Start a ticket"],
+      ]){
+        await tabs.locator(`[data-tab="${tab}"]`).click();
+        await account.getByText(message,{exact:true}).waitFor();
+      }
+      await tabs.locator('[data-tab="profile"]').click();
+      console.log(`WA Circle profile save and account empty states passed at ${width}px`);
+
       const fields={fullName:"QA Draft",email:"draft@example.test",phone:"03000000000",addressLine1:"Line One",addressLine2:"Line Two",city:"Test City",region:"Punjab",postalCode:"00000"};
       const seed=async()=>{
         await page.locator("#waCheckoutForm").evaluate((form,values)=>{
