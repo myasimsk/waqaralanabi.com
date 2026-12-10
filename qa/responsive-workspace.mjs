@@ -62,6 +62,9 @@ try {
     let tickets=[];
     let messages=[];
     let noticeRead=false;
+    let failNotifications=false;
+    let releaseNotifications;
+    const notificationGate=new Promise(resolve=>{releaseNotifications=resolve;});
     let ticketRead=false;
     let testingActions=false;
     const auditPiece={...replies["/api/catalog"].products[0],is_active:true,available:true,currency:"PKR"};
@@ -126,7 +129,13 @@ try {
             wishlist=method==="POST"?[auditPiece]:[];
             return send({});
           }
-          if(path==="/api/account/notifications")return send({notifications:[{id:"qa-update",summary:"Order update",category:"orders",created_at:fixtureDate,read_at:noticeRead?fixtureDate:null}]});
+          if(path==="/api/account/notifications"){
+            if(failNotifications){
+              await notificationGate;
+              return route.fulfill({status:503,json:{message:"Synthetic update service unavailable."}});
+            }
+            return send({notifications:[{id:"qa-update",summary:"Order update",category:"orders",created_at:fixtureDate,read_at:noticeRead?fixtureDate:null}]});
+          }
           if(path==="/api/account/notifications/qa-update"&&method==="PATCH"){noticeRead=true;return send({});}
           if(path==="/api/account/support"){
             if(method==="GET")return send({tickets:tickets.map(t=>({...t,unread:!ticketRead}))});
@@ -363,7 +372,7 @@ try {
       assert.equal(await page.locator(".wa-address-card").count(),0);
       await tab("updates");
       await visible("Order update");
-      assert.match(await account.innerText(),/New ·/);
+      assert.equal((await account.innerText()).match(/New ·/g)?.length,1);
       await page.locator("[data-update-id]").click();
       await visible("Your first order is waiting.");
       await closeAccount();
@@ -371,6 +380,16 @@ try {
       await tab("updates");
       await visible("Order update");
       assert.doesNotMatch(await account.innerText(),/New ·/);
+      await tab("profile");
+      failNotifications=true;
+      await tab("updates");
+      await visible("Loading updates…");
+      releaseNotifications();
+      await visible("Synthetic update service unavailable.");
+      failNotifications=false;
+      await tab("profile");
+      await tab("updates");
+      await visible("Order update");
       await tab("support");
       await visible("Start a ticket");
       await account.getByLabel("Subject").fill("Synthetic question");
@@ -385,6 +404,11 @@ try {
       assert.doesNotMatch(await account.innerText(),/New reply/);
       await account.getByRole("button",{name:"Open ticket"}).click();
       await visible("Thank you for your help.");
+      await account.getByRole("button",{name:"All tickets"}).click();
+      tickets[0].status="closed";
+      await account.getByRole("button",{name:"Open ticket"}).click();
+      await visible("closed");
+      assert.equal(await account.getByRole("button",{name:"Send reply"}).count(),0);
       await closeAccount();
       await page.getByRole("button",{name:"View Signature Polo Shirt in Burgundy"}).press("Enter");
       await page.getByRole("button",{name:"Save to wishlist"}).click();
