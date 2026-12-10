@@ -42,7 +42,8 @@ try{
     let row={product_id:"fixture-draft",variant_id:"fixture-variant",variant_revision:1,name:"QA Draft",
       slug:"qa-draft",category:"Unisex",colour:"Burgundy",size:"M",sku:"QA-BUR-M",price_minor:650050,
       product_active:false,variant_active:true,stock_on_hand:12,available_quantity:12,reserved_quantity:0,low_stock_threshold:2};
-    let fixtureStaff;
+    let fixtureStaff, reply;
+    const ticket={id:"qa-ticket",subject:"Synthetic delivery question",full_name:"Synthetic Customer",status:"open"};
     const staffUpdates=[];
     await page.route("**/*",async route=>{
       const url=new URL(route.request().url());
@@ -91,6 +92,16 @@ try{
           createdDraft=route.request().postDataJSON();
           return route.fulfill({json:{product:{id:"fixture-draft",variant_count:8,photo_count:0}}});
         }
+        if(resource==="support")return route.fulfill({json:{tickets:url.searchParams.get("status")===ticket.status?[ticket]:[]}});
+        if(resource==="support/qa-ticket"){
+          if(method==="PATCH")ticket.status=mutations.get(resource).status;
+          return route.fulfill({json:{ticket,messages:reply?[{author:"staff",body:reply}]:[]}});
+        }
+        if(resource==="support/qa-ticket/messages"){
+          reply=mutations.get(resource).body;
+          return route.fulfill({json:{}});
+        }
+        if(resource==="circle"&&method==="PATCH")return route.fulfill({json:{revision:2}});
         if(resource==="staff"){
           if(route.request().method()==="POST"){
             const {email,role}=route.request().postDataJSON();
@@ -243,6 +254,30 @@ try{
     const csv=page.waitForEvent("download");
     await by("#downloadFinance").click();
     assert.equal((await csv).suggestedFilename(),"wa-finance-2026-12-01-to-2026-12-05.csv");
+    await open("support");
+    const inbox=by("#supportInbox");
+    await inbox.getByRole("button",{name:"Open ticket"}).click();
+    await inbox.locator("[name=body]").fill("Synthetic reply");
+    await inbox.getByRole("button",{name:"Send reply"}).click();
+    await inbox.getByText("Synthetic reply",{exact:true}).waitFor();
+    await inbox.getByRole("button",{name:"Close ticket"}).click();
+    await inbox.getByRole("button",{name:"Reopen ticket"}).waitFor();
+    await inbox.getByRole("button",{name:"Back to inbox"}).click();
+    await inbox.getByText("No tickets in this view.").waitFor();
+    await by("#supportStatus").selectOption("closed");
+    await inbox.getByRole("button",{name:"Open ticket"}).click();
+    await inbox.getByRole("button",{name:"Reopen ticket"}).click();
+    await inbox.getByRole("button",{name:"Close ticket"}).waitFor();
+
+    await open("circle");
+    const circleForm=by("#circleSettings");
+    await by("#circleAddTier").click();
+    await circleForm.locator("[name=tierName]").fill("Synthetic tier");
+    await circleForm.locator('[type="submit"]').click();
+    await by("#circleFeedback").getByText("WA Circle settings saved.").waitFor();
+    const circleSettings=mutations.get("circle");
+    assert.equal(circleSettings.tiers[0].name,"Synthetic tier");
+    assert.deepEqual([circleSettings.refundRewardEnabled,circleSettings.refundToCredit,circleSettings.exchangeToCredit],[false,false,false]);
     console.log(`Control Room ${engine} ${theme} ${width}px inventory editor and workspace actions passed`);
     await open("staff");
     const staffForm=by("#staffForm");
