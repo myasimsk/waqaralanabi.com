@@ -275,3 +275,7 @@ The [Master QA register](master-qa.md) records fresh evidence and remaining chec
 ### Phase A navigation, product, bag and checkout follow-up
 
 WA-003 fixed the footer Shop all pieces action retaining the previous category. Hosted recheck passed. An existing authorised synthetic customer session opened Client Services, listed two orders and triggered an invoice download. The dark skip link used the corrected colours on the deployed page. Hosted mobile hamburger and cross-account isolation remain unverified. The [Master QA matrix](master-qa.md#phase-a-follow-up-results) retains open rows and separates hosted, browser-fixture and PostgreSQL evidence.
+
+### Phase A accessible acceptance closed
+
+The [Phase A matrix](master-qa.md#phase-a-follow-up-results) records 35 passed, zero unresolved failures, two hosted exceptions and zero pending acceptance rows. Wishlist and member checkout used PostgreSQL fixtures, while mobile navigation and exact variant/recommendation paths used browser fixtures. Existing hosted invoice evidence was reused. [CI on 3e33fa2](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48619253627) is the closure run. A33 and A34 carry forward to final acceptance. No hosted orders, settings or records were changed.

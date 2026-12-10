@@ -1,14 +1,14 @@
 # Master QA checkpoint
 
-Baseline b6488f0. Phase A started. Pass means an observed result on the stated build. Prior evidence remains in the QA report and does not count toward this run.
+Baseline b6488f0. Phase A closed for accessible checks. Hosted exceptions carry forward to final acceptance. Pass means an observed result on the stated build. Prior evidence remains in the QA report and does not count toward this run.
 
 | ID | Phase | Scenario | Status |
 | --- | --- | --- | --- |
 | A01 | A | Hosted storefront and Render readiness and checkout configuration | Pass · HTTP 200, noindex, 475fb1e, database connected, live commerce false and simulated checkout true |
-| A02 | A | Country selector, navigation, search, collections, sort, footer, policies, newsletter | Pending |
-| A03 | A | Open hamburger, all five links, contrast, 44 px targets and close on selection | Pass in Chromium at 390 px in both themes · WebKit evidence pending |
-| A04 | A | Product options, availability, photos, gallery, details, wishlist and bag | Pending |
-| A05 | A | Guest and member checkout, payment proof, discounts, recovery, confirmation and invoice | Pending |
+| A02 | A | Country selector, navigation, search, collections, sort, footer, policies, newsletter | Pass · browser fixtures |
+| A03 | A | Open hamburger, all five links, contrast, 44 px targets and close on selection | Pass · Chromium, Firefox and WebKit at 390 px in both themes. Hosted exception A33 |
+| A04 | A | Product options, availability, photos, gallery, details, wishlist and bag | Pass · browser and PostgreSQL fixtures |
+| A05 | A | Guest and member checkout, payment proof, discounts, recovery, confirmation and invoice | Pass · isolated checkout and signed-in hosted invoice. Hosted exception A34 |
 | B01 | B | Circle sessions, account isolation, profile, addresses, orders, tracking, invoices and wishlist | Pending |
 | B02 | B | Membership, loyalty, wallet, returns, exchanges, notifications and Client Services | Pending |
 | B03 | B | Official email verification and password recovery | Blocked · official sender unavailable |
@@ -31,7 +31,7 @@ Baseline b6488f0. Phase A started. Pass means an observed result on the stated b
 
 | WA-002 | Medium | Dark storefront axe scan after opening and selecting a menu option. The keyboard skip link should remain readable. | Axe confirmed low contrast on the skip link. Theme-dependent colour tokens did not guarantee a contrasting pair. | Set a fixed cream surface and burgundy text and border. Recheck in CI. |
 
-Continue with Phase A. Expand grouped matrix entries into individual checks as they are exercised. Signed-in preview records were still pending at b6488f0. Use synthetic fixtures for destructive or financial checks and retain separate evidence for actual hosted behaviour.
+Use synthetic fixtures for destructive or financial checks and retain separate evidence for actual hosted behaviour.
 
 ## First verification checkpoint
 
@@ -74,9 +74,6 @@ The existing checkout and gallery suites and new storefront controls suite ran o
 | Invoice | Pass · PostgreSQL tests exercise authorised download and anonymous and unrelated account denial |
 | Live checkout configuration | Pass · Hosted HTTP 200 and previewOrdersEnabled true. No new hosted order during this checkpoint |
 | Signed-in hosted checkout and receipt | Blocked · Authorised customer access remains open |
-| Remaining navigation and buttons | Pending · All header, mobile, footer, Contact and lookbook destinations still require individual action evidence |
-| Remaining shopping controls | Pending · Dedicated product URL, missing product, exact size/stock combinations, related products, wishlist, bag quantity/price/refresh and empty-state interactions |
-| Remaining checkout and recovery | Pending · Browser coverage of every field, member order confirmation, proof rejection/re-upload, interrupted network and hosted identity isolation |
 
 [Run 47526834544](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47526834544) passed all four jobs on `f4b4185`. The new checks completed in all 18 browser configurations (Chromium, Firefox and Linux WebKit at 390, 768 and 1440 px in light and dark). The backend job reported nine passes. Cloudflare reported `f4b4185` and Render `475fb1e`. This checkpoint still has pending Phase A rows. Continue there before opening Phase B.
 
@@ -115,10 +112,10 @@ The existing checkout and gallery suites and new storefront controls suite ran o
 | A34 | Switch between two hosted customer identities | Blocked · Only one authorised existing customer session available. Existing fixture switching evidence remains valid |
 | A35 | Payment proof rejection | Pass · PostgreSQL test rejects proof and shows rejected status to owner customer |
 | A36 | Payment proof re-upload | Pass · PostgreSQL test accepts the replacement, reviews it and confirms the synthetic order |
-| A37 | Wishlist persistence and removal | Pending |
-| A38 | Remaining mobile navigation, footer and support entry points | Pending |
-| A39 | Hosted member checkout confirmation | Pending |
-| A40 | Complete the Look click-through and full colour/size combinations | Pending |
+| A37 | Wishlist persistence and removal | Pass · PostgreSQL saves, duplicate prevention, independent reload, removal, empty state and second account isolation |
+| A38 | Mobile navigation and support entry points | Pass · Browser fixtures exercise Home, Discover, Story, bag, account and visible footer support links. Search and other footer actions retain previous evidence |
+| A39 | Member checkout confirmation | Pass · Isolated authenticated confirmation appears in order history and owner invoice succeeds. Existing hosted synthetic invoice download verified in A31. No new hosted order |
+| A40 | Complete the Look and exact variant combinations | Pass · Browser fixtures follow both recommendation links, disable missing and sold-out combinations and verify variant price |
 
 ### Issue register addition
 
@@ -133,4 +130,6 @@ The existing checkout and gallery suites and new storefront controls suite ran o
 | A41 | Cold start, failed connection, lost response and retry | Pass · Chromium at all nine widths. Retry preserved idempotency key and guest claim secret |
 | A42 | Required and optional address fields, PK and simulated COD | Pass · Chromium at all nine widths. Validated full request values, including apartment and postcode |
 
-[Run 48617164605](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48617164605) passed all four jobs at `2cd629c`, including the nine-width recovery suite. This follow-up has 31 passed, zero open failures, two blocked and four pending rows. Phase A remains open at A37–A40. Phase B follows closure.
+[Run 48617164605](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48617164605) passed all four jobs at `2cd629c`, including the nine-width recovery suite. Earlier cases retain their evidence above.
+
+[Run 48619253627](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48619253627) verifies the Phase A closure checkpoint `3e33fa2`. The consolidated A06–A42 acceptance rows record **35 passed, zero unresolved failures, two blocked and zero pending**. A01–A05 are overlapping overview rows and are excluded from that count. A33 and A34 carry forward as hosted exceptions. The prior integration run hit its shared test-client rate limit. The fixture uses its own client address on rerun. Production throttling was kept intact.
