@@ -80,7 +80,7 @@ try {
     await page.locator("#waPlaceOrder").press("Enter");
     assert.equal(submissions.length, 0, "Missing required fields must not submit");
     for (const [name, value] of Object.entries({ fullName:"Synthetic QA", email:"checkout-qa@example.test",
-      phone:"03000000000", addressLine1:"123 Test Street", city:"Test City", region:"Punjab" })) {
+      phone:"03000000000", addressLine1:"123 Test Street", addressLine2:"Unit 3", city:"Test City", region:"Punjab", postalCode:"46000" })) {
       const input=form.locator(`[name="${name}"]`);
       if(name==="region")await input.selectOption(value);else await input.fill(value);
     }
@@ -90,6 +90,11 @@ try {
     await page.getByText("WAT-QA-123", { exact: true }).waitFor();
     assert.equal(submissions.length, 2);
     assert.equal(submissions[1].expectedSubtotalMinor,625049);
+    assert.deepEqual(
+      Object.fromEntries(["fullName","email","phone","addressLine1","addressLine2","city","region","postalCode","countryCode","paymentMethod"].map(key=>[key,submissions[1][key]])),
+      {fullName:"Synthetic QA",email:"checkout-qa@example.test",phone:"03000000000",addressLine1:"123 Test Street",
+        addressLine2:"Unit 3",city:"Test City",region:"Punjab",postalCode:"46000",countryCode:"PK",paymentMethod:"cod"}
+    );
     assert.equal(submissions[0].idempotencyKey, submissions[1].idempotencyKey);
     if(walletTest){
       assert.equal(submissions[0].expectedStoreCreditMinor,10000);

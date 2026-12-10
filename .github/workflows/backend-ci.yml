@@ -10,6 +10,7 @@ on:
       - "qa/refund-bank-ui.py"
       - "qa/responsive-workspace.mjs"
       - "qa/storefront-controls.mjs"
+      - "qa/checkout-regression.mjs"
       - "qa/gallery-regression.mjs"
       - "script.js"
       - "account.js"
@@ -24,6 +25,7 @@ on:
       - "qa/refund-bank-ui.py"
       - "qa/responsive-workspace.mjs"
       - "qa/storefront-controls.mjs"
+      - "qa/checkout-regression.mjs"
       - "qa/gallery-regression.mjs"
       - "script.js"
       - "account.js"
@@ -121,6 +123,7 @@ jobs:
           WA_THEME=dark node qa/responsive-workspace.mjs
           node qa/gallery-regression.mjs
           node qa/storefront-controls.mjs
+          node qa/checkout-regression.mjs
       - name: Capture visual comparison and check six widths
         run: |
           export WA_PLAYWRIGHT_MODULE="$RUNNER_TEMP/wa-driver/node_modules/playwright-core/index.mjs"
