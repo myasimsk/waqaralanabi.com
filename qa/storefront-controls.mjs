@@ -16,6 +16,8 @@ const products = [
   id:slug, slug, name, category, price_minor:String(price),
   variants:[{id:slug+"-variant",colour,size,available:true,price_minor:String(price)}],
 }));
+products[0].specifications = { completeLook:["alpha-set"], related:["beta-tee"] };
+products[0].variants.push({id:"sold-out",colour:"Burgundy",size:"XL",available:false,price_minor:"650000"});
 const mime = {html:"text/html",css:"text/css",js:"application/javascript",svg:"image/svg+xml"};
 try {
   for (const width of [390,768,1440]) {
@@ -115,6 +117,34 @@ try {
       await wait(()=>document.querySelector("#newsletterMessage").textContent.includes("signed up"),"Newsletter retry and confirmation");
       await by("#backTop").click();
       await wait(()=>window.scrollY===0,"Back to top");
+      await page.goto(origin+"/?store=pk&product=zeta-polo");
+      await by("h1#productOptionsTitle").waitFor();
+      assert.equal(await by("h1#productOptionsTitle").innerText(),"Zeta Polo");
+      assert.match(await page.title(),/^Zeta Polo/);
+      const related=by(".product-page-related");
+      assert.match(await related.filter({hasText:"Complete the Look"}).getByRole("link",{name:"Alpha Set"}).getAttribute("href"),/product=alpha-set/);
+      await related.filter({hasText:"More from the collection"}).getByRole("link",{name:"Beta Tee"}).click();
+      assert.equal(await by("h1#productOptionsTitle").innerText(),"Beta Tee");
+      await page.goBack();
+      await by("h1#productOptionsTitle").waitFor();
+      assert.ok(await by('[data-option-size="XL"]').isDisabled());
+      await by('[data-option-size="M"]').click();
+      await by("#confirmAddToBag").click();
+      assert.match(await by("#subtotal").innerText(),/6,500/);
+      await by("#bagItems").getByRole("button",{name:"Increase quantity"}).click();
+      assert.match(await by("#subtotal").innerText(),/13,000/);
+      await by("#bagItems").getByRole("button",{name:"Decrease quantity"}).click();
+      assert.match(await by("#subtotal").innerText(),/6,500/);
+      await page.reload();
+      await by("h1#productOptionsTitle").waitFor();
+      await by(await by("#bagOpen").isVisible()?"#bagOpen":"#mobileBagAction").click();
+      assert.equal(await by("#bagItems .bag-line h3").innerText(),"Zeta Polo");
+      await by("#bagItems .remove-item").click();
+      assert.equal(await by("#bagItems .bag-line").count(),0);
+      assert.ok(await by("#checkoutButton").isDisabled());
+      console.log([engine,theme,width,"Dedicated products, recommendations, stock and bag"].join(" · "));
+      await page.goto(origin+"/?store=pk&product=absent");
+      await wait(()=>document.querySelector("#productPageStatus")?.textContent.includes("unavailable"),"Missing product");
       await page.close();
     }
   }
