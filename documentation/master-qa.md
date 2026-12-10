@@ -79,3 +79,58 @@ The existing checkout and gallery suites and new storefront controls suite ran o
 | Remaining checkout and recovery | Pending · Browser coverage of every field, member order confirmation, proof rejection/re-upload, interrupted network and hosted identity isolation |
 
 [Run 47526834544](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47526834544) passed all four jobs on `f4b4185`. The new checks completed in all 18 browser configurations (Chromium, Firefox and Linux WebKit at 390, 768 and 1440 px in light and dark). The backend job reported nine passes. Cloudflare reported `f4b4185` and Render `475fb1e`. This checkpoint still has pending Phase A rows. Continue there before opening Phase B.
+
+## Phase A follow-up results
+
+| ID | Individual check | Result |
+| --- | --- | --- |
+| A06 | Desktop header Shop all | Pass · Hosted selected All |
+| A07 | Desktop header Men | Pass · Hosted selected Men |
+| A08 | Desktop header Women | Pass · Hosted selected Women |
+| A09 | Desktop header Our story | Pass · Hosted navigated to story |
+| A10 | Footer Shop all pieces resets stale category and search | Pass · Hosted after reload and browser fixture |
+| A11 | Footer Menswear | Pass · Fixture selects Men and clears stale search |
+| A12 | Footer Womenswear | Pass · Fixture selects Women and clears stale search |
+| A13 | Homepage Menswear tile | Pass · Fixture |
+| A14 | Homepage Womenswear tile | Pass · Fixture |
+| A15 | Homepage Shop the collection | Pass · Fixture resets search and selects All |
+| A16 | Sweatshirts lookbook | Pass · Fixture applies sweatshirt search |
+| A17 | Tees lookbook | Pass · Fixture applies tee search |
+| A18 | Trousers lookbook | Pass · Fixture applies trousers search |
+| A19 | Footer Contact us | Pass · Hosted opens WA Client Services |
+| A20 | Dedicated product URL and title | Pass · Fixture |
+| A21 | Missing product URL | Pass · Fixture shows unavailable state |
+| A22 | Unavailable Burgundy XL | Pass · Fixture disables the unavailable size |
+| A23 | Available Burgundy M | Pass · Fixture adds the available combination |
+| A24 | Complete the Look | Pass · Fixture verifies configured Alpha Set destination |
+| A25 | Related product | Pass · Fixture opens the configured Beta Tee URL |
+| A26 | Increase quantity | Pass · Fixture total rises from PKR 6,500 to 13,000 |
+| A27 | Decrease quantity | Pass · Fixture total returns to PKR 6,500 |
+| A28 | Bag on product-page reload | Pass · Fixture preserves Zeta Polo |
+| A29 | Remove sole bag item and empty checkout | Pass · Fixture removes line and disables checkout |
+| A30 | Existing signed-in synthetic orders | Pass · Hosted session showed two synthetic orders |
+| A31 | Existing signed-in invoice | Pass · Hosted download event observed. Invoice contents were not inspected |
+| A32 | Dark-mode skip link | Pass · Hosted computed foreground rgb(83,35,55) and background rgb(255,250,245). Keyboard-focus interaction remains covered by previous fixture evidence |
+| A33 | Mobile hamburger on deployed page | Blocked · Hosted session used a desktop viewport. Physical-device and hosted mobile interaction remain for final acceptance |
+| A34 | Switch between two hosted customer identities | Blocked · Only one authorised existing customer session available. Existing fixture switching evidence remains valid |
+| A35 | Payment proof rejection | Pass · PostgreSQL test rejects proof and shows rejected status to owner customer |
+| A36 | Payment proof re-upload | Pass · PostgreSQL test accepts the replacement, reviews it and confirms the synthetic order |
+| A37 | Wishlist persistence and removal | Pending |
+| A38 | Remaining mobile navigation, footer and support entry points | Pending |
+| A39 | Hosted member checkout confirmation | Pending |
+| A40 | Complete the Look click-through and full colour/size combinations | Pending |
+
+### Issue register addition
+
+| Issue | Severity | Reproduction and expected result | Actual and cause | Correction and evidence |
+| --- | --- | --- | --- | --- |
+| WA-003 | Medium | Select Women, then select footer Shop all pieces. All pieces should be selected. | Stale category remained selected. Footer link omitted the filter action. | Use the existing All filter/reset handler. Fixture tests passed and hosted click verified the All control selected after reload. |
+
+[Run 48616858927](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48616858927) passed all four jobs at `cea5f72`. New product, bag and navigation checks ran inside the existing 18 storefront fixture configurations. No hosted orders or records were modified.
+
+| ID | Checkout follow-up | Result |
+| --- | --- | --- |
+| A41 | Cold start, failed connection, lost response and retry | Pass · Chromium at all nine widths. Retry preserved idempotency key and guest claim secret |
+| A42 | Required and optional address fields, PK and simulated COD | Pass · Chromium at all nine widths. Validated full request values, including apartment and postcode |
+
+[Run 48617164605](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48617164605) passed all four jobs at `2cd629c`, including the nine-width recovery suite. This follow-up has 31 passed, zero open failures, two blocked and four pending rows. Phase A remains open at A37–A40. Phase B follows closure.

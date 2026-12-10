@@ -359,3 +359,7 @@ The [Master QA register](master-qa.md) records fresh evidence and remaining chec
 ### Phase A storefront control checkpoint
 
 [Run 47526834544](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47526834544) passed all four jobs. The storefront controls suite ran 18 browser configurations across Chromium, Firefox and Linux WebKit at 390, 768 and 1440 px in light and dark. Hosted Cloudflare `f4b4185` served the WA-001 and WA-002 assets byte for byte and preserved noindex. Render `475fb1e` returned connected, live commerce false and simulated checkout enabled. Hosted signed-in and remaining control-level checks are open in the [Master QA matrix](master-qa.md#phase-a-individual-results).
+
+### Phase A navigation, product, bag and checkout follow-up
+
+WA-003 fixed the footer Shop all pieces action retaining the previous category. Hosted recheck passed. An existing authorised synthetic customer session opened Client Services, listed two orders and triggered an invoice download. The dark skip link used the corrected colours on the deployed page. Hosted mobile hamburger and cross-account isolation remain unverified. The [Master QA matrix](master-qa.md#phase-a-follow-up-results) retains open rows and separates hosted, browser-fixture and PostgreSQL evidence.
