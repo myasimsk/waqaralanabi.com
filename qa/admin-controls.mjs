@@ -38,6 +38,8 @@ try{
     let role="owner",loggedIn=true;
     const calls=[];
     let createdDraft;
+    let fixtureStaff;
+    const staffUpdates=[];
     await page.route("**/*",async route=>{
       const url=new URL(route.request().url());
       if(url.origin!==origin)return route.abort();
@@ -48,6 +50,20 @@ try{
         if(resource==="inventory/products"&&route.request().method()==="POST"){
           createdDraft=route.request().postDataJSON();
           return route.fulfill({json:{product:{id:"fixture-draft",variant_count:8,photo_count:0}}});
+        }
+        if(resource==="staff"){
+          if(route.request().method()==="POST"){
+            const {email,role}=route.request().postDataJSON();
+            fixtureStaff={id:"fixture-staff",email,role,is_active:true};
+            return route.fulfill({json:{}});
+          }
+          return route.fulfill({json:{staff:fixtureStaff?[fixtureStaff]:[]}});
+        }
+        if(resource==="staff/fixture-staff"&&route.request().method()==="PATCH"){
+          const {role,active,password,reason}=route.request().postDataJSON();
+          staffUpdates.push({role,active,passwordProvided:Boolean(password),reason});
+          fixtureStaff={...fixtureStaff,role,is_active:active};
+          return route.fulfill({json:{}});
         }
         if(resource==="logout"){loggedIn=false;return route.fulfill({json:{}});}
         if(resource==="me")return route.fulfill(loggedIn?{json:{admin:{id:"qa-owner",email:"owner@example.test",role}}}:{status:401,json:{}});
@@ -116,6 +132,32 @@ try{
     assert.equal(createdDraft.variants[0].priceMinor,660050);
     assert.equal(createdDraft.variants[0].costMinor,150075);
     assert.equal(new Set(createdDraft.variants.map(v=>v.sku)).size,8);
+    await open("staff");
+    const staffForm=by("#staffForm");
+    await staffForm.locator("[name=email]").fill("synthetic-staff@example.test");
+    await staffForm.locator("[name=password]").fill("synthetic-fixture-password");
+    await staffForm.locator("[name=role]").selectOption("support");
+    await staffForm.locator('[type="submit"]').click();
+    const staffEntry=by("#staffResults section").filter({hasText:"synthetic-staff@example.test"});
+    await staffEntry.waitFor();
+    await staffEntry.locator("[name=role]").selectOption("fulfilment");
+    await staffEntry.locator("[name=active]").uncheck();
+    await staffEntry.locator("[name=reason]").fill("Synthetic deactivation");
+    await staffEntry.getByRole("button",{name:"Save access"}).click();
+    await page.waitForFunction(()=>document.querySelector("#staffResults [name=role]")?.value==="fulfilment" &&
+      document.querySelector("#staffResults [name=reason]")?.value==="");
+    assert.equal(await staffEntry.locator("[name=active]").isChecked(),false);
+    await staffEntry.locator("[name=active]").check();
+    await staffEntry.locator("[name=password]").fill("synthetic-replacement-password");
+    await staffEntry.locator("[name=reason]").fill("Synthetic reactivation");
+    await staffEntry.getByRole("button",{name:"Save access"}).click();
+    await page.waitForFunction(()=>document.querySelector("#staffResults [name=active]")?.checked &&
+      document.querySelector("#staffResults [name=reason]")?.value==="");
+    assert.deepEqual(staffUpdates,[
+      {role:"fulfilment",active:false,passwordProvided:false,reason:"Synthetic deactivation"},
+      {role:"fulfilment",active:true,passwordProvided:true,reason:"Synthetic reactivation"},
+    ]);
+    assert.equal(await staffEntry.locator("[name=password]").inputValue(),"");
     await by("#logoutButton").click();
     await by("#loginEmail").waitFor();
     assert.ok(calls.some(url=>url.pathname==="/api/admin/logout"));
