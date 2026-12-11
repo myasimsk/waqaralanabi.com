@@ -100,7 +100,7 @@ try {
     await drag(start - pitch * .75);
     assert.equal(await piece(),"The Studio Shirt");
     assert.match(await page.locator("#piece-description").innerText(),/button-through/);
-    assert.equal(await page.locator("#colour-name").innerText(),"Cream");
+    assert.equal(await page.locator("#colour-name").innerText(),"Sand");
     await drag(start - pitch * 2.1);
     assert.equal(await piece(),"The After Hours Crew");
     await page.waitForTimeout(120);
