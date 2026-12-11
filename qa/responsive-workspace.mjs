@@ -15,7 +15,7 @@ const delivery={recipientName:"Synthetic Guest",phone:"03000000000",addressLine1
 const order={order_number:"WAA-QA-123",guest_email:"guest@example.test",shipping_address_snapshot:delivery,status:"confirmed",payment_status:"pending",payment_method:"cod",currency:"PKR",total_minor:250000,shipping_minor:0,discount_minor:0,placed_at:"2026-12-04T00:00:00Z"};
 const replies={
   "/api/admin/orders/WAA-QA-123":{order,items:[]},
-  "/api/checkout/config":{previewOrdersEnabled:true},"/api/catalog":{products:[{id:"synthetic-tee",slug:"synthetic-tee",name:"Signature Polo Shirt",category:"Men",price_minor:"650000",variants:[{id:"variant-one",colour:"Burgundy",size:"M",available:true,price_minor:"650000"}]}]},
+  "/api/checkout/config":{previewOrdersEnabled:true},"/api/catalog":{products:[{id:"synthetic-tee",slug:"synthetic-tee",name:"Signature Polo Shirt",category:"Men",price_minor:"650000",uploaded_photos:[],variants:[{id:"variant-one",colour:"Burgundy",size:"M",available:true,price_minor:"650000"}]}]},
   "/api/auth/me":{customer},"/api/account/profile":{customer},"/api/account/orders":{orders:[]},
   "/api/account/addresses":{addresses:[]},"/api/account/loyalty":{loyalty:{balance:"0"}},
   "/api/account/loyalty/transactions":{transactions:[]},"/api/account/store-credit":{balanceMinor:0,enabled:false,entries:[]},
