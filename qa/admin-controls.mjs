@@ -203,8 +203,12 @@ try{
     else await by('.side-nav [data-view="orders"]').click();
     assert.equal(await workspace.inputValue(),"inventory");
     assert.equal(await editProduct.locator("[name=name]").inputValue(),"Discard this name");
+    page.once("dialog",dialog=>dialog.dismiss());
+    await by("#cancelProductEdit").click();
+    assert.equal(await by("#productPhotoForm").isVisible(),true);
     page.once("dialog",dialog=>dialog.accept());
     await by("#cancelProductEdit").click();
+    await by("#productPhotoForm").waitFor({state:"hidden"});
     await editProduct.waitFor({state:"hidden"});
     await draftRow.getByRole("button",{name:"Edit product"}).click();
     await editProduct.locator("[name=name]").fill("QA Draft Updated");

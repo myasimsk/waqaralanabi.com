@@ -53,6 +53,7 @@ function editorHasChanges(form){
 function discardEditorChanges(forms=editForms()){
   if(forms.some(editorHasChanges)&&!window.confirm("Discard unsaved inventory changes?"))return false;
   forms.forEach(form=>{form.hidden=true;});
+  if(forms.includes($("#editProductForm")))$("#productPhotoForm").hidden=true;
   return true;
 }
 window.addEventListener("beforeunload",event=>{
@@ -985,7 +986,6 @@ photoForm.addEventListener("submit",async event=>{
   }catch(error){photoFeedback.textContent=error.message;}
   finally{button.disabled=false;}
 });
-$("#cancelProductEdit").addEventListener("click",()=>{photoForm.hidden=true;});
 
 async function loadCommercial(){
   const feedback=$("#commercialFeedback");
