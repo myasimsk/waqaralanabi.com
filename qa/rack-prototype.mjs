@@ -78,27 +78,28 @@ try {
     await page.keyboard.press("Home");
     assert.equal(await piece(), "The Club Polo");
     await page.locator("#stage").scrollIntoViewIfNeeded();
-    const stage = await page.locator("#stage").boundingBox();
-    const x = stage.x + stage.width * .78, y = stage.y + stage.height * .54;
-    await page.mouse.move(x,y);
-    await page.mouse.down();
-    await page.mouse.move(x - 85,y,{steps:6});
-    await page.mouse.up();
-    assert.equal(await piece(), "The Studio Shirt");
     if (profile.touch) {
       await page.locator("#stage").evaluate(stage => {
         for (const [type,x] of [["pointerdown",170],["pointermove",145],["pointermove",75],["pointerup",75]]) {
           stage.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:"touch",button:0,isPrimary:true,pointerId:22,clientX:x,clientY:100}));
         }
       });
+      assert.equal(await piece(), "The Studio Shirt");
+      await page.getByRole("button", {name:"Next garment"}).click();
       assert.equal(await piece(), "The After Hours Crew");
       await page.getByRole("button", {name:"Previous garment"}).click();
+      assert.equal(await piece(), "The Studio Shirt");
+    } else {
+      const stage = await page.locator("#stage").boundingBox();
+      const x = stage.x + stage.width * .78, y = stage.y + stage.height * .54;
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      await page.mouse.move(x - 85,y,{steps:6});
+      await page.mouse.up();
+      assert.equal(await piece(), "The Studio Shirt");
+      await page.mouse.wheel(0,150);
+      await page.waitForFunction(() => document.querySelector("#piece-name").textContent === "The After Hours Crew");
     }
-    await page.locator("#stage").scrollIntoViewIfNeeded();
-    const wheel = await page.locator("#stage").boundingBox();
-    await page.mouse.move(wheel.x + wheel.width * .65, wheel.y + wheel.height * .45);
-    await page.mouse.wheel(0,150);
-    await page.waitForFunction(() => document.querySelector("#piece-name").textContent === "The After Hours Crew");
     const alternate = colorScheme === "light" ? "Dark mode" : "Light mode";
     await page.getByRole("button", {name:alternate,exact:true}).click();
     const changed = colorScheme === "light" ? "dark" : "light";
