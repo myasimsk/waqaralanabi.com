@@ -35,9 +35,13 @@ const visualMode=process.env.WA_VISUAL_MODE;
 const visualDir=process.env.WA_VISUAL_DIR;
 const baselineStyles=visualMode==="before"?Object.fromEntries(["storefront.css","account.css","admin.css"].map(file=>[file,execFileSync("git",["show","8a5b55048902f4b1ab59458ba6f5c7ca9b813685:"+file])])):{};
 if(visualMode)await mkdir(visualDir,{recursive:true});
+const deviceMatrix=process.env.WA_DEVICE_MATRIX==="1";
+const widths=visualMode?[390,1440]:process.env.WA_GUEST_QA==="1"?[390,1440]:process.env.WA_REPRESENTATIVE==="1"?[320,768,1440]:[320,375,390,430,768,1024,1280,1440,1920];
+const viewports=widths.map(width=>({width,height:deviceMatrix&&width<=430?780:900,landscape:false}));
+if(deviceMatrix)viewports.push({width:844,height:390,landscape:true},{width:915,height:412,landscape:true},{width:1024,height:768,landscape:true});
 try {
-  for(const width of (visualMode?[390,1440]:process.env.WA_GUEST_QA==="1"?[390,1440]:process.env.WA_REPRESENTATIVE==="1"?[320,768,1440]:[320,375,390,430,768,1024,1280,1440,1920])){
-    const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<=1024,isMobile:engine!=="firefox" && width<=430,reducedMotion:"reduce"});
+  for(const {width,height,landscape} of viewports){
+    const page=await browser.newPage({viewport:{width,height},hasTouch:width<=1024,isMobile:engine!=="firefox"&&(width<=430||landscape),reducedMotion:"reduce"});
     let checkoutRequests=0;
     let releaseCheckout;
     const checkoutGate=new Promise(resolve=>{releaseCheckout=resolve;});
@@ -163,7 +167,7 @@ try {
           }
           return route.fulfill({json:{previewClaimAccepted:true,order:{orderNumber:"WAT-QA-CONFIRMATION",subtotalMinor:650000,totalMinor:650000,paymentMethod:"cod"}}});
         }
-        if(visualMode&&populated[url.pathname])return route.fulfill({json:populated[url.pathname]});
+        if((visualMode||deviceMatrix)&&populated[url.pathname])return route.fulfill({json:populated[url.pathname]});
         if(checkConfig&&url.pathname==="/api/checkout/config"){
           configReads++;
           await configGate;
@@ -546,7 +550,14 @@ try {
       await page.close();
       continue;
     }
-    for(const [tab,expected] of [["orders","Your first order is waiting."],["addresses","Saved addresses."],["loyalty","No points transactions yet."],["returns","No delivered, paid orders are eligible right now."],["wishlist","Save a piece from its product options to keep it here."],["updates","Your order, return, and support updates will appear here."],["support","Start a ticket"]]){
+    if(deviceMatrix){
+      for(const [tab,expected] of [["orders","Tracking WA-QA-TRACK"],["loyalty","WA Classic"],["returns","Replacement "+replacement],["wishlist","Signature Polo Shirt"],["updates","Replacement dispatched"],["support","Synthetic delivery enquiry"]]){
+        await page.locator('#waAccountTabs [data-tab="'+tab+'"]').click();
+        await account.getByText(expected).first().waitFor();
+        await fit("Populated WA Circle "+tab);
+        assert.ok(await account.evaluate(el=>el.scrollWidth<=el.clientWidth+1),tab+" overflow");
+      }
+    }else for(const [tab,expected] of [["orders","Your first order is waiting."],["addresses","Saved addresses."],["loyalty","No points transactions yet."],["returns","No delivered, paid orders are eligible right now."],["wishlist","Save a piece from its product options to keep it here."],["updates","Your order, return, and support updates will appear here."],["support","Start a ticket"]]){
       await page.locator('#waAccountTabs [data-tab="'+tab+'"]').click();
       await account.getByText(expected,{exact:true}).waitFor();
       await fit("WA Circle "+tab);
@@ -571,13 +582,15 @@ try {
         const changes=await page.locator("#editProductForm").evaluate(form=>form.readVariantChanges());
         assert.equal(changes.variants[0].costMinor,150050);
         await fit("Bulk variant editor");
-
+        page.once("dialog",dialog=>dialog.accept());
+        await page.locator("#cancelProductEdit").click();
+        await page.locator("#editProductForm").waitFor({state:"hidden"});
       }
     }
     await page.getByRole("button",{name:/Sign out/}).click();
     await page.locator("#loginEmail").waitFor();
     assert.deepEqual(errors,[],`Runtime errors at ${width}px`);
-    console.log(`${width}px passed storefront, signed-in WA Circle and admin workspace checks`);
+    console.log(`${engine} ${process.env.WA_THEME||"light"} ${width}x${height} passed storefront, signed-in WA Circle and admin workspace checks`);
     await page.close();
   }
 }finally{await browser.close();}
