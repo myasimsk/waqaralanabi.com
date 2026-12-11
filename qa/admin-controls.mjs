@@ -43,6 +43,8 @@ try{
       slug:"qa-draft",category:"Unisex",colour:"Burgundy",size:"M",sku:"QA-BUR-M",price_minor:650050,
       product_active:false,variant_active:true,stock_on_hand:12,available_quantity:12,reserved_quantity:0,low_stock_threshold:2};
     let fixtureStaff, reply;
+    const customer={id:"qa-customer",full_name:"Synthetic Customer",email:"qa-customer@example.test",status:"active"};
+    let copy={announcement:"Synthetic announcement",firstLine:"Test first line",secondLine:"Second line",accent:"QA",editorial:{},policyDrafts:{},revisedAt:"2026-12-05T00:00:00Z"};
     const ticket={id:"qa-ticket",subject:"Synthetic delivery question",full_name:"Synthetic Customer",status:"open"};
     const staffUpdates=[];
     await page.route("**/*",async route=>{
@@ -91,6 +93,15 @@ try{
         if(resource==="inventory/products"&&route.request().method()==="POST"){
           createdDraft=route.request().postDataJSON();
           return route.fulfill({json:{product:{id:"fixture-draft",variant_count:8,photo_count:0}}});
+        }
+        if(resource==="customers"&&url.searchParams.get("search")==="Synthetic Customer"){
+          return route.fulfill({json:{customers:[customer],pagination:{total:21}}});
+        }
+        if(resource==="customers/qa-customer")return route.fulfill({json:{customer,orders:[]}});
+        if(resource==="customers/qa-customer/store-credit")return route.fulfill({json:{balanceMinor:0,entries:[],enabled:false}});
+        if(resource==="storefront/content"){
+          if(method==="PATCH")copy={...copy,...mutations.get(resource),revisedAt:"2026-12-06T00:00:00Z"};
+          return route.fulfill({json:{content:copy}});
         }
         if(resource==="support")return route.fulfill({json:{tickets:url.searchParams.get("status")===ticket.status?[ticket]:[]}});
         if(resource==="support/qa-ticket"){
@@ -255,6 +266,35 @@ try{
     const csv=page.waitForEvent("download");
     await by("#downloadFinance").click();
     assert.equal((await csv).suggestedFilename(),"wa-finance-2026-12-01-to-2026-12-05.csv");
+    await open("customers");
+    await by("#customerSearch").fill("Synthetic Customer");
+    await by("#customerSearchButton").click();
+    await by("#customerRows").getByText(customer.email,{exact:true}).waitFor();
+    await by("#customerNext").click();
+    await by("#customerPageInfo").getByText("21–21 of 21",{exact:true}).waitFor();
+    await by("#customerPrev").click();
+    await by("#customerPageInfo").getByText("1–20 of 21",{exact:true}).waitFor();
+    await by("[data-customer=qa-customer]").click();
+    await by("#customerDetail").getByText("Simulated credit issuance and redemption are disabled.").waitFor();
+    await by("#closeCustomerDetail").click();
+    await by("#customerDetail").waitFor({state:"hidden"});
+
+    await open("content");
+    const copyForm=by("#storefrontCopy");
+    await copyForm.locator("[name=announcement]").fill("Synthetic updated announcement");
+    await by("#addEditorialFaq").click();
+    await by("#editorFaqs input").fill("A synthetic question?");
+    await by("#editorFaqs textarea").fill("A synthetic answer.");
+    await copyForm.locator('[type="submit"]').click();
+    await by("#copyFeedback").getByText("Published to the preview storefront.").waitFor();
+    assert.equal(copy.editorial.faqs[0].question,"A synthetic question?");
+    await open("overview");
+    await open("content");
+    await copyForm.waitFor();
+    assert.equal(await copyForm.locator("[name=announcement]").inputValue(),"Synthetic updated announcement");
+    await by("#editorFaqs").getByRole("button",{name:"Remove question"}).click();
+    assert.equal(await by("#editorFaqs input").count(),0);
+
     await open("support");
     const inbox=by("#supportInbox");
     await inbox.getByRole("button",{name:"Open ticket"}).click();
