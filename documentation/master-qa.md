@@ -253,7 +253,7 @@ Cloudflare’s public admin page referenced `admin.js?v=master-qa-c-finance` and
 
 The detailed matrix records **43 passed, zero unresolved failures, one blocked, zero pending and two not applicable**. C01, C02 and C19 are excluded. C15 requires an authorised hosted admin session. Campaign delivery and unsubscribe management remain deferred to a newsletter provider.
 
-[Run 48821495486](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48821495486) reproduced WA-009 in the populated Storefront copy editor at 390 px in Firefox and WebKit. [Run 48822043447](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48822043447) verifies the CSS correction and all five remaining rows. Cloudflare served the versioned stylesheet with the verified bytes. Authenticated actions used isolated fixtures.
+[Run 48821495486](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48821495486) reproduced WA-009 in the populated Storefront copy editor at 390 px in Firefox and WebKit. [Run 48823158545](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48823158545) passed all four jobs and verifies the CSS correction and all five remaining rows in Chromium, Firefox and Linux WebKit at 390, 768 and 1440 px in both themes. Cloudflare served the versioned stylesheet with the verified bytes. Authenticated actions used isolated fixtures.
 
 ## Phase D · Fulfilment, reconciliation and backend security
 
@@ -264,8 +264,10 @@ The detailed matrix records **43 passed, zero unresolved failures, one blocked, 
 | D03 | Exchange reservation, shipment, expiry and settlement | Pass · Existing PostgreSQL covers reservation, deduction, expiry, courier visibility in order APIs, one payment and the Finance deltas. |
 | D04 | Inventory and cash/credit reconciliation | Pass · Existing PostgreSQL covers concurrent final-unit reservations, release and restock, cumulative limits, mixed tender and separation of reward and principal. |
 | D05 | Preview commerce and backend security baseline | Pass · Prompt 17 covers disabled live commerce, session revocation, role boundaries, private media, banking data and isolated restore. See [run 47493798377](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47493798377). |
-| D06 | Delivered packing slip shows saved tracking and uses private no-store cache policy | Pending · Focused isolated regression added. |
-| D07 | Finance merchandise crosses the correct Pakistan-date boundary at local midnight | Pending · Focused isolated regression added. |
+| D06 | Delivered packing slip shows saved tracking and uses private no-store cache policy | Pass · The focused PostgreSQL regression passed in run 48823158545. |
+| D07 | Finance merchandise crosses the correct Pakistan-date boundary at local midnight | Pass · The focused PostgreSQL regression passed in run 48823158545. |
 | D08 | Signed-in hosted fulfilment, Finance and inventory reconciliation | Blocked · An authorised administrator session and read-only ledger evidence are unavailable. Historical movements are not inferred from totals. |
 
 Provider-level recovery, payment-provider sandbox checks and live-commerce approval remain launch gates. Phase D uses synthetic isolated data.
+
+The [Phase D backend job](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48823158545/job/150117192926) passed nine tests with zero skipped on `9e635bc`. Direct Render and the Cloudflare proxy returned HTTP 200 readiness, connected database and `X-WA-Live-Commerce: false` on deployed revision `475fb1e`. The first proxied readiness request timed out and one retry succeeded. No hosted records were changed.

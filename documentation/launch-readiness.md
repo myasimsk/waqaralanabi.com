@@ -303,3 +303,7 @@ Phase C remains open with 38 passed, zero unresolved failures, one blocked, five
 ### Phase C closure
 
 Phase C closed for accessible checks with 43 passed, zero unresolved failures, one blocked, zero pending and two not applicable. Hosted authenticated Control Room acceptance still requires an authorised admin session. Newsletter campaign delivery and unsubscribe management depend on provider setup. WA-009 was confirmed in the Cloudflare stylesheet. See the [Master QA closure](master-qa.md#phase-c-closure).
+
+### Phase D initial evidence
+
+Direct Render and Cloudflare-proxied readiness returned 200 with a connected database, revision `475fb1e` and live commerce disabled. The first proxied request timed out and the retry passed. Phase D verified delivered packing slip tracking, private cache policy and the Finance date boundary using isolated PostgreSQL. Hosted order-level inventory and settlement reconciliation still require an authorised administrator session and read-only ledger evidence.

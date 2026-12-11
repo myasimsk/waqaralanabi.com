@@ -390,4 +390,8 @@ The 390 px media fixture verified replacement of the primary photo and retained 
 
 ### Phase C closure
 
-All five remaining isolated Control Room scenarios passed. WA-009 corrected a populated Storefront copy editor overflow reproduced at 390 px in Firefox and WebKit. The fixed CSS was verified on Cloudflare. The [Phase C closure run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48822043447) covers the validation, pagination, newsletter, Client Services and storefront editor checks. The detailed matrix records 43 passed, zero unresolved failures, one blocked, zero pending and two not applicable. C15 retains hosted admin verification as blocked.
+All five remaining isolated Control Room scenarios passed. WA-009 corrected a populated Storefront copy editor overflow reproduced at 390 px in Firefox and WebKit. The fixed CSS was verified on Cloudflare. The [Phase C closure run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48823158545) passed all four jobs and covers the validation, pagination, newsletter, Client Services and storefront editor checks. The detailed matrix records 43 passed, zero unresolved failures, one blocked, zero pending and two not applicable. C15 retains hosted admin verification as blocked.
+
+### Phase D initial evidence
+
+The [backend job on 9e635bc](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48823158545/job/150117192926) passed nine tests with zero skips, including delivered packing slip tracking, private cache policy and the Finance merchandise date boundary at midnight in Pakistan. Existing refund, exchange, inventory and security evidence is mapped in Master QA. Readiness was confirmed on direct Render and on a second Cloudflare-proxied request. Hosted authenticated fulfilment and historical ledger reconciliation remain blocked.
