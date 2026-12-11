@@ -60,6 +60,8 @@ try{
         if(resource==="inventory/products/fixture-draft"&&method==="PATCH"){
           const edit=mutations.get(resource);
           row={...row,name:edit.name,description:edit.description,price_minor:edit.priceMinor,product_active:edit.isActive,specifications:edit.specifications};
+          const variant=edit.variants[0];
+          if(variant)row={...row,sku:variant.sku,stock_on_hand:variant.stockOnHand,variant_price_minor:variant.priceMinor,cost_minor:variant.costMinor};
           return route.fulfill({json:{}});
         }
         if(resource==="inventory/variants/fixture-variant"&&method==="PATCH"){
@@ -83,7 +85,11 @@ try{
           discount={...data,max_uses:data.maxUses,product_ids:data.productIds,uses:0,revision:1};
           return route.fulfill({json:{}});
         }
-        if(resource==="finance")return route.fulfill({json:{summary:{},expenses:expense?[expense]:[]}});
+        if(resource==="finance")return route.fulfill({json:{summary:{},expenses:expense&&url.searchParams.get("offset")==="0"?[expense]:[],hasMore:Boolean(expense)&&url.searchParams.get("offset")==="0"}});
+        if(resource==="finance/expenses/"+expense?.id&&method==="PATCH"){
+          expense={...expense,voided_at:"2026-12-05",void_reason:mutations.get(resource).reason};
+          return route.fulfill({json:{}});
+        }
         if(resource==="finance/expenses"){
           const data=mutations.get(resource);
           expense={id:data.id,description:data.description,category:data.category,expense_date:data.date,amount_minor:data.amountMinor};
@@ -241,6 +247,18 @@ try{
     await page.waitForFunction(()=>document.querySelector("#inventoryRows [name=stockOnHand]")?.defaultValue==="16");
     assert.equal(draftStock,16);
 
+    await by("#inventoryRows").getByRole("button",{name:"Edit product"}).click();
+    const variants=by("#editProductVariants");
+    await variants.locator("summary").click();
+    await variants.getByLabel("Unit cost (PKR)").fill("1450.50");
+    await editProduct.locator('[type="submit"]').click();
+    await editProduct.waitFor({state:"hidden"});
+    assert.equal(mutations.get("inventory/products/fixture-draft").variants[0].costMinor,145050);
+    await by("#inventoryRows").getByRole("button",{name:"Edit product"}).click();
+    await variants.locator("summary").click();
+    assert.equal(await variants.getByLabel("Unit cost (PKR)").inputValue(),"1450.5");
+    await by("#cancelProductEdit").click();
+
     await open("commercial");
     const zoneForm=by("#zoneRule");
     await zoneForm.locator('[type="submit"]:enabled').waitFor();
@@ -270,6 +288,17 @@ try{
     const csv=page.waitForEvent("download");
     await by("#downloadFinance").click();
     assert.equal((await csv).suggestedFilename(),"wa-finance-2026-12-01-to-2026-12-05.csv");
+    await by("[data-finance-next]").click();
+    await by("#financeResults").getByText("No expenses in this date range.").waitFor();
+    await by("[data-finance-prev]").click();
+    await by("#financeResults").getByText("Synthetic packing expense",{exact:true}).waitFor();
+    await by("#financeFilter [name=to]").fill("2026-12-06");
+    await by("#financeFilter").getByRole("button",{name:"Apply dates"}).click();
+    await by("#financeResults").getByText("Synthetic packing expense",{exact:true}).waitFor();
+    assert.ok(calls.some(call=>call.pathname==="/api/admin/finance"&&call.searchParams.get("to")==="2026-12-06"));
+    page.once("dialog",dialog=>dialog.accept("Synthetic correction"));
+    await by("#financeResults").getByRole("button",{name:"Void",exact:true}).click();
+    await by("#financeResults").getByText("Voided · Synthetic correction").waitFor();
     await open("customers");
     await by("#customerSearch").fill("Synthetic Customer");
     await by("#customerSearchButton").click();
@@ -323,6 +352,17 @@ try{
     const circleSettings=mutations.get("circle");
     assert.equal(circleSettings.tiers[0].name,"Synthetic tier");
     assert.deepEqual([circleSettings.refundRewardEnabled,circleSettings.refundToCredit,circleSettings.exchangeToCredit],[false,false,false]);
+    await by("#circleAddTier").click();
+    assert.equal(await circleForm.locator("[name=tierName]").count(),2);
+    assert.equal(await circleForm.evaluate(form=>form.checkValidity()),false);
+    await circleForm.getByRole("button",{name:"Remove tier"}).last().click();
+    await circleForm.locator("[name=earnSpend]").fill("150");
+    await circleForm.locator("[name=redeemValue]").fill("1.25");
+    const savedRates=page.waitForRequest(request=>request.method()==="PATCH"&&request.url().endsWith("/admin/circle"));
+    await circleForm.locator('[type="submit"]').click();
+    const rates=(await savedRates).postDataJSON();
+    assert.deepEqual([rates.tiers.length,rates.earnSpendMinor,rates.redeemValueMinor],[1,15000,125]);
+
     console.log(`Control Room ${engine} ${theme} ${width}px inventory editor and workspace actions passed`);
     await open("staff");
     const staffForm=by("#staffForm");
