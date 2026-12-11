@@ -1,0 +1,42 @@
+name: WA Rack prototype
+on:
+  push:
+    branches: [storefront-preview]
+    paths:
+      - rack/**
+      - qa/rack-prototype.mjs
+      - .github/workflows/rack-preview.yml
+permissions:
+  contents: read
+jobs:
+  prototype:
+    name: Rack interaction (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix "$RUNNER_TEMP/wa-driver" --no-audit --no-fund playwright-core@1.56.1
+      - name: Verify rack interaction and media budget
+        env:
+          WA_BROWSER: ${{ matrix.browser }}
+        run: |
+          export WA_PLAYWRIGHT_MODULE="$RUNNER_TEMP/wa-driver/node_modules/playwright-core/index.mjs"
+          if [ "$WA_BROWSER" = chromium ]; then
+            export CHROMIUM_EXECUTABLE_PATH="$(command -v google-chrome)"
+            export WA_RACK_SCREENSHOTS="$RUNNER_TEMP/wa-rack-screenshots"
+          else
+            "$RUNNER_TEMP/wa-driver/node_modules/.bin/playwright-core" install --with-deps "$WA_BROWSER"
+          fi
+          node qa/rack-prototype.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.browser == 'chromium'
+        with:
+          name: wa-rack-desktop-and-mobile
+          path: ${{ runner.temp }}/wa-rack-screenshots
