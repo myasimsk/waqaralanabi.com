@@ -160,7 +160,7 @@ Existing Phase A and Prompt 17 evidence is reused where it covers the same contr
 
 ## Phase C · Entry evidence
 
-The Control Room audit starts from existing passing evidence. C01 and C02 remain open while the individual controls are audited.
+The Control Room audit uses existing passing evidence and isolated fixtures. C01 and C02 are overview rows excluded from the detailed counts.
 
 | Area | Reusable evidence | Next coverage |
 | --- | --- | --- |
@@ -186,16 +186,66 @@ The Control Room audit starts from existing passing evidence. C01 and C02 remain
 | C13 | Editor media and draft publication | Pass · Existing browser coverage verifies uploads, colour/variant scope, reordering, primary and preserving unsaved cost when removing another photo. PostgreSQL covers actual creation, duplicate SKU rejection, publishing and scoped photo durability |
 | C14 | Staff lifecycle and role enforcement | Pass for creation, password replacement, deactivation, reactivation, session revocation and restricted-resource denials in PostgreSQL. Browser editor controls tracked in C18 |
 | C15 | Hosted synthetic orders, inventory, customer and Finance reads | Blocked · Hosted browser landed on the administrator login screen with no authorised session |
-| C16 | Remaining inventory editor actions | Pending · Complete save/edit round-trip, bulk UX, photo replacement, unpublishing, unsaved-navigation behaviour and historical-order preservation |
-| C17 | Remaining workspace actions | Pending · Individual filters, pagination, modals, customer mutations, delivery, discounts, marketing, storefront content, Circle, support and expenses |
+| C16a | Edit, save and reopen existing product | Pass · Isolated Firefox browser fixture |
+| C16b | Publish and unpublish an isolated draft | Pass · Isolated Firefox browser fixture. Existing PostgreSQL also verifies the publication boundary |
+| C16c | Edit individual variant SKU, stock, retail price and manufacturing cost | Pass · Isolated Firefox browser fixture |
+| C16d | Reject duplicate SKU | Pass · Existing isolated PostgreSQL regression |
+| C16e | Bulk stock edit with recorded reason | Pass · Isolated Firefox browser fixture |
+| C16f | Bulk variant edit and assignment persistence | Pass · Existing isolated PostgreSQL regression. Bulk variant editor UI remains in C16k |
+| C16g | Retain editor values when declining a workspace switch and discard on confirmed cancel | Pass · Isolated Firefox browser fixture |
+| C16h | Historical order lines preserve price, colour and size after catalogue edits | Pass · Existing isolated PostgreSQL regression |
+| C16i | Upload, assign, reorder and choose primary photo | Pass · Existing product-media browser and PostgreSQL evidence in C13 |
+| C16j | Replace primary photo and reopen product | Pass · Browser fixture retained the primary photo ID, position and variant assignment after replacement |
+| C16k | Edit a variant inside the bulk product editor, save and reopen | Pass · Chromium verified the saved SKU and manufacturing cost in the isolated fixture |
+| C17a | Inventory search, no-results state and inactive filter | Pass · Isolated Firefox browser fixture |
+| C17b | Save and reopen a disabled delivery-zone draft | Pass · Isolated Firefox browser fixture |
+| C17c | Save and reopen a disabled discount draft | Pass · Isolated Firefox browser fixture |
+| C17d | Create expense and view entry in Finance | Pass · Isolated Firefox browser fixture |
+| C17e | Download Finance CSV | Pass · Isolated Firefox browser fixture |
+| C17f | Publish storefront content and view revision history | Pass · Existing isolated PostgreSQL regression. Browser content editor tracked separately |
+| C17g | Staff support reply, read and thread status handling | Pass · Existing isolated PostgreSQL regression. Browser support controls tracked separately |
+| C17h | Expense duplicate submission and void | Pass · Existing isolated PostgreSQL regression |
+| C17i | Remaining workspace filters and pagination | Pending · Verify each control against populated and empty fixtures |
+| C17j | Navigate customer pages and open and close a customer record | Pass · Browser fixture checks Next, Previous, customer details and the disabled credit state |
+| C17k | Delivery and discount controls beyond draft round-trip | Pending · Verify remaining selectors and validations |
+| C17l | Marketing and newsletter actions beyond search | Pending · Verify implemented controls and record deferred functionality |
+| C17r | Send marketing campaigns or manage unsubscribes | Not Applicable · The existing Newsletter copy explicitly defers provider-backed delivery and unsubscribe management |
+| C17m | Publish and reopen storefront announcement and FAQ, then remove FAQ from editor | Pass · Isolated browser fixture. Existing PostgreSQL covers actual publication and private policy drafts |
+| C17u | Other storefront editor fields and validation | Pending · Homepage media, collection, copy and error-state checks remain |
+| C17n | Add and save a WA Circle tier | Pass · Firefox and WebKit fixtures verified the tier payload and disabled optional refund and exchange credit settings |
+| C17s | Remove an extra tier, validate required fields and save draft rates | Pass · Chromium verified the remaining tier and exact minor-unit rate values |
+| C17o | Open, reply, close, filter to closed, reopen and return to inbox | Pass · Isolated Firefox and WebKit fixtures |
+| C17t | Client Services pagination and remaining filters | Pending · Verify all and pagination states |
+| C17p | Edit an existing expense in place | Not Applicable · Finance implements record and void. Corrections require voiding and recording a replacement |
+| C17q | Finance date filters, pagination and void controls | Pass · Chromium verified the date request, both pagination controls and the void reason |
 | C18 | Staff editor actions | Pass · Browser creates a synthetic staff entry, changes Support to Fulfilment, deactivates and reactivates it, and checks password submission and clearing. PostgreSQL separately covers actual password replacement and session revocation |
 | C19 | Financial transaction reconciliation | Deferred to Phase D per scope |
 
 | Issue | Severity | Reproduction | Correction |
 | --- | --- | --- | --- |
 | WA-004 | Medium | Sign in with a restricted staff role. Activity, Returns or Newsletter entries or dashboard shortcuts can lead to a denied workspace. | Sidebar, mobile selector and dashboard shortcuts now match the existing role gates. |
+| WA-006 | Medium | Change a product or variant and attempt to switch workspace, close the editor or sign out. Unsaved work could be discarded with no warning. | Compare the editor against its initial state and confirm before discarding changes. |
+| WA-008 | Medium | Edit a product and click Cancel, then decline the discard confirmation. The photo panel could hide independently of the editor. | Close both panels only when discarding was confirmed. |
+| WA-007 | Medium | Request a Finance export when the server returns an error. The browser can download the JSON error as a file. | Fetch with the active session, confirm a successful CSV response and show a notice on failure. |
 | WA-005 | Medium | Support or Fulfilment opens Inventory. Write controls appear although the API rejects their use. | Inventory reads remain available. Product and stock write controls are hidden for read-only roles. |
 
-C01 and C02 remain open. Protected hosted acceptance requires an existing authorised session. Detailed Finance reconciliation remains in Phase D.
+Protected hosted acceptance requires an existing authorised session. Detailed Finance reconciliation remains in Phase D.
 
-[Run 48635905154](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48635905154) covers checkpoint `30f1366`. Cloudflare reported the same revision and the admin script matched byte for byte. Render reported `475fb1e`, database connected and live commerce disabled. WA-004 and WA-005 change frontend presentation only. Current count across C03–C18 is **13 passed, zero unresolved failures, one blocked and two pending**. C01 and C02 are overlapping overview rows. C19 is out of scope for this phase.
+[Run 48635905154](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48635905154) covers checkpoint `30f1366`. Cloudflare reported the same revision and the admin script matched byte for byte. Render reported `475fb1e`, database connected and live commerce disabled. WA-004 and WA-005 change frontend presentation only.
+
+### Phase C inventory and workspace follow-up
+
+The [first follow-up run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48638696567) passed the backend and Firefox jobs. Chromium and WebKit reached the Finance download and returned different filenames, including a JSON download in Chromium. The new export flow checks the authenticated response before creating the download. The [export follow-up run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48639147914) tests application checkpoint `088339b`. The next test checkpoint `68c1ce8` also exercises isolated support replies, ticket close and reopen, and saving a Circle tier with optional financial switches off. All four jobs passed on `088339b`. The [68c1ce8 run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48639353488) passed backend, Firefox and WebKit. Chromium timed out waiting for the delivery draft confirmation after a race with form initialisation. The follow-up fixture waits for the enabled Save button before filling the form.
+
+C15 remains blocked. No additional hosted sign-in attempts or hosted mutations were made.
+
+Cloudflare’s public admin page referenced `admin.js?v=master-qa-c-finance` and the script matched the local WA-006 and WA-007 application code byte for byte. Authenticated hosted interactions remain blocked under C15.
+
+[Run 48818144213](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48818144213) passed all four jobs on `492c6c5`. Chromium, Firefox and Linux WebKit covered the owner workspace fixtures at 390, 768 and 1440 px in both themes. The photo replacement case ran in the 390 px media fixture.
+
+[Run 48818759238](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48818759238) passed all four jobs on `b982638`, including the WA-008 regression. The hosted admin page referenced `admin.js?v=master-qa-c-inventory` and the script matched the tested application code byte for byte. Hosted verification covers asset delivery. C15 still requires an authorised session.
+
+
+[Run 48819533750](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48819533750) verifies `c3737de`. All four jobs passed, including Chromium, Firefox and Linux WebKit.
+
+Phase C remains open. The detailed matrix records **38 passed, zero unresolved failures, one blocked, five pending and two not applicable**. C01, C02 and C19 are excluded from these counts. The remaining rows cover workspace filters and pagination, delivery and discount validation, newsletter controls, Client Services filters and pagination, and the remaining storefront editor fields. Phase D has not started.

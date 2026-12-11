@@ -291,3 +291,11 @@ The [WA Circle matrix](master-qa.md#phase-b--wa-circle) records 11 passed, zero 
 ### Phase C Control Room checkpoint
 
 WA-004 and WA-005 align staff-visible workspaces and catalogue controls with existing backend permissions. Owner and staff browser fixtures cover dashboard and Workspace navigation, variant generation, draft submission and staff editor actions. Cloudflare served the corrected admin script at `30f1366`. The [Phase C matrix](master-qa.md#phase-c-workspace-and-product-checkpoint) links [CI](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48635905154) and records remaining editor and workspace actions. Hosted record reads are blocked by the absence of an authorised admin session. No hosted data or settings were changed.
+
+### Phase C inventory and workspace follow-up
+
+Cloudflare served the WA-006 inventory editor safeguard and WA-007 Finance export correction. Existing hosted records, permissions and financial rules were preserved. Confirm authenticated hosted admin journeys only with an authorised session. See the [Master QA matrix](master-qa.md#phase-c-inventory-and-workspace-follow-up) for remaining isolated acceptance and CI status.
+
+WA-008 is verified in the [four-job application run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48818759238). Cloudflare served the matching admin script. Phase C closure remains subject to the pending rows in Master QA, with the authenticated hosted check recorded as blocked.
+
+Phase C remains open with 38 passed, zero unresolved failures, one blocked, five pending and two not applicable. [Run 48819533750](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48819533750) passed all four jobs on `c3737de`. The five pending rows and the blocked hosted administrator check are listed in Master QA. Detailed Finance reconciliation remains scoped to Phase D.
