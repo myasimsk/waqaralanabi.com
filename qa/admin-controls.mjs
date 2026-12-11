@@ -251,9 +251,11 @@ try{
     const variants=by("#editProductVariants");
     await variants.locator("summary").click();
     await variants.getByLabel("Unit cost (PKR)").fill("1450.50");
+    await variants.getByLabel("SKU",{exact:true}).fill("QA-UPDATED-M-BULK");
     await editProduct.locator('[type="submit"]').click();
     await editProduct.waitFor({state:"hidden"});
     assert.equal(mutations.get("inventory/products/fixture-draft").variants[0].costMinor,145050);
+    await by("#inventoryRows").getByText("QA-UPDATED-M-BULK",{exact:true}).waitFor();
     await by("#inventoryRows").getByRole("button",{name:"Edit product"}).click();
     await variants.locator("summary").click();
     assert.equal(await variants.getByLabel("Unit cost (PKR)").inputValue(),"1450.5");
