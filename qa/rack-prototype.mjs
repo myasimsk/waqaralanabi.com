@@ -23,7 +23,7 @@ const screenshotDir = process.env.WA_RACK_SCREENSHOTS;
 try {
   if (screenshotDir) await mkdir(screenshotDir, {recursive:true});
   const media = [];
-  for (const id of ["polo", "shirt", "sweatshirt"]) {
+  for (const id of ["polo", "shirt", "sweatshirt","field","pleat","tee"]) {
     for (const face of ["front", "back"]) media.push((await readFile(`rack/media/${id}-${face}.webp`)).length);
   }
   assert.ok(media.reduce((sum, bytes) => sum + bytes, 0) < 750_000, "Garment media budget");
@@ -44,9 +44,9 @@ try {
     page.on("pageerror", error => errors.push(error.message));
     page.on("request", request => requests.push(request.url()));
     await page.goto(base + "/rack/");
-    await page.waitForFunction(() => [...document.querySelectorAll(".garment img")].length === 6 &&
+    await page.waitForFunction(() => [...document.querySelectorAll(".garment img")].length === 12 &&
       [...document.querySelectorAll(".garment img")].every(image => image.complete && image.naturalWidth > 0));
-    const piece = () => page.locator("#piece-name").textContent();
+    const piece = () => page.locator("#piece-title").textContent();
     assert.equal(await piece(), "The Club Polo");
     assert.equal(await page.locator("html").getAttribute("data-theme"), colorScheme);
     const noOverflow = () => page.evaluate(width => document.documentElement.scrollWidth <= width + 1, profile.width);
@@ -59,6 +59,7 @@ try {
     }
     await capture("rack");
     await page.getByRole("button", {name:"Next garment"}).click();
+    await page.waitForFunction(() => document.querySelector("#stage").dataset.motion === "rest");
     assert.equal(await piece(), "The Studio Shirt");
     const hero = page.getByRole("button", {name:"The Studio Shirt",exact:true});
     await hero.click();
@@ -78,27 +79,85 @@ try {
     await page.keyboard.press("Home");
     assert.equal(await piece(), "The Club Polo");
     await page.locator("#stage").scrollIntoViewIfNeeded();
-    if (profile.touch) {
-      await page.locator("#stage").evaluate(stage => {
-        for (const [type,x] of [["pointerdown",170],["pointermove",145],["pointermove",75],["pointerup",75]]) {
-          stage.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:"touch",button:0,isPrimary:true,pointerId:22,clientX:x,clientY:100}));
-        }
-      });
-      assert.equal(await piece(), "The Studio Shirt");
-      await page.getByRole("button", {name:"Next garment"}).click();
-      assert.equal(await piece(), "The After Hours Crew");
-      await page.getByRole("button", {name:"Previous garment"}).click();
-      assert.equal(await piece(), "The Studio Shirt");
-    } else {
-      const stage = await page.locator("#stage").boundingBox();
-      const x = stage.x + stage.width * .78, y = stage.y + stage.height * .54;
-      await page.mouse.move(x,y);
-      await page.mouse.down();
-      await page.mouse.move(x - 85,y,{steps:6});
-      await page.mouse.up();
-      assert.equal(await piece(), "The Studio Shirt");
-      await page.mouse.wheel(0,150);
-      await page.waitForFunction(() => document.querySelector("#piece-name").textContent === "The After Hours Crew");
+    const stage = page.locator("#stage");
+    const box = await stage.boundingBox();
+    const pitch = Math.min(245, Math.max(70, box.width * .235));
+    const start = box.x + box.width * .66, y = box.y + box.height * .50;
+    const send = (type, x, clientY = y) => stage.evaluate((node, args) => {
+      const target = node.querySelector(".garment[aria-current=true]");
+      target.dispatchEvent(new PointerEvent(args.type,{bubbles:true,pointerType:"touch",button:0,
+        isPrimary:true,pointerId:33,clientX:args.x,clientY:args.clientY}));
+    },{type,x,clientY});
+    const rest = () => page.waitForFunction(() => document.querySelector("#stage").dataset.motion === "rest");
+    const transform = () => page.locator(".garment").first().evaluate(node => getComputedStyle(node).transform);
+    const initial = await transform();
+    if (profile.touch) await send("pointerdown",start);
+    else { await page.mouse.move(start,y); await page.mouse.down(); }
+    const drag = x => profile.touch ? send("pointermove",x) : page.mouse.move(x,y);
+    await drag(start - pitch * .25);
+    await page.waitForFunction(t => getComputedStyle(document.querySelector(".garment")).transform !== t,initial);
+    assert.equal(await piece(),"The Club Polo");
+    await drag(start - pitch * .75);
+    assert.equal(await piece(),"The Studio Shirt");
+    assert.match(await page.locator("#piece-description").innerText(),/button-through/);
+    assert.equal(await page.locator("#colour-name").innerText(),"Cream");
+    await drag(start - pitch * 2.1);
+    assert.equal(await piece(),"The After Hours Crew");
+    await page.waitForTimeout(120);
+    if (profile.touch) await send("pointerup",start-pitch*2.1);
+    else await page.mouse.up();
+    await rest();
+    assert.ok(await page.locator("#view").isVisible(),"Dragging opened inspection");
+    assert.match(await page.locator("#counter").innerText(),/03 \/ 06/);
+    // A quick release projects the destination beyond the dragged distance.
+    await send("pointerdown",start);
+    await send("pointermove",start-pitch*.45);
+    await send("pointerup",start-pitch*.45);
+    await rest();
+    if (profile.name !== "small-phone") assert.notEqual(await piece(),"The After Hours Crew");
+    const current = await piece();
+    await send("pointerdown",start);
+    await send("pointermove",start-4,y+55);
+    await send("pointercancel",start-4,y+55);
+    await rest();
+    assert.equal(await piece(),current);
+    await send("pointerdown",start);
+    await send("pointermove",start+pitch*.8);
+    await send("pointercancel",start+pitch*.8);
+    await rest();
+    assert.notEqual(await piece(),current);
+    await page.locator(".garment[aria-current=true]").focus();
+    await page.keyboard.press("End");
+    assert.equal(await piece(),"The Day Tee");
+    assert.equal(await page.locator("#sizes button").count(),3);
+    await page.keyboard.press("Home");
+    if (!profile.touch) {
+      await page.mouse.move(start,y);
+      await page.mouse.wheel(pitch*1.2,0);
+      await page.waitForFunction(() => document.querySelector("#piece-title").textContent === "The Studio Shirt");
+      await rest();
+    }
+    if (profile.name === "phone" && engine === "chromium") {
+      const cdp = await page.context().newCDPSession(page);
+      async function touch(type,x,y) {
+        await cdp.send("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"?[]:[{x,y}]});
+      }
+      await touch("touchStart",start,y);
+      await touch("touchMove",start-45,y+1);
+      await touch("touchMove",start-140,y+2);
+      await touch("touchEnd",0,0);
+      await rest();
+      assert.notEqual(await piece(),"The Club Polo");
+      assert.ok(await page.locator("#view").isVisible());
+      // Provide a scrollable document even on tall phone viewports.
+      await page.addStyleTag({content:"body{padding-bottom:500px}"});
+      const before = await piece();
+      await touch("touchStart",start,y);
+      await touch("touchMove",start,y-40);
+      await touch("touchMove",start,y-140);
+      await touch("touchEnd",0,0);
+      await page.waitForFunction(() => scrollY > 0);
+      assert.equal(await piece(),before);
     }
     const alternate = colorScheme === "light" ? "Dark mode" : "Light mode";
     await page.getByRole("button", {name:alternate,exact:true}).click();

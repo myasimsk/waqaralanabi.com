@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#210d16">
   <title>THE WA RACK · Waqar Al Anabi</title>
   <link rel="icon" href="/favicon.svg">
-  <link rel="stylesheet" href="./rack.css">
-  <script type="module" src="./rack.js"></script>
+  <link rel="stylesheet" href="./rack.css?v=atelier2">
+  <script type="module" src="./rack.js?v=atelier2"></script>
 </head>
 <body>
   <header class="site-head">
@@ -20,36 +20,34 @@
   </header>
   <main>
     <div class="showroom">
-      <div class="intro">
-        <p class="eyebrow">PEOPLE NOT TRENDS</p>
-        <h1>THE WA<br><em>RACK</em></h1>
-        <p id="rail-help">Drag or swipe to browse. Select a piece to see it up close.</p>
-      </div>
-      <section class="stage" id="stage" aria-label="Clothing rail" aria-describedby="rail-help">
+      <section class="stage" id="stage" aria-label="Interactive clothing rail" aria-describedby="rail-help">
         <div class="architecture" aria-hidden="true"></div>
         <div class="rail" aria-hidden="true"></div>
         <div class="garments" id="garments"></div>
+        <div class="intro"><p class="eyebrow">PEOPLE NOT TRENDS</p><h1>The WA <em>Rack</em></h1></div>
+        <div class="stage-caption"><span id="rail-help">Slide to explore</span><span id="counter"></span></div>
       </section>
-      <nav class="rack-nav" aria-label="Browse garments">
-        <button id="previous" type="button" aria-label="Previous garment">←</button>
-        <p id="position" aria-live="polite"><span id="counter"></span><b id="piece-name"></b></p>
-        <button id="next" type="button" aria-label="Next garment">→</button>
-      </nav>
+      <aside class="details" aria-labelledby="piece-title">
+        <div class="summary">
+          <p class="eyebrow">Showroom study · fictional pieces</p>
+          <h2 id="piece-title" aria-live="polite" aria-atomic="true"></h2>
+          <p id="piece-description"></p>
+        </div>
+        <div id="piece-controls">
+          <fieldset><legend>Colour <span id="colour-name"></span></legend><div id="colours" class="options"></div></fieldset>
+          <fieldset><legend>Size</legend><div id="sizes" class="options"></div></fieldset>
+        </div>
+        <div class="detail-actions">
+          <button id="view" class="primary" type="button">Inspect piece</button>
+          <button id="rotate" type="button" hidden>Show back</button>
+          <button id="return" type="button" hidden>Return to rack</button>
+        </div>
+        <nav class="rack-nav" aria-label="Browse garments">
+          <button id="previous" type="button" aria-label="Previous garment">←</button>
+          <button id="next" type="button" aria-label="Next garment">→</button>
+        </nav>
+      </aside>
     </div>
-    <aside class="details" aria-labelledby="piece-title">
-      <p class="eyebrow">Prototype · demonstration garments</p>
-      <h2 id="piece-title"></h2>
-      <p id="piece-description"></p>
-      <div id="piece-controls" hidden>
-        <fieldset><legend>Colour <span id="colour-name"></span></legend><div id="colours" class="options"></div></fieldset>
-        <fieldset><legend>Size</legend><div id="sizes" class="options"></div></fieldset>
-      </div>
-      <div class="detail-actions">
-        <button id="view" class="primary" type="button">View garment</button>
-        <button id="rotate" type="button" hidden>Show back</button>
-        <button id="return" type="button" hidden>Return to rack</button>
-      </div>
-    </aside>
   </main>
   <noscript><p>The interactive rack requires JavaScript. The storefront is available from the header.</p></noscript>
 </body>

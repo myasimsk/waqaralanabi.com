@@ -30,6 +30,21 @@ const garments = [
     ],
     sizes: ["S", "M", "L", "XL"],
   },
+  {
+    id:"field", name:"The Field Overshirt", description:"Twin patch pockets in a softly structured olive twill.",
+    colours:[{name:"Olive",swatch:"#52533c"},{name:"Graphite",swatch:"#39393a",filter:"grayscale(1)"}],
+    sizes:["S","M","L"],
+  },
+  {
+    id:"pleat", name:"The Pleat Trouser", description:"A full-length silhouette with deep front pleats.",
+    colours:[{name:"Cocoa",swatch:"#543f33"},{name:"Slate",swatch:"#514e50",filter:"grayscale(.95)"}],
+    sizes:["S","M","L","XL"],
+  },
+  {
+    id:"tee", name:"The Day Tee", description:"An ivory jersey study with a broad sleeve and boxy hem.",
+    colours:[{name:"Ivory",swatch:"#ede2cd"},{name:"Stone",swatch:"#c4b7a5",filter:"brightness(.82)"}],
+    sizes:["M","L","XL"],
+  },
 ];
 const byId = id => document.getElementById(id);
 const stage = byId("stage");
@@ -44,11 +59,17 @@ let active = 0;
 let focused = false;
 let back = false;
 let gesture = null;
-let ignoreClickUntil = 0;
-let wheelAt = 0;
-let dragOffset = 0;
+let suppressClick = false;
+let position = 0;
 let frame = 0;
-
+let animation = 0;
+let wheelTimer;
+let pitch = 100;
+let width = 0;
+let height = 0;
+let swing = 0;
+const clamp = n => Math.min(garments.length - 1, Math.max(0, n));
+const reduced = matchMedia("(prefers-reduced-motion:reduce)");
 const items = garments.map(piece => {
   const button = document.createElement("button");
   button.className = "garment";
@@ -74,24 +95,25 @@ const items = garments.map(piece => {
 
 function paint() {
   frame = 0;
-  const width = stage.clientWidth;
-  const narrow = matchMedia("(max-width:850px)").matches;
-  const spacing = width * (narrow ? .31 : .205);
-  const center = width * (narrow ? .13 : .27);
-  const hookOffset = stage.clientHeight * .01 + width * .004 + 5;
-  items.forEach((item, index) => {
-    const delta = index - active;
-    const offset = delta + dragOffset / spacing;
-    const depth = Math.abs(offset);
-    const x = center + offset * spacing;
-    const y = -x * (narrow ? .23 : .194) - hookOffset + (focused && !delta ? 24 : 0);
-    const size = focused && !delta ? 1.13 : Math.max(.51, 1 - depth * .22);
-    item.style.setProperty("--x", `${x}px`);
-    item.style.setProperty("--y", `${y}px`);
-    item.style.setProperty("--scale", size);
-    item.style.setProperty("--layer", 10 - Math.round(depth * 3));
-    item.style.setProperty("--opacity", focused && delta ? .28 : Math.max(.48, 1 - depth * .18));
-    item.style.setProperty("--tilt", `${focused ? 0 : Math.max(-7, Math.min(7, offset * 5))}deg`);
+  const narrow = width < 650;
+  const center = width * (narrow ? .50 : .53);
+  const hook = height * (narrow ? .25 : .19);
+  const size = Math.min(width * (narrow ? 1.02 : .55), height * (narrow ? .72 : .82));
+  stage.querySelector(".rail").style.top = (hook + (center + width * .05) * Math.tan(Math.PI/20) - 4) + "px";
+  stage.style.setProperty("--parallax", reduced.matches ? "0px" : (position - 2.5) * 2 + "px");
+  items.forEach((item,index) => {
+    const delta = index - position;
+    const depth = Math.abs(delta);
+    const x = center + delta * pitch;
+    const length = size * (1 + (focused && index === active ? .09 : 0)) / (1 + depth * .22);
+    const y = hook - (x - center) * Math.tan(Math.PI/20);
+    item.style.setProperty("--x", (x - length / 2) + "px");
+    item.style.setProperty("--y", (y - length * .018) + "px");
+    item.style.setProperty("--size", length + "px");
+    item.style.setProperty("--angle", (Math.tanh(delta) * -46) + "deg");
+    item.style.setProperty("--swing", (reduced.matches ? 0 : swing) + "deg");
+    item.style.setProperty("--light", Math.max(.70, 1 - depth * .09));
+    item.style.setProperty("--order", 100 - Math.round(depth * 12));
   });
 }
 
@@ -125,10 +147,9 @@ function render() {
   const selection = choices[active];
   const colour = piece.colours[selection.colour];
   byId("counter").textContent = `${String(active + 1).padStart(2, "0")} / ${String(garments.length).padStart(2, "0")}`;
-  byId("piece-name").textContent = piece.name;
   byId("piece-title").textContent = piece.name;
   byId("piece-description").textContent = piece.description;
-  byId("piece-controls").hidden = !focused;
+  stage.classList.toggle("inspecting", focused);
   byId("colour-name").textContent = colour.name;
   view.hidden = focused;
   rotate.hidden = backToRack.hidden = !focused;
@@ -146,35 +167,61 @@ function render() {
   queuePaint();
 }
 
-function select(index, inspect = false) {
-  const old = active;
-  active = Math.max(0, Math.min(garments.length - 1, index));
-  if (old !== active || inspect !== focused) back = false;
-  focused = inspect;
+function move(to) {
+  position = clamp(to);
+  const nearest = Math.round(position);
+  if (nearest !== active) {
+    active = nearest;
+    back = false;
+    render();
+  }
+  queuePaint();
+}
+
+function interrupt() {
+  cancelAnimationFrame(animation);
+  clearTimeout(wheelTimer);
+  swing = 0;
+}
+
+function settle(to, instant = false) {
+  interrupt();
+  const start = position;
+  const target = clamp(Math.round(to));
+  if (instant || reduced.matches || Math.abs(start - target) < .001) {
+    move(target);
+    stage.dataset.motion = "rest";
+    return;
+  }
+  const time = performance.now();
+  const duration = Math.min(560, 220 + Math.abs(target - start) * 110);
+  stage.dataset.motion = "settling";
+  function tick(now) {
+    const t = Math.min(1, (now - time) / duration);
+    move(target + (start - target) * (1 - t) ** 3);
+    if (t < 1) animation = requestAnimationFrame(tick);
+    else stage.dataset.motion = "rest";
+  }
+  animation = requestAnimationFrame(tick);
+}
+
+function inspect(index) {
+  settle(index, true);
+  focused = true;
   render();
-}
-
-function step(direction) {
-  select(active + direction, focused);
-}
-
-function inspect() {
-  select(active, true);
   rotate.focus({preventScroll:true});
 }
 
-items.forEach((item, index) => {
-  item.onclick = () => {
-    if (performance.now() < ignoreClickUntil) return;
-    select(index, true);
-    rotate.focus({preventScroll:true});
-  };
-});
-previous.onclick = () => step(-1);
-next.onclick = () => step(1);
-view.onclick = inspect;
+items.forEach((item, index) => item.onclick = () => inspect(index));
+previous.onclick = () => settle(active - 1);
+next.onclick = () => settle(active + 1);
+view.onclick = () => inspect(active);
 rotate.onclick = () => { back = !back; render(); };
-backToRack.onclick = () => { select(active); items[active].focus({preventScroll:true}); };
+backToRack.onclick = () => {
+  focused = back = false;
+  render();
+  items[active].focus({preventScroll:true});
+};
 
 document.querySelector("main").addEventListener("keydown", event => {
   if (event.key === "Escape" && focused) {
@@ -186,58 +233,73 @@ document.querySelector("main").addEventListener("keydown", event => {
   const index = {ArrowLeft:active - 1, ArrowRight:active + 1, Home:0, End:garments.length - 1}[event.key];
   if (index === undefined) return;
   event.preventDefault();
-  select(index, focused);
+  settle(index, true);
   items[active].focus({preventScroll:true});
 });
 
+stage.addEventListener("click", event => {
+  if (suppressClick && event.detail) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+}, true);
+
 stage.addEventListener("pointerdown", event => {
-  if (!event.isPrimary || event.button !== 0) return;
-  gesture = {x:event.clientX, y:event.clientY, id:event.pointerId, dragging:false};
+  if (!event.isPrimary || event.button !== 0 || gesture) return;
+  interrupt();
+  suppressClick = false;
+  gesture = {id:event.pointerId, x:event.clientX, y:event.clientY, start:position,
+    time:event.timeStamp, speed:0, axis:null};
+  if (event.isTrusted) event.target.setPointerCapture(event.pointerId);
 });
+
 stage.addEventListener("pointermove", event => {
   if (gesture?.id !== event.pointerId) return;
   const dx = event.clientX - gesture.x;
   const dy = event.clientY - gesture.y;
-  if (!gesture.dragging && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 9) {
-    gesture = null;
-    return;
+  if (!gesture.axis) {
+    if (Math.max(Math.abs(dx),Math.abs(dy)) < 5) return;
+    gesture.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+    suppressClick = true;
   }
-  if (Math.abs(dx) > 9 && !gesture.dragging) {
-    gesture.dragging = true;
-    if (event.isTrusted) stage.setPointerCapture(event.pointerId);
-    stage.classList.add("dragging");
-  }
-  if (gesture.dragging) {
-    dragOffset = Math.max(-stage.clientWidth * .34, Math.min(stage.clientWidth * .34, dx));
-    queuePaint();
-  }
+  if (gesture.axis !== "x") return;
+  stage.dataset.motion = "drag";
+  stage.classList.add("dragging");
+  if (focused) { focused = back = false; render(); }
+  const nextPosition = clamp(gesture.start - dx / pitch);
+  const elapsed = Math.max(5, event.timeStamp - gesture.time);
+  const speed = (nextPosition - position) / elapsed;
+  gesture.speed = gesture.speed * .25 + speed * .75;
+  gesture.time = event.timeStamp;
+  swing = Math.max(-2, Math.min(2, gesture.speed * 90));
+  move(nextPosition);
 });
-function endDrag(event) {
-  if (gesture?.id !== event.pointerId) return;
-  if (gesture.dragging) {
-    ignoreClickUntil = performance.now() + 300;
-    const distance = event.clientX - gesture.x;
-    dragOffset = 0;
-    stage.classList.remove("dragging");
-    if (event.type === "pointerup" && Math.abs(distance) > 35) step(distance < 0 ? 1 : -1);
-    else queuePaint();
-  }
+
+function endGesture(event) {
+  if (!gesture || (event.pointerId !== undefined && gesture.id !== event.pointerId)) return;
+  const speed = event.type === "pointerup" && gesture.axis === "x" &&
+    event.timeStamp - gesture.time < 95 ? gesture.speed : 0;
+  if (event.type !== "pointerup") suppressClick = true;
   gesture = null;
+  stage.classList.remove("dragging");
+  settle(position + (reduced.matches ? 0 : Math.max(-2, Math.min(2, speed * 145))));
 }
-stage.addEventListener("pointerup", endDrag);
-stage.addEventListener("pointercancel", endDrag);
-stage.addEventListener("lostpointercapture", endDrag);
-stage.addEventListener("pointerleave", event => { if (!gesture?.dragging) endDrag(event); });
+for (const type of ["pointerup","pointercancel","lostpointercapture"]) stage.addEventListener(type,endGesture);
+window.addEventListener("blur", endGesture);
+
 stage.addEventListener("wheel", event => {
+  if (gesture || event.ctrlKey) return;
   const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
-  const delta = horizontal ? event.deltaX : event.deltaY;
-  if (Math.abs(delta) < 5 || event.ctrlKey) return;
-  const direction = Math.sign(delta);
-  if ((direction < 0 && active === 0) || (direction > 0 && active === garments.length - 1)) return;
+  if (!horizontal && matchMedia("(pointer:coarse)").matches) return;
+  const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? width : 1;
+  const target = clamp(position + (horizontal ? event.deltaX : event.deltaY) * units / pitch);
+  if (target === position) return;
   event.preventDefault();
-  if (performance.now() - wheelAt < 260) return;
-  wheelAt = performance.now();
-  step(direction);
+  interrupt();
+  if (focused) { focused = back = false; render(); }
+  stage.dataset.motion = "wheel";
+  move(target);
+  wheelTimer = setTimeout(() => settle(position), 125);
 }, {passive:false});
 
 function setTheme(dark) {
@@ -253,5 +315,11 @@ theme.onclick = () => {
   setTheme(dark);
   try { localStorage.setItem("wa-rack-theme", dark ? "dark" : "light"); } catch {}
 };
-new ResizeObserver(queuePaint).observe(stage);
+new ResizeObserver(() => {
+  width = stage.clientWidth;
+  height = stage.clientHeight;
+  pitch = Math.min(245, Math.max(70, width * .235));
+  queuePaint();
+}).observe(stage);
+stage.dataset.motion = "rest";
 render();
