@@ -50,7 +50,7 @@ try{
     await page.route("**/*",async route=>{
       const url=new URL(route.request().url());
       if(url.origin!==origin)return route.abort();
-      if(url.pathname==="/api/catalog")return route.fulfill({json:{products:[]}});
+      if(url.pathname==="/api/catalog")return route.fulfill({json:{products:[{id:"catalog-fixture",name:"Synthetic product",uploaded_photos:[{id:"hero-fixture",alt_text:"Synthetic campaign"}]}]}});
       if(url.pathname.startsWith("/api/admin/")){
         calls.push(url);
         const resource=url.pathname.slice("/api/admin/".length);
@@ -105,11 +105,30 @@ try{
         }
         if(resource==="customers/qa-customer")return route.fulfill({json:{customer,orders:[]}});
         if(resource==="customers/qa-customer/store-credit")return route.fulfill({json:{balanceMinor:0,entries:[],enabled:false}});
+        if(resource==="orders"&&url.searchParams.get("search")==="QA-ORDER"&&(!url.searchParams.has("status")||url.searchParams.get("status")==="pending_payment")){
+          const offset=Number(url.searchParams.get("offset"));
+          return route.fulfill({json:{orders:[{order_number:"QA-ORDER-"+offset,status:"pending_payment",payment_status:"pending"}],pagination:{total:21}}});
+        }
+        if(resource==="newsletter"&&url.searchParams.get("search")==="subscriber"){
+          const offset=Number(url.searchParams.get("offset"));
+          return route.fulfill({json:{subscribers:[{email:"subscriber-"+offset+"@example.test"}],pagination:{total:21}}});
+        }
         if(resource==="storefront/content"){
+          if(method==="PATCH"&&mutations.get(resource).announcement==="Synthetic conflict"){
+            return route.fulfill({status:409,json:{message:"Synthetic revision conflict. Reload the editor."}});
+          }
           if(method==="PATCH")copy={...copy,...mutations.get(resource),revisedAt:"2026-12-06T00:00:00Z"};
           return route.fulfill({json:{content:copy}});
         }
-        if(resource==="support")return route.fulfill({json:{tickets:url.searchParams.get("status")===ticket.status?[ticket]:[]}});
+        if(resource==="support"){
+          const status=url.searchParams.get("status");
+          if(status==="all"){
+            const second=url.searchParams.get("offset")==="50";
+            return route.fulfill({json:{tickets:second?[{id:"qa-ticket-two",subject:"Second fixture"}]:[ticket],hasMore:!second}});
+          }
+          return route.fulfill({json:{tickets:status===ticket.status?[ticket]:[]}});
+        }
+        if(resource==="support/qa-ticket-two")return route.fulfill({json:{ticket:{subject:"Second fixture",status:"closed"},messages:[{author:"customer",body:"Second conversation only"}]}});
         if(resource==="support/qa-ticket"){
           if(method==="PATCH")ticket.status=mutations.get(resource).status;
           return route.fulfill({json:{ticket,messages:reply?[{author:"staff",body:reply}]:[]}});
@@ -264,14 +283,27 @@ try{
     await open("commercial");
     const zoneForm=by("#zoneRule");
     await zoneForm.locator('[type="submit"]:enabled').waitFor();
+    assert.equal(await zoneForm.evaluate(form=>form.elements.region.validity.valueMissing),true);
     await zoneForm.locator("[name=region]").selectOption("punjab");
+    await zoneForm.locator("[name=fee]").fill("-1");
+    assert.equal(await zoneForm.evaluate(form=>form.elements.fee.validity.rangeUnderflow),true);
+    await zoneForm.locator("[name=freeFrom]").fill("500");
+    await zoneForm.locator("[name=eta]").fill("Synthetic estimate");
     await zoneForm.locator("[name=fee]").fill("50.25");
     await zoneForm.locator('[type="submit"]').click();
     await by("#commercialFeedback").getByText("Draft saved.").waitFor();
     await zoneForm.locator("[data-existing]").selectOption("punjab");
     assert.equal(await zoneForm.locator("[name=fee]").inputValue(),"50.25");
     assert.equal(zone.enabled,false);
+    assert.equal(await zoneForm.locator("[name=freeFrom]").inputValue(),"500");
+    assert.equal(await zoneForm.locator("[name=eta]").inputValue(),"Synthetic estimate");
     const discountForm=by("#discountRule");
+    await discountForm.locator("[name=code]").fill("!");
+    assert.equal(await discountForm.evaluate(form=>form.elements.code.validity.patternMismatch),true);
+    await discountForm.locator("[name=kind]").selectOption("fixed");
+    await discountForm.locator("[name=collection]").selectOption("Unisex");
+    await discountForm.locator("summary").click();
+    await discountForm.locator("[name=products]").check();
     for(const [name,value] of Object.entries({code:"QA10",amount:"10",starts:"2026-12-01",ends:"2026-12-30",maxUses:"3"}))
       await discountForm.locator(`[name="${name}"]`).fill(value);
     await discountForm.locator('[type="submit"]').click();
@@ -279,6 +311,9 @@ try{
     await discountForm.locator("[data-existing]").selectOption("QA10");
     assert.equal(await discountForm.locator("[name=amount]").inputValue(),"10");
     assert.equal(discount.enabled,false);
+    assert.equal(await discountForm.locator("[name=kind]").inputValue(),"fixed");
+    assert.equal(await discountForm.locator("[name=collection]").inputValue(),"Unisex");
+    assert.equal(await discountForm.locator("[name=products]").isChecked(),true);
 
     await open("finance");
     const expenseForm=by("#expenseForm");
@@ -314,8 +349,51 @@ try{
     await by("#closeCustomerDetail").click();
     await by("#customerDetail").waitFor({state:"hidden"});
 
+    await open("orders");
+    await by("#orderSearch").fill("QA-ORDER");
+    for(const status of await by("#orderStatus option").evaluateAll(options=>options.map(option=>option.value))){
+      await by("#orderStatus").selectOption(status);
+      await by("#orderSearchButton").click();
+      await by("#orderRows").getByText(!status||status==="pending_payment"?"QA-ORDER-0":"No matching orders found.",{exact:true}).waitFor();
+    }
+    await by("#orderStatus").selectOption("");
+    await by("#orderSearchButton").click();
+    await by("#orderNext").click();
+    await by("#orderRows").getByText("QA-ORDER-20",{exact:true}).waitFor();
+    await by("#orderPrev").click();
+    await by("#orderRows").getByText("QA-ORDER-0",{exact:true}).waitFor();
+
+    await open("newsletter");
+    await by("#newsletterSearch").fill("subscriber");
+    await by("#newsletterSearchButton").click();
+    await by("#newsletterRows").getByText("subscriber-0@example.test",{exact:true}).waitFor();
+    await by("#newsletterNext").click();
+    await by("#newsletterRows").getByText("subscriber-20@example.test",{exact:true}).waitFor();
+    const refreshed=page.waitForRequest(request=>request.url().includes("/admin/newsletter?")&&request.url().includes("offset=20"));
+    await by("#refreshNewsletter").click();
+    await refreshed;
+    await by("#newsletterPrev").click();
+    await by("#newsletterRows").getByText("subscriber-0@example.test",{exact:true}).waitFor();
+    await by("#newsletterSearch").fill("missing");
+    await by("#newsletterSearchButton").click();
+    await by("#newsletterRows").getByText("No active subscribers found.").waitFor();
+    assert.equal(await by("#newsletterNext").isDisabled(),true);
+
     await open("content");
     const copyForm=by("#storefrontCopy");
+    await copyForm.locator("[name=announcement]").fill("");
+    assert.equal(await copyForm.evaluate(form=>form.elements.announcement.validity.valueMissing),true);
+    await copyForm.locator("[name=announcement]").fill("Synthetic conflict");
+    await copyForm.locator('[type="submit"]').click();
+    await by("#copyFeedback").getByText("Synthetic revision conflict. Reload the editor.").waitFor();
+    await open("overview");
+    await open("content");
+    await copyForm.waitFor();
+    await copyForm.locator("[name=heroPhoto]").selectOption("hero-fixture");
+    await copyForm.locator("[name=collection]").selectOption("Unisex");
+    for(const [name,value] of Object.entries({firstLine:"Synthetic headline",secondLine:"Synthetic second",accent:"Synthetic",story:"Fixture story",footer:"Fixture footer",banner:"Fixture banner",contact:"fixture@example.test",social:"https://example.test/fixture"})){
+      await copyForm.locator(`[name="${name}"]`).fill(value);
+    }
     await copyForm.locator("[name=announcement]").fill("Synthetic updated announcement");
     await by("#addEditorialFaq").click();
     await by("#editorFaqs input").fill("A synthetic question?");
@@ -327,6 +405,9 @@ try{
     await open("content");
     await copyForm.waitFor();
     assert.equal(await copyForm.locator("[name=announcement]").inputValue(),"Synthetic updated announcement");
+    assert.equal(await copyForm.locator("[name=heroPhoto]").inputValue(),"hero-fixture");
+    assert.equal(await copyForm.locator("[name=collection]").inputValue(),"Unisex");
+    assert.equal(await copyForm.locator("[name=contact]").inputValue(),"fixture@example.test");
     await by("#editorFaqs").getByRole("button",{name:"Remove question"}).click();
     assert.equal(await by("#editorFaqs input").count(),0);
 
@@ -344,6 +425,16 @@ try{
     await inbox.getByRole("button",{name:"Open ticket"}).click();
     await inbox.getByRole("button",{name:"Reopen ticket"}).click();
     await inbox.getByRole("button",{name:"Close ticket"}).waitFor();
+
+    await inbox.getByRole("button",{name:"Back to inbox"}).click();
+    await by("#supportStatus").selectOption("all");
+    await by("[data-support-next]").click();
+    await inbox.getByText("Second fixture",{exact:true}).waitFor();
+    await inbox.getByRole("button",{name:"Open ticket"}).click();
+    await inbox.getByText("Second conversation only",{exact:true}).waitFor();
+    await inbox.getByRole("button",{name:"Back to inbox"}).click();
+    await by("[data-support-prev]").click();
+    await inbox.getByText(ticket.subject,{exact:true}).waitFor();
 
     await open("circle");
     const circleForm=by("#circleSettings");
