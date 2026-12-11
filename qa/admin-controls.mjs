@@ -82,6 +82,7 @@ try{
         }
         if(resource==="commercial/discount"){
           const data=mutations.get(resource);
+          if(data.starts>data.ends)return route.fulfill({status:400,json:{message:"Check the rule values, dates and limits."}});
           discount={...data,max_uses:data.maxUses,product_ids:data.productIds,uses:0,revision:1};
           return route.fulfill({json:{}});
         }
@@ -280,6 +281,17 @@ try{
     assert.equal(await variants.getByLabel("Unit cost (PKR)").inputValue(),"1450.5");
     await by("#cancelProductEdit").click();
 
+    row={...row,product_active:true,low_stock:true,available_quantity:0,reserved_quantity:row.stock_on_hand};
+    await by("#inventoryFilter").selectOption("all");
+    await by("#refreshInventory").click();
+    await by("#inventoryRows").getByText("Out of stock",{exact:true}).waitFor();
+    for(const filter of ["low","out","reserved"]){
+      await by("#inventoryFilter").selectOption(filter);
+      await by("#inventoryRows").getByText("QA-UPDATED-M-BULK",{exact:true}).waitFor();
+    }
+    await by("#inventorySearch").fill("missing");
+    await by("#inventoryRows").getByText("No matching inventory records.").waitFor();
+
     await open("commercial");
     const zoneForm=by("#zoneRule");
     await zoneForm.locator('[type="submit"]:enabled').waitFor();
@@ -306,6 +318,10 @@ try{
     await discountForm.locator("[name=products]").check();
     for(const [name,value] of Object.entries({code:"QA10",amount:"10",starts:"2026-12-01",ends:"2026-12-30",maxUses:"3"}))
       await discountForm.locator(`[name="${name}"]`).fill(value);
+    await discountForm.locator("[name=ends]").fill("2026-11-30");
+    await discountForm.locator('[type="submit"]').click();
+    await by("#commercialFeedback").getByText("Check the rule values, dates and limits.").waitFor();
+    await discountForm.locator("[name=ends]").fill("2026-12-30");
     await discountForm.locator('[type="submit"]').click();
     await discountForm.locator("[data-existing] option[value=QA10]").waitFor({state:"attached"});
     await discountForm.locator("[data-existing]").selectOption("QA10");

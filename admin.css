@@ -118,3 +118,15 @@ html[data-theme=dark] :is(.login-card h1 em,#adminRole){color:#efb8c9}
 .inventory-read-only :is(.inventory-form, #bulkStockForm, [data-stock-form], [data-edit-product], [data-edit-variant], [data-product-status]) {
   display: none;
 }
+
+#storefrontCopy label {
+  display: block;
+  min-width: 0;
+}
+
+#storefrontCopy :is(input, select, textarea) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
