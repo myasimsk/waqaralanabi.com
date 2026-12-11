@@ -184,6 +184,13 @@ try {
           savedPhotos=savedPhotos.filter(photo=>photo.id!=="qa-secondary");
           return route.fulfill({json:{}});
         }
+        if(route.request().method()==="PUT"&&url.pathname.startsWith("/api/admin/inventory/products/qa-product/photos/")){
+          const photo=savedPhotos.find(photo=>photo.id===url.pathname.split("/").at(-1));
+          const input=route.request().postDataJSON();
+          assert.ok(input.data);
+          photo.alt_text=input.alt;
+          return route.fulfill({json:{}});
+        }
         if(url.pathname==="/api/admin/inventory/products/qa-product/photos"){
           const input=route.request().postDataJSON();
           if(route.request().method()==="POST"){
@@ -520,6 +527,18 @@ try {
           await uploaded.getByRole("button",{name:"Move up"}).tap();
           await uploaded.filter({hasText:"Main photo"}).waitFor();
           assert.equal(savedPhotos[0].alt_text,"Synthetic variant upload");
+          const primaryId=savedPhotos[0].id;
+          await page.locator('[data-photo-replace="'+primaryId+'"]').tap();
+          await photoForm.locator('[name="photo"]').setInputFiles({name:"replacement.png",mimeType:"image/png",buffer:png});
+          await photoForm.locator('[name="alt"]').fill("Synthetic replacement photo");
+          await photoForm.getByRole("button",{name:"Replace photo",exact:true}).tap();
+          await page.getByText("Photo replaced.",{exact:true}).waitFor();
+          page.once("dialog",dialog=>dialog.accept());
+          await page.locator("#cancelProductEdit").click();
+          await page.getByRole("button",{name:"Edit product",exact:true}).click();
+          await page.locator("#uploadedProductPhotos [data-photo-row]").first().filter({hasText:"Synthetic replacement photo"}).waitFor();
+          assert.equal(savedPhotos[0].id,primaryId);
+          assert.equal(savedPhotos[0].variant_id,"qa-variant");
           await fit("Mobile media editor after upload and reorder");
           console.log("390px media upload and primary order saved in "+(process.env.WA_THEME||"light"));
           console.log("390px media deletion preserved pending variant cost in "+(process.env.WA_THEME||"light"));

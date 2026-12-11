@@ -228,6 +228,7 @@ try{
 
     await open("commercial");
     const zoneForm=by("#zoneRule");
+    await zoneForm.locator('[type="submit"]:enabled').waitFor();
     await zoneForm.locator("[name=region]").selectOption("punjab");
     await zoneForm.locator("[name=fee]").fill("50.25");
     await zoneForm.locator('[type="submit"]').click();
