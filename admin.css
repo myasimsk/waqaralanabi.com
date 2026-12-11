@@ -130,3 +130,11 @@ html[data-theme=dark] :is(.login-card h1 em,#adminRole){color:#efb8c9}
   max-width: 100%;
   min-width: 0;
 }
+
+@media (min-width: 721px) {
+  .sidebar .side-nav {
+    min-height: 0;
+    overflow-y: auto;
+    align-content: start;
+  }
+}
