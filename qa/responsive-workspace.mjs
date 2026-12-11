@@ -528,7 +528,7 @@ try {
           await uploaded.filter({hasText:"Main photo"}).waitFor();
           assert.equal(savedPhotos[0].alt_text,"Synthetic variant upload");
           const primaryId=savedPhotos[0].id;
-          await page.locator('[data-photo-replace="'+primaryId+'"]').tap();
+          await page.locator('[data-photo-row="'+primaryId+'"] [data-photo-replace]').tap();
           await photoForm.locator('[name="photo"]').setInputFiles({name:"replacement.png",mimeType:"image/png",buffer:png});
           await photoForm.locator('[name="alt"]').fill("Synthetic replacement photo");
           await photoForm.getByRole("button",{name:"Replace photo",exact:true}).tap();
