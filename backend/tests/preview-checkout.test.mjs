@@ -393,6 +393,44 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(delivered.json().orders[0].tracking_number, tracking.number);
       assert.equal((await update("delivered")).statusCode, 409);
 
+      const deliveredSlip = await app.inject({
+        url: "/admin/orders/" + registration.orderNumber + "/documents/packing-slip", cookies: adminCookies, remoteAddress: "192.0.2.111",
+      });
+      assert.equal(deliveredSlip.statusCode, 200);
+      assert.match(deliveredSlip.body, /Courier: Synthetic Courier/);
+      assert.match(deliveredSlip.body, /Tracking: TEST-2026/);
+      assert.match(deliveredSlip.headers["cache-control"], /private.*no-store/);
+
+      // Exercise the reporting boundary with a disposable order timestamp in the isolated database.
+      const { rows: [deliverySnapshot] } = await db.query(
+        "SELECT delivered_at,subtotal_minor FROM orders WHERE order_number=$1", [registration.orderNumber],
+      );
+      const dayMerchandise = async day => {
+        const report = await app.inject({
+          url: "/admin/finance?from=" + day + "&to=" + day, cookies: adminCookies, remoteAddress: "192.0.2.111",
+        });
+        assert.equal(report.statusCode, 200, report.body);
+        return BigInt(report.json().summary.merchandise);
+      };
+      const changeDeliveryTime = timestamp => db.query(
+        "UPDATE orders SET delivered_at=$1 WHERE order_number=$2", [timestamp, registration.orderNumber],
+      );
+      const beforeMidnight = "2001-01-01";
+      const afterMidnight = "2001-01-02";
+      const originalFirstDay = await dayMerchandise(beforeMidnight);
+      const originalSecondDay = await dayMerchandise(afterMidnight);
+      try {
+        await changeDeliveryTime("2001-01-01T18:59:59Z");
+        assert.equal(await dayMerchandise(beforeMidnight), originalFirstDay + BigInt(deliverySnapshot.subtotal_minor));
+        assert.equal(await dayMerchandise(afterMidnight), originalSecondDay);
+        await changeDeliveryTime("2001-01-01T19:00:00Z");
+        assert.equal(await dayMerchandise(beforeMidnight), originalFirstDay);
+        assert.equal(await dayMerchandise(afterMidnight), originalSecondDay + BigInt(deliverySnapshot.subtotal_minor));
+      } finally {
+        await changeDeliveryTime(deliverySnapshot.delivered_at);
+      }
+
+
       const loyalty = await app.inject({ url: "/account/loyalty", cookies: customerCookies });
       assert.deepEqual(loyalty.json().loyalty.membership, { current: tiers[0], next: tiers[1] });
       assert.equal(loyalty.statusCode, 200);

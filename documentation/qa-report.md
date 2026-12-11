@@ -387,3 +387,7 @@ WA-006 protects unsaved catalogue changes during editor and workspace navigation
 The 390 px media fixture verified replacement of the primary photo and retained its variant assignment after reopening. Control Room fixtures covered customer pagination and detail, storefront announcement and FAQ editing, plus the correction that keeps photo controls open when a discard confirmation is declined. [Run 48818759238](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48818759238) passed all four jobs. Cloudflare served the corrected script.
 
 [Run 48819533750](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48819533750) passed all four jobs on `c3737de`. Additional isolated coverage includes bulk variant save and reopen, Finance date filtering, pagination and void, and Circle tier validation and draft rates. Phase C has 38 passed, zero unresolved failures, one blocked, five pending and two not applicable.
+
+### Phase C closure
+
+All five remaining isolated Control Room scenarios passed. WA-009 corrected a populated Storefront copy editor overflow reproduced at 390 px in Firefox and WebKit. The fixed CSS was verified on Cloudflare. The [Phase C closure run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48822043447) covers the validation, pagination, newsletter, Client Services and storefront editor checks. The detailed matrix records 43 passed, zero unresolved failures, one blocked, zero pending and two not applicable. C15 retains hosted admin verification as blocked.

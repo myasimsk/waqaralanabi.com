@@ -299,3 +299,7 @@ Cloudflare served the WA-006 inventory editor safeguard and WA-007 Finance expor
 WA-008 is verified in the [four-job application run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48818759238). Cloudflare served the matching admin script. Phase C closure remains subject to the pending rows in Master QA, with the authenticated hosted check recorded as blocked.
 
 Phase C remains open with 38 passed, zero unresolved failures, one blocked, five pending and two not applicable. [Run 48819533750](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48819533750) passed all four jobs on `c3737de`. The five pending rows and the blocked hosted administrator check are listed in Master QA. Detailed Finance reconciliation remains scoped to Phase D.
+
+### Phase C closure
+
+Phase C closed for accessible checks with 43 passed, zero unresolved failures, one blocked, zero pending and two not applicable. Hosted authenticated Control Room acceptance still requires an authorised admin session. Newsletter campaign delivery and unsubscribe management depend on provider setup. WA-009 was confirmed in the Cloudflare stylesheet. See the [Master QA closure](master-qa.md#phase-c-closure).
