@@ -1,27 +1,20 @@
-# Master QA checkpoint
+# Master QA
 
-Baseline b6488f0. Phase A closed for accessible checks. Hosted exceptions carry forward to final acceptance. Pass means an observed result on the stated build. Prior evidence remains in the QA report and does not count toward this run.
+**Closed for accessible checks on 11 December 2026.** Owner acceptance and production launch remain separate decisions. The detailed rows below are the acceptance record. Historical run notes describe the state at their respective checkpoints.
 
-| ID | Phase | Scenario | Status |
-| --- | --- | --- | --- |
-| A01 | A | Hosted storefront and Render readiness and checkout configuration | Pass · HTTP 200, noindex, 475fb1e, database connected, live commerce false and simulated checkout true |
-| A02 | A | Country selector, navigation, search, collections, sort, footer, policies, newsletter | Pass · browser fixtures |
-| A03 | A | Open hamburger, all five links, contrast, 44 px targets and close on selection | Pass · Chromium, Firefox and WebKit at 390 px in both themes. Hosted exception A33 |
-| A04 | A | Product options, availability, photos, gallery, details, wishlist and bag | Pass · browser and PostgreSQL fixtures |
-| A05 | A | Guest and member checkout, payment proof, discounts, recovery, confirmation and invoice | Pass · isolated checkout and signed-in hosted invoice. Hosted exception A34 |
-| B01 | B | Circle sessions, account isolation, profile, addresses, orders, tracking, invoices and wishlist | Pass · isolated fixtures and earlier hosted order/invoice access |
-| B02 | B | Membership, loyalty, wallet, returns, exchanges, notifications and Client Services | Pass · isolated fixtures |
-| B03 | B | Official email verification and password recovery | Blocked · official sender unavailable |
-| C01 | C | Control Room navigation, workspaces, product drafts, variants, media and publishing | Pending |
-| C02 | C | Owner/admin/staff visibility and backend permissions, customers, settings and audits | Pending |
-| D01 | D | Fulfilment, payment review, stock release, tracking, slips and delivery | Pending |
-| D02 | D | Inspection, refunds, replacements, Finance, inventory, concurrency and recovery | Pending |
-| D03 | D | Authentication, headers, privacy, rate limits, validation and error handling | Pending |
-| D04 | D | Production payments and actual courier booking | Not Applicable · preview simulation scope |
-| E01 | E | Nine viewport widths, two themes, portrait/landscape, Chromium, Firefox and WebKit | Pending |
-| E02 | E | Physical iPhone, Android, macOS and Windows | Blocked · no physical devices verified |
-| E03 | E | Keyboard, accessibility, touch, reduced motion, caching and response timing | Pending |
-| F01 | F | Final CI, deployed revisions, authorised record access and owner handover | Pending |
+| Phase | Passed | Failed | Blocked | Pending | Not applicable |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A · Storefront and checkout | 35 | 0 | 2 | 0 | 0 |
+| B · WA Circle | 11 | 0 | 1 | 0 | 0 |
+| C · Control Room | 43 | 0 | 1 | 0 | 2 |
+| D · Fulfilment and integrity | 7 | 0 | 1 | 0 | 0 |
+| E · Devices and accessibility | 6 | 0 | 2 | 0 | 0 |
+| F · Final verification and handover | 7 | 0 | 0 | 0 | 0 |
+| **Total** | **109** | **0** | **7** | **0** | **2** |
+
+A–E count only detailed rows A06–A42, B04–B15, C03–C18 including lettered subrows, D01–D08 and E01–E08. F counts the seven closure checks below. The 72 viewport/theme/engine configurations are regression executions. Existing blocked checks retain their original IDs and are counted once.
+
+[Owner handover](master-qa-handover.md) · [Fixed bug register](bug-register.md#master-qa-fixed-issues) · [Production gates](launch-readiness.md#production-checklist)
 
 ## Issue register
 
@@ -299,3 +292,17 @@ The [Phase E run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/4883
 WA-010 fixed an unreachable Control Room sidebar in short landscape viewports. It reproduced across all three engines in [run 48830896966](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48830896966). The corrected sidebar scrolls within its available height. Cloudflare served the corrected stylesheet byte for byte. Tests used synthetic fixtures and the public asset verification was read-only.
 
 **Phase E accessible result: six passed, zero failed, two blocked and zero pending.** The blocked rows cover physical and OS-specific acceptance and provider measurements. The passing scoped axe results do not establish WCAG conformance.
+
+## Phase F · Final verification and handover
+
+| ID | Check | Result |
+| --- | --- | --- |
+| F01 | Reconcile detailed acceptance counts | Pass · Phase totals above exclude overlapping overview rows and carry-forward exceptions. |
+| F02 | Verify WA-001 through WA-010 | Pass · Fix and CI evidence mapped in the fixed issue register. Hosted interactive limitations remain against the original rows. |
+| F03 | Cloudflare revision and application assets | Pass · Proxied readiness reported `2df5d0ebc7352f2806feec79c206c8c264e8a58c`. Store and admin HTML and 12 referenced asset URLs matched byte for byte. |
+| F04 | Render readiness and preview checkout | Pass · HTTP 200, connected database, exact revision `475fb1efa79b57327f8d57ff539e8fcbd43d17aa`, live commerce false and preview orders enabled. Anonymous orders, inventory, customers, staff and Finance each returned HTTP 401. |
+| F05 | Official branch and noindex | Pass · GitHub main remains at recorded baseline `ca669b69fd65fa1463122b2a320f314cc2ae7321`. Store and admin sent `X-Robots-Tag: noindex, nofollow`. |
+| F06 | Applicable CI | Pass · [Run 48831324157](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48831324157) passed its four jobs on `8336112`. Later changes are documentation only. |
+| F07 | Owner handover | Pass · [Handover](master-qa-handover.md) contains device acceptance, open evidence and launch gates. |
+
+The final hosted probe was read-only. There was no authorised hosted admin session, second authorised customer session, mobile interaction environment or historical ledger evidence in this pass. A33, A34, C15 and D08 retain their existing statuses.

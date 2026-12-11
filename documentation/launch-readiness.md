@@ -317,3 +317,9 @@ Phase E retains owner-device acceptance, physical gestures and safe-area geometr
 ### Phase E accessible closure
 
 All four jobs in [run 48831324157](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48831324157) passed. WA-010 is present in the verified Cloudflare stylesheet. Automated Phase E is closed for accessible checks with six passed, zero failed, two blocked and zero pending. Physical devices, native assistive technology and provider-specific measurements remain open. Render stays on revision `475fb1e`. Phase D and E introduced no runtime backend changes.
+
+### Master QA final gate · 11 December 2026
+
+**Preview ready for supervised owner acceptance. Production launch remains blocked.** The [owner handover](master-qa-handover.md) lists seven outstanding acceptance exceptions and the iPhone and computer walkthrough. Cloudflare reported `2df5d0e` and Render `475fb1e`. Changes to the backend since that revision are regression tests. Simulated checkout remains enabled and live commerce disabled. A future runtime deployment requires separate approval.
+
+The [production checklist](#production-checklist) remains the launch decision. Owner sign-off, physical and authenticated hosted checks, historical ledger evidence, approved content, official email, payment and courier arrangements, protected production infrastructure and recovery, and controlled domain and commerce activation are outstanding.

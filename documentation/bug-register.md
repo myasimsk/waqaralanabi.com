@@ -44,3 +44,18 @@ Fixed dark admin sign-in contrast and keyboard access to the dashboard behind th
 | WA-008 | Medium | Decline the product editor's discard confirmation after clicking Cancel. A separate click handler still closed the photo panel. | Close the photo panel only when the product editor is actually discarded. | Control Room regression passed in run 48818759238. Cloudflare served the matching script. |
 | WA-009 | Medium | Open Storefront copy at 390 px with a published product photo available. Firefox and WebKit let the populated editor overflow horizontally. | Allow storefront copy fields to shrink to the editor width. | Reproduced in Actions run 48821495486. All four jobs passed in run 48823158545. Cloudflare served the corrected stylesheet. |
 | WA-010 | Medium | At a short landscape viewport such as 844 × 390, the sticky Control Room sidebar extended below the viewport. Staff navigation could not be reached by scrolling. | Allow the workspace menu to scroll inside the sticky sidebar above 720 px. | Reproduced in Chromium, Firefox and Linux WebKit in run 48830896966. All four jobs passed in run 48831324157. Cloudflare served the matching stylesheet. |
+
+## Master QA fixed issues
+
+| ID | Severity | Fix | Regression and hosted evidence |
+| --- | --- | --- | --- |
+| WA-001 | High | Use contrast-safe colours and 44 px links in the opened mobile menu. | [Three-engine menu regression](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47526307176). Styles match Cloudflare. Hosted mobile interaction remains A33. |
+| WA-002 | Medium | Use a stable cream and burgundy contrast pair for the keyboard skip link. | [Axe and browser CI](https://github.com/myasimsk/waqaralanabi.com/actions/runs/47526307176). Hosted computed colour pair recorded in A32. |
+| WA-003 | Medium | Route footer Shop all pieces through the existing All filter and reset handler. | [Storefront CI](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48617164605) and hosted click in A10. |
+| WA-004 | Medium | Match sidebar, workspace selector and shortcuts to staff permission gates. | [Control Room CI](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48635905154). Hosted script matches. Signed-in verification remains C15. |
+| WA-005 | Medium | Hide inventory write controls for roles that can only view stock. | [Control Room CI](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48635905154). Hosted script matches. Signed-in verification remains C15. |
+| WA-006 | Medium | Confirm before discarding edits when closing or switching workspaces or signing out. | [Control Room CI](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48639147914). Hosted script matches. |
+| WA-007 | Medium | Validate status and CSV content type before saving a Finance download. | [Finance browser CI](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48639147914). Hosted script matches. |
+| WA-008 | Medium | Preserve the photo panel when an editor discard is declined. | [Control Room CI](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48818759238). Hosted script matches. |
+| WA-009 | Medium | Constrain populated storefront-editor controls to available width. | [Three-engine editor CI](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48823158545). Hosted stylesheet matches. |
+| WA-010 | Medium | Allow the sticky Control Room navigation to scroll within short viewports. | [72-configuration responsive CI](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48831324157). Hosted stylesheet matches. |

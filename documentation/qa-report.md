@@ -405,3 +405,9 @@ Phase E reuses the Prompt 16 keyboard, reduced-motion, gallery, axe, checkout an
 ### Phase E accessible closure
 
 [Run 48831324157](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48831324157) passed all four jobs on `8336112`. The responsive fixture logged 72 passing configurations across Chromium, Firefox and Linux WebKit, both themes, nine target widths and three landscape sizes. WA-010 restored scrolling for the Control Room sidebar in short landscape viewports. Cloudflare served the matching stylesheet. The matrix records six passed, zero failed, two blocked and zero pending. Physical devices, native screen readers and hosted media and provider measurements remain open. The timing sample included one proxied readiness timeout. The two follow-ups returned HTTP 200. See the [Master QA matrix](master-qa.md#phase-e--devices-accessibility-and-performance).
+
+### Master QA final verification · 11 December 2026
+
+Phase F verified public Cloudflare revision `2df5d0e`, matching HTML and 12 asset URLs, and noindex on store and admin. Render reported `475fb1e`, readiness 200, a connected database and live commerce disabled. Public checkout configuration reported preview orders enabled. Anonymous admin reads returned 401. This proves the signed-out boundary. Existing authorised account and ledger evidence remains scoped to earlier reports and the current blocked rows.
+
+[All four applicable CI jobs](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48831324157) passed on `8336112`. The [Master QA matrix](master-qa.md) records 109 passed, zero failed, seven blocked, zero pending and two not applicable, including seven distinct Phase F closure checks. See the [owner handover](master-qa-handover.md).
