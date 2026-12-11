@@ -78,12 +78,13 @@ function paint() {
   const narrow = matchMedia("(max-width:850px)").matches;
   const spacing = width * (narrow ? .31 : .205);
   const center = width * (narrow ? .13 : .27);
+  const hookOffset = stage.clientHeight * .01 + width * .004 + 5;
   items.forEach((item, index) => {
     const delta = index - active;
     const offset = delta + dragOffset / spacing;
     const depth = Math.abs(offset);
     const x = center + offset * spacing;
-    const y = -x * (narrow ? .23 : .194) + (focused && !delta ? 24 : 0);
+    const y = -x * (narrow ? .23 : .194) - hookOffset + (focused && !delta ? 24 : 0);
     const size = focused && !delta ? 1.13 : Math.max(.51, 1 - depth * .22);
     item.style.setProperty("--x", `${x}px`);
     item.style.setProperty("--y", `${y}px`);
