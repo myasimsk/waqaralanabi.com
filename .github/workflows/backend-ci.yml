@@ -16,6 +16,8 @@ on:
       - "script.js"
       - "account.js"
       - "admin.js"
+      - "admin.css"
+      - "admin.html"
       - "functions/**"
       - "render.yaml"
       - "index.html"
@@ -32,6 +34,8 @@ on:
       - "script.js"
       - "account.js"
       - "admin.js"
+      - "admin.css"
+      - "admin.html"
       - "index.html"
       - ".github/workflows/backend-ci.yml"
   workflow_dispatch:
