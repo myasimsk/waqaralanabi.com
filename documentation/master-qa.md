@@ -271,3 +271,31 @@ The detailed matrix records **43 passed, zero unresolved failures, one blocked, 
 Provider-level recovery, payment-provider sandbox checks and live-commerce approval remain launch gates. Phase D uses synthetic isolated data.
 
 The [Phase D backend job](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48823158545/job/150117192926) passed nine tests with zero skipped on `9e635bc`. Direct Render and the Cloudflare proxy returned HTTP 200 readiness, connected database and `X-WA-Live-Commerce: false` on deployed revision `475fb1e`. The first proxied readiness request timed out and one retry succeeded. No hosted records were changed.
+
+### Phase D closure
+
+**Seven passed, zero failed, one blocked and zero pending.** Review of D01–D08 found no additional accessible backend workflow to rerun. D08 still requires an authorised hosted administrator and read-only stock, payment and settlement ledgers. The historical counts cannot be reconstructed from period totals.
+
+From deployed Render revision `475fb1e` through `c6e1642`, the only backend path changed was `backend/tests/preview-checkout.test.mjs`. D06 and D07 add evidence for existing packing-slip and Finance behaviours. The [runtime comparison](https://github.com/myasimsk/waqaralanabi.com/compare/475fb1e...c6e1642) shows no application backend fix awaiting deployment. Render remains on `475fb1e`. Any future runtime deployment requires separate approval.
+
+## Phase E · Devices, accessibility and performance
+
+| ID | Scenario | Status |
+| --- | --- | --- |
+| E01 | Nine target widths, populated storefront, Circle and Control Room in both themes | Pass · All three engines and both themes in run 48831324157 |
+| E02 | Phone and tablet landscape profiles | Pass · All three engines and both themes in run 48831324157 |
+| E03 | Opened menus, dialogue layering, input validation and error announcements | Pass · prior Master QA and Prompt 16 fixtures cover menu contrast and touch heights, Escape and focus restoration, native validation and live alerts |
+| E04 | Keyboard, reduced motion, galleries and scoped accessibility | Pass · existing Chromium, Firefox and Linux WebKit keyboard and gallery evidence, plus sampled Chromium axe checks. Gesture events are synthetic |
+| E05 | Duplicate configuration requests and media delivery | Pass · overlapping fixture requests coalesced to one configuration read per theme. Isolated HTTP evidence covers original and WebP delivery and public/private caching boundaries |
+| E06 | Current hosted timing sample | Pass · read-only measurement protocol completed. One proxied request timed out. No speed or cold-start claim |
+| E07 | Physical iPhone, Android, iPad, Windows and Mac, native Safari and screen readers | Blocked · Linux browser engines and viewport/touch profiles represent layout only. Physical gestures, cutout insets, OS typography and announcements need actual devices |
+| E08 | Provider cold starts, field Web Vitals and hosted product-media transfer/revalidation | Blocked · no provider telemetry. The public catalogue returned seven products and zero uploaded photo references |
+
+Sampled 11 December 2026 from the workspace. Time to first byte was 6.689 / 0.046 / 0.092 s for storefront HTML, timeout / 8.277 / 0.105 s for proxied readiness, and 6.238 / 0.095 / 0.080 s for direct Render readiness. The timeout had a 20 s limit. Successful responses were HTTP 200. Reused connections and the workspace network are part of the result. The sample does not isolate provider sleep or establish improved performance.
+
+
+The [Phase E run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48831324157) passed all four jobs on `8336112`. Each of Chromium, Firefox and Linux WebKit logged 24 passing fixture configurations, for 72 total. The matrix covers 320, 375, 390, 430, 768, 1024, 1280, 1440 and 1920 px plus 844 × 390, 915 × 412 and 1024 × 768. The four small widths use a 780 px height. The larger base widths use 900 px. The phone and tablet profiles exercise touch-enabled viewport geometry where supported. The laptop and desktop profiles use Linux browsers.
+
+WA-010 fixed an unreachable Control Room sidebar in short landscape viewports. It reproduced across all three engines in [run 48830896966](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48830896966). The corrected sidebar scrolls within its available height. Cloudflare served the corrected stylesheet byte for byte. Tests used synthetic fixtures and the public asset verification was read-only.
+
+**Phase E accessible result: six passed, zero failed, two blocked and zero pending.** The blocked rows cover physical and OS-specific acceptance and provider measurements. The passing scoped axe results do not establish WCAG conformance.

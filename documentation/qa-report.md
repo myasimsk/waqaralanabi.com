@@ -395,3 +395,13 @@ All five remaining isolated Control Room scenarios passed. WA-009 corrected a po
 ### Phase D initial evidence
 
 The [backend job on 9e635bc](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48823158545/job/150117192926) passed nine tests with zero skips, including delivered packing slip tracking, private cache policy and the Finance merchandise date boundary at midnight in Pakistan. Existing refund, exchange, inventory and security evidence is mapped in Master QA. Readiness was confirmed on direct Render and on a second Cloudflare-proxied request. Hosted authenticated fulfilment and historical ledger reconciliation remain blocked.
+
+### Phase D closure and Phase E entry
+
+Phase D records seven passed, zero failed, one blocked and zero pending. D08 still requires an authorised hosted administrator and read-only ledger evidence. Compared with Render revision `475fb1e`, D06 and D07 changed backend test coverage only. No runtime fix is awaiting Render deployment.
+
+Phase E reuses the Prompt 16 keyboard, reduced-motion, gallery, axe, checkout announcement and request-coalescing evidence. The expanded browser matrix checks opened mobile menus, populated Circle sections and Control Room workspaces at the nine target widths and three landscape sizes. Coverage uses Linux engines and viewport/touch profiles. Physical devices, OS-specific rendering, screen readers and true safe-area insets remain blocked. The 11 December public catalogue returned seven products and zero uploaded photo references. Hosted image transfer and cache revalidation remain blocked. See the [Master QA matrix](master-qa.md#phase-e--devices-accessibility-and-performance) for current timing and CI evidence.
+
+### Phase E accessible closure
+
+[Run 48831324157](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48831324157) passed all four jobs on `8336112`. The responsive fixture logged 72 passing configurations across Chromium, Firefox and Linux WebKit, both themes, nine target widths and three landscape sizes. WA-010 restored scrolling for the Control Room sidebar in short landscape viewports. Cloudflare served the matching stylesheet. The matrix records six passed, zero failed, two blocked and zero pending. Physical devices, native screen readers and hosted media and provider measurements remain open. The timing sample included one proxied readiness timeout. The two follow-ups returned HTTP 200. See the [Master QA matrix](master-qa.md#phase-e--devices-accessibility-and-performance).

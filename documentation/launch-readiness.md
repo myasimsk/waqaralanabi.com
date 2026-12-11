@@ -307,3 +307,13 @@ Phase C closed for accessible checks with 43 passed, zero unresolved failures, o
 ### Phase D initial evidence
 
 Direct Render and Cloudflare-proxied readiness returned 200 with a connected database, revision `475fb1e` and live commerce disabled. The first proxied request timed out and the retry passed. Phase D verified delivered packing slip tracking, private cache policy and the Finance date boundary using isolated PostgreSQL. Hosted order-level inventory and settlement reconciliation still require an authorised administrator session and read-only ledger evidence.
+
+### Phase D closure and Phase E entry
+
+Phase D is closed for accessible checks. D08 remains blocked pending an authorised hosted administrator and read-only ledger evidence. Comparing the preview branch with deployed Render revision `475fb1e` confirms that the focused packing-slip and Finance additions are regression tests only. There is no runtime backend fix to deploy. Any future Render deployment requires separate approval.
+
+Phase E retains owner-device acceptance, physical gestures and safe-area geometry, screen-reader announcements, actual uploaded-media caching and provider-specific performance as open launch checks. Automated viewport results are recorded in Master QA.
+
+### Phase E accessible closure
+
+All four jobs in [run 48831324157](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48831324157) passed. WA-010 is present in the verified Cloudflare stylesheet. Automated Phase E is closed for accessible checks with six passed, zero failed, two blocked and zero pending. Physical devices, native assistive technology and provider-specific measurements remain open. Render stays on revision `475fb1e`. Phase D and E introduced no runtime backend changes.
