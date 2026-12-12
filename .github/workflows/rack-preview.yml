@@ -5,6 +5,7 @@ on:
     paths:
       - rack/**
       - qa/rack-prototype.mjs
+      - qa/rack-storefront-visual.mjs
       - .github/workflows/rack-preview.yml
 permissions:
   contents: read
@@ -46,3 +47,24 @@ jobs:
         with:
           name: wa-rack-desktop-and-mobile
           path: ${{ runner.temp }}/wa-rack-screenshots
+  storefront-visual:
+    name: Regular storefront visual fixture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix "$RUNNER_TEMP/wa-driver" --no-audit --no-fund playwright-core@1.56.1
+      - name: Capture read-only visual fixture
+        run: |
+          export WA_PLAYWRIGHT_MODULE="$RUNNER_TEMP/wa-driver/node_modules/playwright-core/index.mjs"
+          export CHROMIUM_EXECUTABLE_PATH="$(command -v google-chrome)"
+          export WA_RACK_SCREENSHOTS="$RUNNER_TEMP/wa-storefront"
+          node qa/rack-storefront-visual.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wa-regular-storefront-visual-audit
+          path: ${{ runner.temp }}/wa-storefront

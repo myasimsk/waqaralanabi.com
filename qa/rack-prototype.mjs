@@ -75,16 +75,32 @@ try {
     assert.ok(!requests.some(url => url.includes("/showroom.webp")));
     assert.equal(await page.locator("meta[name=robots]").getAttribute("content"),"noindex,nofollow");
     async function controlsFit() {
-      assert.ok(await page.locator("#stage").evaluate(stage => {
+      const issues = await page.locator("#stage").evaluate(stage => {
         const details = stage.querySelector(".rack-details").getBoundingClientRect();
         const zone = stage.querySelector(".rack-rail-zone").getBoundingClientRect();
-        if (!(zone.right <= details.left + 1 || zone.bottom <= details.top + 1)) return false;
+        if (!(zone.right <= details.left + 1 || zone.bottom <= details.top + 1)) return ["Rail obscures product controls"];
         const bounds = stage.getBoundingClientRect();
-        const controls = [...stage.querySelectorAll("button:not(.garment):not([hidden])")].map(node => node.getBoundingClientRect());
-        return controls.every((rect,i) => rect.height >= 44 && rect.width >= 44 &&
-          rect.left >= bounds.left && rect.right <= bounds.right && rect.bottom <= bounds.bottom &&
-          controls.slice(i+1).every(other => rect.right <= other.left || other.right <= rect.left || rect.bottom <= other.top || other.bottom <= rect.top));
-      }),"Hero geometry or control sizing");
+        const controls = [...stage.querySelectorAll("button:not(.garment):not([hidden])")].map(node => ({
+          label:node.getAttribute("aria-label") || node.textContent.trim() || node.id,
+          rect:node.getBoundingClientRect(),
+        }));
+        // Account for fractional CSS grid coordinates at adjoining edges.
+        const tolerance = .05;
+        return controls.flatMap(({rect,label},i) => {
+          const errors = [];
+          if (rect.height + tolerance < 44 || rect.width + tolerance < 44) errors.push(`${label} is ${rect.width}×${rect.height}`);
+          if (rect.left < bounds.left - tolerance || rect.right > bounds.right + tolerance ||
+              rect.bottom > bounds.bottom + tolerance) errors.push(`${label} exceeds the hero`);
+          for (const other of controls.slice(i+1)) {
+            const r = other.rect;
+            const overlap = Math.min(rect.right,r.right)-Math.max(rect.left,r.left) > tolerance &&
+              Math.min(rect.bottom,r.bottom)-Math.max(rect.top,r.top) > tolerance;
+            if (overlap) errors.push(`${label} overlaps ${other.label}`);
+          }
+          return errors;
+        });
+      });
+      assert.deepEqual(issues,[],"Hero geometry or control sizing");
     }
     await controlsFit();
     async function capture(state) {
