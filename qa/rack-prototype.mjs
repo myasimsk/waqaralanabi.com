@@ -83,8 +83,20 @@ try {
     await controlsFit();
     async function capture(state) {
       if (screenshotDir && engine === "chromium" && ["desktop","phone","landscape"].includes(profile.name)) {
+        if (profile.name === "landscape" && state === "rack") {
+          await page.locator("#stage").screenshot({path:`${screenshotDir}/wa-rack-landscape-${colorScheme}-full-hero.png`,animations:"disabled"});
+          await page.evaluate(() => scrollTo({top:0,behavior:"instant"}));
+        }
         await page.screenshot({path:`${screenshotDir}/wa-rack-${profile.name}-${colorScheme}-${state}.png`,animations:"disabled"});
       }
+    }
+    if (profile.width <= 700) {
+      assert.ok(await page.locator("#bagOpen svg").isVisible());
+      assert.ok(await page.locator(".mobile-app-nav").isVisible());
+      await page.getByRole("button",{name:"Open menu",exact:true}).click();
+      assert.ok(await page.locator("#mobileMenu").getByRole("link",{name:"Women",exact:true}).isVisible());
+      await page.getByRole("button",{name:"Close menu",exact:true}).press("Escape");
+      assert.equal(await page.locator("#menuToggle").getAttribute("aria-expanded"),"false");
     }
     await capture("rack");
     await page.locator(".garment[aria-current=true]").focus();

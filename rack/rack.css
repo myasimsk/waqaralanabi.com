@@ -215,3 +215,16 @@ html[data-theme="dark"] .rack-actions .storefront-shop-button {color:#28151d;bac
 .rack-preview #shop > .storefront-shop-button {margin-top:18px}
 .rack-preview .search-bar input[type="search"] {min-width:0}
 .rack-preview .search-bar button {min-height:44px}
+.rack-header-bag {display:none}
+@media(max-width:700px) {
+  .rack-preview .header-actions .bag-button {line-height:1}
+  .rack-header-bag {
+    display:inline-block;
+    width:16px;
+    height:16px;
+    fill:none;
+    stroke:currentColor;
+    stroke-width:1.6;
+    vertical-align:middle;
+  }
+}

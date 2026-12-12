@@ -11,9 +11,9 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/logo.png"><link rel="preload" as="image" href="/logo.svg"><link rel="stylesheet" href="/style.css?v=skip-contrast-1"><link rel="stylesheet" href="/redesign.css?v=menu-contrast-1"><link rel="stylesheet" href="/account.css?v=pass-13-01"><link rel="stylesheet" href="/mobile-responsive-fix.css?v=menu-contrast-1">
 <link rel="stylesheet" href="/storefront.css?v=qa-theme-2">
 <link rel="stylesheet" href="/returns.css?v=wishlist-1">
-<link rel="stylesheet" href="./rack.css?v=hero21b">
-<script src="./preview-shell.js?v=hero21b"></script>
-<script type="module" src="./rack.js?v=hero21b"></script>
+<link rel="stylesheet" href="./rack.css?v=hero21c">
+<script src="./preview-shell.js?v=hero21c"></script>
+<script type="module" src="./rack.js?v=hero21c"></script>
 </head>
 <body id="top" class="rack-preview">
 <a class="skip-link" href="#mainContent">Skip to content</a>
@@ -24,7 +24,7 @@
 <a href="#shop" data-filter="All">Shop all</a><a href="#menswear">Men</a><a href="#womenswear">Women</a><a href="#story">Our story</a>
 </nav>
 <a class="brand-lockup" href="#top" aria-label="Waqar Al Anabi home"><span class="brand-emblem"><img src="/logo-white.svg?v=3f6e502" alt="Waqar Al Anabi logo" fetchpriority="high"></span></a>
-<div class="header-actions"><button type="button" class="country-switch" id="countrySwitch" aria-label="Change country">🇵🇰 <span>PKR</span>⌄</button><button type="button" class="icon-button" id="searchToggle" aria-label="Search the storefront">⌕</button><button type="button" class="bag-button" id="bagOpen" aria-label="Open storefront to access your bag">Bag ↗</button><button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark mode" title="Switch theme"><span class="theme-icon" aria-hidden="true">☾</span></button></div>
+<div class="header-actions"><button type="button" class="country-switch" id="countrySwitch" aria-label="Change country">🇵🇰 <span>PKR</span>⌄</button><button type="button" class="icon-button" id="searchToggle" aria-label="Search the storefront">⌕</button><button type="button" class="bag-button" id="bagOpen" aria-label="Open storefront to access your bag">Bag ↗<svg class="rack-header-bag" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8h15l1 13h-17z"/><path d="M8.5 8V6a3.5 3.5 0 0 1 7 0v2"/></svg></button><button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark mode" title="Switch theme"><span class="theme-icon" aria-hidden="true">☾</span></button></div>
 <nav class="mobile-menu" id="mobileMenu" inert aria-label="Mobile menu"><a href="#shop" data-filter="All">Shop all</a><a href="#menswear">Men</a><a href="#womenswear">Women</a><a href="#story">Our story</a><a href="/">Choose store</a></nav>
 </header>
 <form class="search-bar" id="searchBar" action="/#shop" inert><input type="hidden" name="store" value="pk"><input id="searchInput" name="search" type="search" placeholder="Search the storefront…" aria-label="Search the storefront" required><button type="submit">Search ↗</button><button type="button" id="searchClose">Close</button></form>
@@ -114,7 +114,7 @@
       <a class="footer-social-link" href="https://instagram.com/_waqaralanabi" target="_blank" rel="noreferrer">FOLLOW THE WA EDIT <span>↗</span></a>
     </div>
     <div class="footer-column"><h2>Explore</h2><a href="#shop" data-filter="All">Shop all pieces</a><a href="#menswear">Menswear</a><a href="#womenswear">Womenswear</a><a href="#story">Our story</a></div>
-    <div class="footer-column"><h2>Help & support</h2><a href="#help" data-client-services>Order enquiries</a><a href="#footer-policy-shipping">Shipping & delivery</a><a href="#help">Frequently asked questions</a><a href="#help" data-client-services>Size & fit help</a><a href="#help" data-client-services>Contact us</a></div>
+    <div class="footer-column"><h2>Help & support</h2><a href="/?store=pk#help">Order enquiries</a><a href="#footer-policy-shipping">Shipping & delivery</a><a href="#help">Frequently asked questions</a><a href="/?store=pk#help">Size & fit help</a><a href="/?store=pk#help">Contact us</a></div>
     <div class="footer-column"><h2>Policies</h2><a href="#footer-policy-returns">Returns & exchanges</a><a href="#footer-policy-privacy">Privacy policy</a><a href="#footer-policy-terms">Terms of service</a><a href="#footer-policy-shipping">Shipping policy</a></div>
   </div>
   <div class="footer-policy-notes" aria-label="Policy information">
@@ -131,8 +131,8 @@
         <li>Follow the return instructions in WA Circle. WA records receipt and checks your original items before dispatching the replacement.</li>
       </ol>
     </details>
-    <details id="footer-policy-privacy"><summary>Privacy policy</summary><p>Our privacy policy will explain how customer information is collected, used, and protected. The complete policy will be available before checkout launches. Questions? <a href="#help" data-client-services>Contact us</a>.</p></details>
-    <details id="footer-policy-terms"><summary>Terms of service</summary><p>Our full terms of service will be published before online ordering becomes available. For general questions, contact <a href="#help" data-client-services>WA Client Services</a>.</p></details>
+    <details id="footer-policy-privacy"><summary>Privacy policy</summary><p>Our privacy policy will explain how customer information is collected, used, and protected. The complete policy will be available before checkout launches. Questions? <a href="/?store=pk#help">Contact us</a>.</p></details>
+    <details id="footer-policy-terms"><summary>Terms of service</summary><p>Our full terms of service will be published before online ordering becomes available. For general questions, contact <a href="/?store=pk#help">WA Client Services</a>.</p></details>
     <details id="footer-policy-shipping"><summary>Shipping policy</summary><p>Delivery is free on every order across Pakistan. Enter your complete delivery address and a reachable phone number at checkout. Delivery times will be published before launch. Preview orders are for testing only and will not be shipped.</p></details>
   </div>
   <div class="footer-bottom"><small>© 2026 WAQAR AL ANABI. PEOPLE NOT TRENDS.</small><a href="#top" id="backTop">Back to top ↑</a></div>
