@@ -12,7 +12,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const search = byId("searchBar");
   const setTheme = mode => {
     document.documentElement.dataset.theme = mode;
-    theme.querySelector(".theme-icon").textContent = mode === "dark" ? "☀" : "☾";
     const label = mode === "dark" ? "Switch to light mode" : "Switch to dark mode";
     theme.setAttribute("aria-label", label);
     theme.title = label;

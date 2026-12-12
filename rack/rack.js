@@ -50,26 +50,40 @@ const items = garments.map(piece => {
   return button;
 });
 
+// Hook centres, hook tops and hems are measured in the 512px cutouts.
+const garmentGeometry = {
+  polo: [[260,11,482],[260,9,480]],
+  shirt: [[256,11,490],[256,9,496]],
+  sweatshirt: [[250,11,486],[250,9,486]],
+  field: [[255,8,498],[255,8,498]],
+  pleat: [[255,8,498],[255,8,498]],
+  tee: [[251,8,479],[256,8,481]],
+};
+
 function paint() {
   frame = 0;
   const narrow = width < 650;
   const center = width * (narrow ? .50 : .55);
-  const hook = height * .085;
-  const size = Math.min(width * (narrow ? 1.19 : .69), height * .98);
-  const slope = Math.tan(3 * Math.PI / 180);
-  rail.style.top = (hook + (center + width * .05) * slope - 4) + "px";
+  const hook = Math.max(20,height * .08);
+  const size = width * (narrow ? 1.12 : .68);
+  const slope = Math.tan(4 * Math.PI / 180);
+  rail.style.top = (hook + (center + width * .05) * slope - 3) + "px";
   items.forEach((item,index) => {
     const delta = index - position;
     const depth = Math.abs(delta);
     const x = center + delta * pitch;
-    const length = size * (1 + (focused && index === active ? .09 : 0)) / (1 + depth * .17);
+    const inspecting = focused && index === active;
+    const [hookX,hookTop,hem] = garmentGeometry[garments[index].id][inspecting && back ? 1 : 0];
     const y = hook - (x - center) * slope;
-    item.style.setProperty("--x", (x - length / 2) + "px");
-    item.style.setProperty("--y", (y - length * .018) + "px");
+    const projected = size * (inspecting ? 1.08 : 1) / (1 + depth * .23);
+    const length = Math.min(projected, Math.max(0,(height - y - 13) * 512 / (hem - hookTop)));
+    item.style.transformOrigin = `${hookX / 512 * 100}% ${hookTop / 512 * 100}%`;
+    item.style.setProperty("--x", (x - length * hookX / 512) + "px");
+    item.style.setProperty("--y", (y - length * hookTop / 512 - 1) + "px");
     item.style.setProperty("--size", length + "px");
-    item.style.setProperty("--angle", (Math.tanh(delta) * -41) + "deg");
+    item.style.setProperty("--angle", (Math.tanh(delta * 1.1) * -52) + "deg");
     item.style.setProperty("--presence", focused && index !== active ? .66 : 1);
-    item.style.setProperty("--swing", (reduced.matches ? 0 : swing) + "deg");
+    item.style.setProperty("--swing", (reduced.matches ? 0 : swing / (1 + depth * .5)) + "deg");
     item.style.setProperty("--light", Math.max(.78, 1 - depth * .064));
     item.style.setProperty("--order", 100 - Math.round(depth * 12));
   });
@@ -152,6 +166,7 @@ function onRest() {
 }
 
 function settle(to, instant = false) {
+  const releaseSwing = swing;
   interrupt();
   const start = position;
   const target = clamp(Math.round(to));
@@ -165,6 +180,7 @@ function settle(to, instant = false) {
   stage.dataset.motion = "settling";
   function tick(now) {
     const t = Math.min(1, (now - time) / duration);
+    swing = releaseSwing * (1 - t) ** 2;
     move(target + (start - target) * (1 - t) ** 3);
     if (t < 1) animation = requestAnimationFrame(tick);
     else onRest();

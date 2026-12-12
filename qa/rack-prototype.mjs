@@ -70,7 +70,7 @@ try {
     assert.equal(await page.getByRole("link", {name:"Shop the collection",exact:true}).getAttribute("href"),"/?store=pk#shop");
     assert.equal(await page.locator("#lookbook.rack-editorial-ready").count(),0);
     assert.equal(await page.locator(".rack-editorial-product").count(),3);
-    assert.equal(await page.locator(".rack-editorial-product button").count(),0);
+    assert.equal(await page.locator(".rack-editorial-product button").count(),3);
     assert.equal(await page.locator("#story h2").innerText().then(text => text.replace(/\s+/g," ")), "PEOPLE NOT TRENDS.");
     assert.ok(!requests.some(url => url.includes("/showroom.webp")));
     assert.equal(await page.locator("meta[name=robots]").getAttribute("content"),"noindex,nofollow");
@@ -210,6 +210,16 @@ try {
     await page.keyboard.press("End");
     assert.equal(await piece(),"The Day Tee");
     assert.equal(await page.locator("#sizes button").count(),3);
+    await page.keyboard.press("ArrowLeft");
+    assert.equal(await piece(),"The Pleat Trouser");
+    await page.locator("#view").click();
+    await page.waitForFunction(() => {
+      const zone = document.querySelector(".rack-rail-zone").getBoundingClientRect();
+      const piece = document.querySelector(".garment[aria-current=true]").getBoundingClientRect();
+      return piece.height > 0 && piece.top + piece.height * (498/512) <= zone.bottom - 2;
+    });
+    await page.keyboard.press("Escape");
+    await zone.scrollIntoViewIfNeeded();
     await page.keyboard.press("Home");
     if (!profile.touch) {
       await page.mouse.move(start,y);
@@ -244,6 +254,35 @@ try {
       await touch("touchEnd",0,0);
       await page.waitForFunction(scrollStart => scrollY > scrollStart + 20,scrollStart);
       assert.equal(await piece(),before);
+    }
+    if (["desktop","tablet","phone"].includes(profile.name)) {
+      const filters = page.locator(".rack-filter-panel summary");
+      await filters.click();
+      await page.locator("#sample-search").fill("missing piece");
+      assert.match(await page.locator("#sample-results").innerText(),/No samples/);
+      await page.locator("#sample-reset").click();
+      assert.equal(await page.locator("#sample-grid article").count(),3);
+      await page.locator("#sample-sort").selectOption("high");
+      assert.match(await page.locator("#sample-grid article").first().innerText(),/Pleat Trouser/);
+      await page.locator("#sample-colour").selectOption("Cream");
+      assert.equal(await page.locator("#sample-grid article").count(),1);
+      const sample = page.getByRole("button",{name:"Explore sample The Studio Shirt"});
+      await sample.click();
+      assert.ok(await page.locator("#sample-dialog").isVisible());
+      assert.deepEqual(await page.locator("#sample-detail-size option").allTextContents(),["S","M","L","XL"]);
+      assert.equal(await page.locator("#sample-search").evaluate(input => getComputedStyle(input).fontSize),"16px");
+      assert.ok(await noOverflow());
+      assert.ok(await page.locator("#sample-dialog").evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1));
+      await page.locator("#sample-flip").click();
+      assert.match(await page.locator("#sample-photo").getAttribute("src"),/shirt-back/);
+      if (screenshotDir && engine === "chromium") {
+        await page.screenshot({path:`${screenshotDir}/product-${profile.name}-${colorScheme}.png`,animations:"disabled"});
+      }
+      await page.keyboard.press("Escape");
+      assert.ok(!await page.locator("#sample-dialog").isVisible());
+      assert.ok(await sample.evaluate(node => node === document.activeElement));
+      await page.locator("#sample-reset").click();
+      await filters.click();
     }
     await page.locator("#explore").evaluate(section => scrollTo(0, section.offsetTop - innerHeight * .34));
     await page.waitForFunction(() => document.querySelector("#explore").getBoundingClientRect().top < innerHeight / 2);
