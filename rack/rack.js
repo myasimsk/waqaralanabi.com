@@ -213,9 +213,9 @@ stage.addEventListener("click", event => {
 }, true);
 
 stage.addEventListener("pointerdown", event => {
+  if (!event.isPrimary || event.button !== 0 || gesture) return;
   suppressClick = false;
-  if (!event.isPrimary || event.button !== 0 || gesture ||
-      event.target.closest(".rack-details,.rack-toolbar")) return;
+  if (event.target.closest(".rack-details,.rack-toolbar")) return;
   interrupt();
   gesture = {id:event.pointerId, x:event.clientX, y:event.clientY, start:position,
     time:event.timeStamp, speed:0, axis:null};

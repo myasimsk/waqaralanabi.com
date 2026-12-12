@@ -209,3 +209,9 @@ html[data-theme="dark"] .rack-actions .storefront-shop-button {color:#28151d;bac
   .rack-hero *, .rack-hero *::before {transition:none!important}
   .rack-preview .attitude-track {animation:none!important}
 }
+@media(min-width:901px) {
+  .rack-rail-zone {mask-image:linear-gradient(to right,#000 94%,transparent)}
+}
+.rack-preview #shop > .storefront-shop-button {margin-top:18px}
+.rack-preview .search-bar input[type="search"] {min-width:0}
+.rack-preview .search-bar button {min-height:44px}

@@ -134,7 +134,7 @@ try {
     await drag(start - pitch * .75);
     assert.equal(await piece(),"The Studio Shirt");
     assert.match(await page.locator("#piece-description").innerText(),/button-through/);
-    assert.equal(await page.locator("#colour-name").innerText(),"Sand");
+    assert.equal(await page.locator("#colour-name").textContent(),"Sand");
     assert.equal(await page.locator("#piece-price").innerText(),"PKR 6,200");
     assert.equal(await page.getByRole("button", {name:"XL",exact:true}).getAttribute("aria-pressed"),"true");
     assert.match(await page.locator("#rack-status").innerText(),/Club Polo/);
