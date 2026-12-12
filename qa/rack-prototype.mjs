@@ -47,7 +47,7 @@ try {
     await page.waitForFunction(() => [...document.querySelectorAll(".garment img")].length === 12 &&
       [...document.querySelectorAll(".garment img")].every(image => image.complete && image.naturalWidth > 0));
     const piece = () => page.locator("#piece-title").textContent();
-    assert.equal(await piece(), "The Club Polo");
+    assert.equal(await piece(), "The Studio Shirt");
     assert.equal(await page.locator("html").getAttribute("data-theme"), colorScheme);
     const noOverflow = () => page.evaluate(width => document.documentElement.scrollWidth <= width + 1, profile.width);
     assert.ok(await noOverflow(), "Initial horizontal overflow");
@@ -58,6 +58,8 @@ try {
       }
     }
     await capture("rack");
+    await page.locator(".garment[aria-current=true]").focus();
+    await page.keyboard.press("Home");
     await page.getByRole("button", {name:"Next garment"}).click();
     await page.waitForFunction(() => document.querySelector("#stage").dataset.motion === "rest");
     assert.equal(await piece(), "The Studio Shirt");
@@ -110,11 +112,23 @@ try {
     assert.ok(await page.locator("#view").isVisible(),"Dragging opened inspection");
     assert.match(await page.locator("#counter").innerText(),/03 \/ 06/);
     // A quick release projects the destination beyond the dragged distance.
-    await send("pointerdown",start);
-    await send("pointermove",start-pitch*.45);
-    await send("pointerup",start-pitch*.45);
+    // Dispatch a short flick in one browser task. Driver round trips between
+    // samples would also simulate a hold, deliberately disabling momentum.
+    const flick = await stage.evaluate((node,{start,pitch,y}) => {
+      const button = node.querySelector(".garment[aria-current=true]");
+      const trace = [];
+      for (const [type,x] of [["pointerdown",start],["pointermove",start-pitch*.45],["pointerup",start-pitch*.45]]) {
+        const event = new PointerEvent(type,{bubbles:true,pointerType:"touch",button:0,
+          isPrimary:true,pointerId:33,clientX:x,clientY:y});
+        button.dispatchEvent(event);
+        trace.push([type,event.isPrimary,event.timeStamp,node.dataset.motion]);
+      }
+      return trace;
+    },{start,pitch,y});
+    assert.equal(flick[1][3],"drag",JSON.stringify(flick));
     await rest();
-    if (profile.name !== "small-phone") assert.notEqual(await piece(),"The After Hours Crew");
+    if (profile.name !== "small-phone") assert.notEqual(await piece(),"The After Hours Crew",JSON.stringify(flick));
+    else assert.equal(await piece(),"The After Hours Crew");
     const current = await piece();
     await send("pointerdown",start);
     await send("pointermove",start-4,y+55);

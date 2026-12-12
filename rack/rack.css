@@ -17,7 +17,7 @@ button,a {font:inherit; color:inherit}
 button {cursor:pointer; min-height:44px; min-width:44px; background:transparent; border:0}
 button:disabled {opacity:.35; cursor:default}
 :focus-visible {outline:2px solid var(--accent); outline-offset:2px}
-.site-head {display:flex; justify-content:space-between; align-items:center; background:var(--head); color:#fff1df; padding:4px max(4vw,env(safe-area-inset-right)) 4px max(4vw,env(safe-area-inset-left)); min-height:52px}
+.site-head {display:flex; justify-content:space-between; align-items:center; background:var(--head); color:#fff1df; padding:max(4px,env(safe-area-inset-top)) max(4vw,env(safe-area-inset-right)) 4px max(4vw,env(safe-area-inset-left)); min-height:52px}
 .brand {height:44px; display:grid; place-items:center}
 .brand img {width:106px; height:44px; object-fit:contain}
 .head-actions {display:flex; align-items:center; gap:18px; font-size:.8rem}
@@ -43,7 +43,7 @@ button:disabled {opacity:.35; cursor:default}
 .intro {left:4%; top:5%}
 .eyebrow {margin:0; font-size:.64rem; font-weight:700; letter-spacing:.17em; text-transform:uppercase}
 h1,h2 {font-family:Georgia,serif; font-weight:400}
-h1 {font-size:clamp(2rem,5.7vw,6rem); line-height:.98; letter-spacing:-.08em; margin:.12em 0 0}
+h1 {font-size:clamp(2rem,5.7vw,6rem); line-height:.98; letter-spacing:-.055em; margin:.12em 0 0}
 h1 em {font-weight:400}
 .stage-caption {bottom:14px; left:4%; right:4%; display:flex; align-items:center; justify-content:space-between; font-size:.73rem; font-weight:650; letter-spacing:.09em}
 .stage-caption span {background:var(--panel); color:var(--ink); padding:4px 9px}
@@ -88,3 +88,6 @@ legend {font-size:.72rem; color:var(--muted)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after {scroll-behavior:auto!important;transition:none!important}}
 .stage.inspecting .garment {transition:width .32s,height .32s,transform .32s}
 @media(prefers-reduced-motion:reduce){.stage.inspecting .garment{transition:none}}
+
+.garments {isolation:isolate}
+.stage.dragging .garment-turn {transition:none}

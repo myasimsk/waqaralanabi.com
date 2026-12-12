@@ -55,12 +55,12 @@ const rotate = byId("rotate");
 const backToRack = byId("return");
 const theme = byId("theme");
 const choices = garments.map(() => ({colour:0, size:"M"}));
-let active = 0;
+let active = 1; // Open between hangers so both directions are visible.
 let focused = false;
 let back = false;
 let gesture = null;
 let suppressClick = false;
-let position = 0;
+let position = active;
 let frame = 0;
 let animation = 0;
 let wheelTimer;
