@@ -19,6 +19,11 @@ jobs:
         browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        if: matrix.browser == 'chromium'
+        with:
+          ref: 698918edd287cb91c5d75e3b655e6a7164a6e9b7
+          path: phase21-baseline
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -30,6 +35,7 @@ jobs:
           export WA_PLAYWRIGHT_MODULE="$RUNNER_TEMP/wa-driver/node_modules/playwright-core/index.mjs"
           if [ "$WA_BROWSER" = chromium ]; then
             export CHROMIUM_EXECUTABLE_PATH="$(command -v google-chrome)"
+            export WA_RACK_BASELINE="$GITHUB_WORKSPACE/phase21-baseline"
             export WA_RACK_SCREENSHOTS="$RUNNER_TEMP/wa-rack-screenshots"
           else
             "$RUNNER_TEMP/wa-driver/node_modules/.bin/playwright-core" install --with-deps "$WA_BROWSER"

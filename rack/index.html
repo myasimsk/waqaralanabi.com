@@ -11,9 +11,9 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/logo.png"><link rel="preload" as="image" href="/logo.svg"><link rel="stylesheet" href="/style.css?v=skip-contrast-1"><link rel="stylesheet" href="/redesign.css?v=menu-contrast-1"><link rel="stylesheet" href="/account.css?v=pass-13-01"><link rel="stylesheet" href="/mobile-responsive-fix.css?v=menu-contrast-1">
 <link rel="stylesheet" href="/storefront.css?v=qa-theme-2">
 <link rel="stylesheet" href="/returns.css?v=wishlist-1">
-<link rel="stylesheet" href="./rack.css?v=hero21c">
-<script src="./preview-shell.js?v=hero21c"></script>
-<script type="module" src="./rack.js?v=hero21c"></script>
+<link rel="stylesheet" href="./rack.css?v=edit22">
+<script src="./preview-shell.js?v=edit22"></script>
+<script type="module" src="./rack.js?v=edit22"></script>
 </head>
 <body id="top" class="rack-preview">
 <a class="skip-link" href="#mainContent">Skip to content</a>
@@ -30,9 +30,8 @@
 <form class="search-bar" id="searchBar" action="/#shop" inert><input type="hidden" name="store" value="pk"><input id="searchInput" name="search" type="search" placeholder="Search the storefront…" aria-label="Search the storefront" required><button type="submit">Search ↗</button><button type="button" id="searchClose">Close</button></form>
 <main id="mainContent">
 <section class="rack-hero" id="stage" aria-labelledby="rack-title" aria-describedby="rail-help">
-  <div class="rack-architecture" aria-hidden="true"></div>
   <div class="rack-heading">
-    <p>PEOPLE NOT TRENDS</p>
+    <p>WAQAR AL ANABI / THE COLLECTION</p>
     <h1 id="rack-title">THE WA <em>RACK</em></h1>
   </div>
   <div class="rack-rail-zone">
@@ -40,7 +39,7 @@
     <div id="garments" class="garments" role="group" aria-label="Demonstration garments"></div>
   </div>
   <div class="rack-details">
-    <p class="rack-demo">Demonstration pieces &amp; prices</p>
+    <p class="rack-demo">Demo piece · Sample price</p>
     <div class="rack-product">
       <h2 id="piece-title"></h2>
       <p id="piece-price"></p>
@@ -51,7 +50,7 @@
       <fieldset><legend>Size</legend><div id="sizes" class="rack-options"></div></fieldset>
     </div>
     <div class="rack-actions">
-      <button id="view" class="storefront-shop-button" type="button">Explore piece <span aria-hidden="true">↗</span></button>
+      <button id="view" class="storefront-shop-button" type="button">Inspect piece <span aria-hidden="true">↗</span></button>
       <button id="rotate" type="button" hidden>Show back</button>
       <button id="return" type="button" hidden>Return to rack</button>
     </div>
@@ -78,8 +77,25 @@
 <section class="shop-section" id="shop" aria-labelledby="collectionTitle">
   <div class="section-heading">
     <h2 id="collectionTitle">The collection</h2>
-    <span class="product-total" id="productTotal" role="status"></span>
+    <span class="rack-sample-label">Sample collection</span>
   </div>
+  <div class="rack-editorial-products">
+  <article class="rack-editorial-product">
+    <div class="rack-editorial-photo"><img src="./media/polo-front.webp" alt="Burgundy club polo on a hanger" width="512" height="512" loading="lazy" decoding="async"></div>
+    <div class="rack-editorial-meta"><h3>The Club Polo</h3><span>PKR 4,900</span></div>
+    <p>Burgundy · Demonstration piece</p>
+  </article>
+  <article class="rack-editorial-product">
+    <div class="rack-editorial-photo"><img src="./media/shirt-front.webp" alt="Cream studio shirt on a hanger" width="512" height="512" loading="lazy" decoding="async"></div>
+    <div class="rack-editorial-meta"><h3>The Studio Shirt</h3><span>PKR 6,200</span></div>
+    <p>Cream · Demonstration piece</p>
+  </article>
+  <article class="rack-editorial-product">
+    <div class="rack-editorial-photo"><img src="./media/pleat-front.webp" alt="Cocoa pleat trouser on a hanger" width="512" height="512" loading="lazy" decoding="async"></div>
+    <div class="rack-editorial-meta"><h3>The Pleat Trouser</h3><span>PKR 6,400</span></div>
+    <p>Cocoa · Demonstration piece</p>
+  </article>
+</div>
   <a class="storefront-shop-button" href="/?store=pk#shop">Shop the collection <span aria-hidden="true">↗</span></a>
 </section>
 <section class="wa-lookbook storefront-lookbook" id="lookbook" aria-labelledby="lookbookTitle">
@@ -91,7 +107,7 @@
   </div>
 </section>
 <section class="storefront-story" id="story">
-  <h2>About Waqar Al Anabi</h2>
+  <div class="rack-story-title"><p>ABOUT WAQAR AL ANABI</p><h2>PEOPLE<br> NOT <em>TRENDS.</em></h2></div>
   <p>Waqar Al Anabi designs everyday pieces with a focus on fit, fabric, and personal style.</p>
 </section>
 <section class="wa-faq-section" id="help">
@@ -105,7 +121,7 @@
   <details><summary>Where can I see my order?</summary><p>Open Account and select Orders to see your test order and its status.</p></details>
  </div>
 </section>
-<section class="newsletter"><h2>Collection updates</h2><a class="storefront-shop-button" href="/?store=pk#newsletterForm">Sign up on the storefront <span aria-hidden="true">↗</span></a></section>
+<section class="newsletter"><div><h2>Collection updates</h2><p>Hear when the next WA collection arrives.</p></div><a class="storefront-shop-button" href="/?store=pk#newsletterForm">Sign up on the storefront <span aria-hidden="true">↗</span></a></section>
 </main>
 <footer class="site-footer" id="siteFooter">
   <div class="footer-main">

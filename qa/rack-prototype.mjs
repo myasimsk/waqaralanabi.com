@@ -6,11 +6,13 @@ const { chromium, firefox, webkit } = await import(process.env.WA_PLAYWRIGHT_MOD
 const engine = process.env.WA_BROWSER || "chromium";
 const types = {".html":"text/html",".js":"text/javascript",".css":"text/css",".webp":"image/webp",".svg":"image/svg+xml"};
 const server = createServer(async (request, response) => {
-  const path = new URL(request.url, "http://localhost").pathname;
+  const requested = new URL(request.url, "http://localhost").pathname;
+  const baseline = requested.startsWith("/before/") && process.env.WA_RACK_BASELINE;
+  const path = baseline ? requested.slice("/before".length) : requested;
   if (!(path.startsWith("/rack/") || ["/logo.svg", "/logo-white.svg", "/favicon.svg", "/", "/index.html", "/style.css", "/redesign.css", "/account.css", "/mobile-responsive-fix.css", "/storefront.css", "/returns.css"].includes(path))) {
     response.writeHead(404).end(); return;
   }
-  const name = resolve("." + path + (path.endsWith("/") ? "index.html" : ""));
+  const name = resolve((baseline || ".") + path + (path.endsWith("/") ? "index.html" : ""));
   try {
     const bytes = await readFile(name);
     response.writeHead(200, {"Content-Type":types[extname(name)]});
@@ -67,6 +69,10 @@ try {
     assert.equal(await page.locator(".hero-clean").count(),0);
     assert.equal(await page.getByRole("link", {name:"Shop the collection",exact:true}).getAttribute("href"),"/?store=pk#shop");
     assert.equal(await page.locator("#lookbook.rack-editorial-ready").count(),0);
+    assert.equal(await page.locator(".rack-editorial-product").count(),3);
+    assert.equal(await page.locator(".rack-editorial-product button").count(),0);
+    assert.equal(await page.locator("#story h2").innerText().then(text => text.replace(/\s+/g," ")), "PEOPLE NOT TRENDS.");
+    assert.ok(!requests.some(url => url.includes("/showroom.webp")));
     assert.equal(await page.locator("meta[name=robots]").getAttribute("content"),"noindex,nofollow");
     async function controlsFit() {
       assert.ok(await page.locator("#stage").evaluate(stage => {
@@ -257,6 +263,26 @@ try {
       [base,"https://fonts.googleapis.com","https://fonts.gstatic.com","https://images.unsplash.com"].some(origin => url.startsWith(origin+"/"))));
     console.log(`${engine} ${profile.name} ${colorScheme} passed`);
     await page.close();
+  }
+
+  if (screenshotDir && process.env.WA_RACK_BASELINE) {
+    for (const [profile,width,height] of [["desktop",1440,900],["tablet",768,1024],["mobile",390,844]]) {
+      for (const mode of ["light","dark"]) {
+        for (const [state,path] of [["before","/before/rack/"],["after","/rack/"]]) {
+          const page = await browser.newPage({viewport:{width,height},reducedMotion:"reduce",hasTouch:profile!=="desktop"});
+          await page.addInitScript(mode => localStorage.setItem("wa-theme",mode),mode);
+          await page.goto(base+path,{waitUntil:"domcontentloaded"});
+          await page.locator("#piece-title").waitFor({state:"visible"});
+          await page.locator("#siteFooter").scrollIntoViewIfNeeded();
+          await page.locator("#lookbook").scrollIntoViewIfNeeded();
+          await page.waitForFunction(() => document.querySelector("#lookbook").classList.contains("rack-editorial-ready"));
+          await page.waitForLoadState("load");
+          await page.evaluate(() => scrollTo(0,0));
+          await page.screenshot({path:`${screenshotDir}/full-${profile}-${mode}-${state}.png`,fullPage:true,animations:"disabled"});
+          await page.close();
+        }
+      }
+    }
   }
 } finally {
   await browser?.close();

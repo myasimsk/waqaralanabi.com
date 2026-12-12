@@ -54,9 +54,9 @@ function paint() {
   frame = 0;
   const narrow = width < 650;
   const center = width * (narrow ? .50 : .55);
-  const hook = height * .14;
-  const size = Math.min(width * (narrow ? 1.08 : .64), height * .91);
-  const slope = Math.tan(7 * Math.PI / 180);
+  const hook = height * .085;
+  const size = Math.min(width * (narrow ? 1.19 : .69), height * .98);
+  const slope = Math.tan(3 * Math.PI / 180);
   rail.style.top = (hook + (center + width * .05) * slope - 4) + "px";
   items.forEach((item,index) => {
     const delta = index - position;
@@ -67,10 +67,10 @@ function paint() {
     item.style.setProperty("--x", (x - length / 2) + "px");
     item.style.setProperty("--y", (y - length * .018) + "px");
     item.style.setProperty("--size", length + "px");
-    item.style.setProperty("--angle", (Math.tanh(delta) * -46) + "deg");
-    item.style.setProperty("--presence", focused && index !== active ? .52 : 1);
+    item.style.setProperty("--angle", (Math.tanh(delta) * -41) + "deg");
+    item.style.setProperty("--presence", focused && index !== active ? .66 : 1);
     item.style.setProperty("--swing", (reduced.matches ? 0 : swing) + "deg");
-    item.style.setProperty("--light", Math.max(.70, 1 - depth * .09));
+    item.style.setProperty("--light", Math.max(.78, 1 - depth * .064));
     item.style.setProperty("--order", 100 - Math.round(depth * 12));
   });
 }
