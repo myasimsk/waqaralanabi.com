@@ -7,14 +7,15 @@ const engine = process.env.WA_BROWSER || "chromium";
 const types = {".html":"text/html",".js":"text/javascript",".css":"text/css",".webp":"image/webp",".svg":"image/svg+xml"};
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, "http://localhost").pathname;
-  if (!(path.startsWith("/rack/") || ["/logo-white.svg", "/favicon.svg", "/", "/index.html"].includes(path))) {
+  if (!(path.startsWith("/rack/") || ["/logo.svg", "/logo-white.svg", "/favicon.svg", "/", "/index.html", "/style.css", "/redesign.css", "/account.css", "/mobile-responsive-fix.css", "/storefront.css", "/returns.css"].includes(path))) {
     response.writeHead(404).end(); return;
   }
   const name = resolve("." + path + (path.endsWith("/") ? "index.html" : ""));
   try {
+    const bytes = await readFile(name);
     response.writeHead(200, {"Content-Type":types[extname(name)]});
-    response.end(await readFile(name));
-  } catch { response.end(); }
+    response.end(bytes);
+  } catch { response.writeHead(404).end(); }
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 let browser;
@@ -29,21 +30,29 @@ try {
   assert.ok(media.reduce((sum, bytes) => sum + bytes, 0) < 750_000, "Garment media budget");
   browser = await ({chromium, firefox, webkit})[engine].launch(engine === "chromium" ? {executablePath:process.env.CHROMIUM_EXECUTABLE_PATH,args:["--no-sandbox"]} : {});
   for (const profile of [
+    {name:"wide",width:1920,height:1080,touch:false},
     {name:"desktop",width:1440,height:900,touch:false},
+    {name:"laptop",width:1024,height:768,touch:false},
+    {name:"tablet",width:768,height:1024,touch:true},
     {name:"small-phone",width:320,height:720,touch:true},
+    {name:"compact",width:375,height:667,touch:true},
     {name:"phone",width:390,height:844,touch:true},
+    {name:"large-phone",width:430,height:932,touch:true},
     {name:"landscape",width:844,height:390,touch:true},
+    {name:"short-landscape",width:667,height:375,touch:true},
   ]) for (const colorScheme of ["light", "dark"]) {
     const page = await browser.newPage({
       viewport:{width:profile.width,height:profile.height}, hasTouch:profile.touch,
       isMobile:profile.touch && engine !== "firefox", colorScheme,
       reducedMotion:profile.name === "small-phone" ? "reduce" : "no-preference",
     });
+    await page.addInitScript(mode => localStorage.setItem("wa-theme", localStorage.getItem("wa-theme") || mode), colorScheme);
     const errors = [];
     const requests = [];
     page.on("pageerror", error => errors.push(error.message));
     page.on("request", request => requests.push(request.url()));
-    await page.goto(base + "/rack/");
+    const response = await page.goto(base + "/rack/",{waitUntil:"domcontentloaded"});
+    assert.equal(response.status(),200);
     await page.waitForFunction(() => [...document.querySelectorAll(".garment img")].length === 12 &&
       [...document.querySelectorAll(".garment img")].every(image => image.complete && image.naturalWidth > 0));
     const piece = () => page.locator("#piece-title").textContent();
@@ -51,10 +60,30 @@ try {
     assert.equal(await page.locator("html").getAttribute("data-theme"), colorScheme);
     const noOverflow = () => page.evaluate(width => document.documentElement.scrollWidth <= width + 1, profile.width);
     assert.ok(await noOverflow(), "Initial horizontal overflow");
-    assert.equal(await page.getByRole("link", {name:"Storefront", exact:true}).getAttribute("href"), "/?store=pk");
+    assert.equal(await page.locator("header.site-header").count(),1);
+    assert.equal(await page.locator("footer.site-footer").count(),1);
+    assert.equal(await page.locator("#stage .rack-details").count(),1);
+    assert.equal(await page.locator("#piece-price").textContent(),"PKR 6,200");
+    assert.equal(await page.locator(".hero-clean").count(),0);
+    assert.equal(await page.getByRole("link", {name:"Shop the collection",exact:true}).getAttribute("href"),"/?store=pk#shop");
+    assert.equal(await page.locator("#lookbook.rack-editorial-ready").count(),0);
+    assert.equal(await page.locator("meta[name=robots]").getAttribute("content"),"noindex,nofollow");
+    async function controlsFit() {
+      assert.ok(await page.locator("#stage").evaluate(stage => {
+        const details = stage.querySelector(".rack-details").getBoundingClientRect();
+        const zone = stage.querySelector(".rack-rail-zone").getBoundingClientRect();
+        if (!(zone.right <= details.left + 1 || zone.bottom <= details.top + 1)) return false;
+        const bounds = stage.getBoundingClientRect();
+        const controls = [...stage.querySelectorAll("button:not(.garment):not([hidden])")].map(node => node.getBoundingClientRect());
+        return controls.every((rect,i) => rect.height >= 44 && rect.width >= 44 &&
+          rect.left >= bounds.left && rect.right <= bounds.right && rect.bottom <= bounds.bottom &&
+          controls.slice(i+1).every(other => rect.right <= other.left || other.right <= rect.left || rect.bottom <= other.top || other.bottom <= rect.top));
+      }),"Hero geometry or control sizing");
+    }
+    await controlsFit();
     async function capture(state) {
-      if (screenshotDir && engine === "chromium" && ["desktop","phone"].includes(profile.name)) {
-        await page.screenshot({path:`${screenshotDir}/wa-rack-${profile.name}-${colorScheme}-${state}.png`,fullPage:true,animations:"disabled"});
+      if (screenshotDir && engine === "chromium" && ["desktop","phone","landscape"].includes(profile.name)) {
+        await page.screenshot({path:`${screenshotDir}/wa-rack-${profile.name}-${colorScheme}-${state}.png`,animations:"disabled"});
       }
     }
     await capture("rack");
@@ -74,17 +103,20 @@ try {
     await page.getByRole("button", {name:"XL",exact:true}).click();
     assert.equal(await page.getByRole("button", {name:"XL",exact:true}).getAttribute("aria-pressed"), "true");
     assert.ok(await noOverflow(), "Selected horizontal overflow");
+    await controlsFit();
+    await page.locator("#return").scrollIntoViewIfNeeded();
     await capture("selected");
     await page.keyboard.press("Escape");
     assert.equal(await page.getByRole("button", {name:"Return to rack"}).count(), 0);
     assert.equal(await hero.evaluate(node => node === document.activeElement), true);
     await page.keyboard.press("Home");
     assert.equal(await piece(), "The Club Polo");
-    await page.locator("#stage").scrollIntoViewIfNeeded();
+    const zone = page.locator(".rack-rail-zone");
+    await zone.scrollIntoViewIfNeeded();
     const stage = page.locator("#stage");
-    const box = await stage.boundingBox();
+    const box = await zone.boundingBox();
     const pitch = Math.min(245, Math.max(70, box.width * .235));
-    const start = box.x + box.width * .66, y = box.y + box.height * .50;
+    const start = box.x + box.width * .66, y = box.y + box.height * .53;
     const send = (type, x, clientY = y) => stage.evaluate((node, args) => {
       const target = node.querySelector(".garment[aria-current=true]");
       target.dispatchEvent(new PointerEvent(args.type,{bubbles:true,pointerType:"touch",button:0,
@@ -103,6 +135,9 @@ try {
     assert.equal(await piece(),"The Studio Shirt");
     assert.match(await page.locator("#piece-description").innerText(),/button-through/);
     assert.equal(await page.locator("#colour-name").innerText(),"Sand");
+    assert.equal(await page.locator("#piece-price").innerText(),"PKR 6,200");
+    assert.equal(await page.getByRole("button", {name:"XL",exact:true}).getAttribute("aria-pressed"),"true");
+    assert.match(await page.locator("#rack-status").innerText(),/Club Polo/);
     await drag(start - pitch * 2.1);
     assert.equal(await piece(),"The After Hours Crew");
     await page.waitForTimeout(120);
@@ -129,6 +164,19 @@ try {
     await rest();
     if (profile.name !== "small-phone") assert.notEqual(await piece(),"The After Hours Crew",JSON.stringify(flick));
     else assert.equal(await piece(),"The After Hours Crew");
+    await page.locator(".garment[aria-current=true]").focus();
+    await page.keyboard.press("Home");
+    // Interrupt a horizontal wheel settle from the empty rail area.
+    await zone.evaluate(node => node.dispatchEvent(new WheelEvent("wheel",{bubbles:true,deltaX:42,deltaY:0})));
+    await stage.evaluate(node => {
+      const zone = node.querySelector(".rack-rail-zone");
+      const event = (type,x) => new PointerEvent(type,{bubbles:true,isPrimary:true,pointerId:81,button:0,clientX:x,clientY:110});
+      zone.dispatchEvent(event("pointerdown",240));
+      zone.dispatchEvent(event("pointermove",50));
+      zone.dispatchEvent(event("pointercancel",50));
+    });
+    await rest();
+    assert.notEqual(await piece(),"The Club Polo");
     const current = await piece();
     await send("pointerdown",start);
     await send("pointermove",start-4,y+55);
@@ -150,6 +198,12 @@ try {
       await page.mouse.wheel(pitch*1.2,0);
       await page.waitForFunction(() => document.querySelector("#piece-title").textContent === "The Studio Shirt");
       await rest();
+      const before = await piece();
+      const scrollStart = await page.evaluate(() => scrollY);
+      await page.mouse.wheel(0,box.height*.75);
+      await page.waitForFunction(scrollStart => scrollY > scrollStart + 30,scrollStart);
+      assert.equal(await piece(),before);
+      assert.ok(await page.locator("#view").isVisible());
     }
     if (profile.name === "phone" && engine === "chromium") {
       const cdp = await page.context().newCDPSession(page);
@@ -163,17 +217,20 @@ try {
       await rest();
       assert.notEqual(await piece(),"The Club Polo");
       assert.ok(await page.locator("#view").isVisible());
-      // Provide a scrollable document even on tall phone viewports.
-      await page.addStyleTag({content:"body{padding-bottom:500px}"});
+
       const before = await piece();
+      const scrollStart = await page.evaluate(() => scrollY);
       await touch("touchStart",start,y);
       await touch("touchMove",start,y-40);
       await touch("touchMove",start,y-140);
       await touch("touchEnd",0,0);
-      await page.waitForFunction(() => scrollY > 0);
+      await page.waitForFunction(scrollStart => scrollY > scrollStart + 20,scrollStart);
       assert.equal(await piece(),before);
     }
-    const alternate = colorScheme === "light" ? "Dark mode" : "Light mode";
+    await page.locator("#explore").evaluate(section => scrollTo(0, section.offsetTop - innerHeight * .34));
+    await page.waitForFunction(() => document.querySelector("#explore").getBoundingClientRect().top < innerHeight / 2);
+    await capture("scroll");
+    const alternate = colorScheme === "light" ? "Switch to dark mode" : "Switch to light mode";
     await page.getByRole("button", {name:alternate,exact:true}).click();
     const changed = colorScheme === "light" ? "dark" : "light";
     assert.equal(await page.locator("html").getAttribute("data-theme"), changed);
@@ -183,7 +240,9 @@ try {
       assert.equal(await page.locator(".garment").first().evaluate(item => getComputedStyle(item).transitionDuration), "0s");
     }
     assert.deepEqual(errors, []);
-    assert.ok(requests.every(url => url.startsWith(base) && !url.includes("/api/")));
+    assert.ok(requests.every(url => !url.includes("/api/") &&
+      !/\/(script|account)\.js[?]/.test(url) &&
+      [base,"https://fonts.googleapis.com","https://fonts.gstatic.com","https://images.unsplash.com"].some(origin => url.startsWith(origin+"/"))));
     console.log(`${engine} ${profile.name} ${colorScheme} passed`);
     await page.close();
   }

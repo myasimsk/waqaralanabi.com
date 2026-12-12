@@ -1,51 +1,5 @@
-// Catalogue and commerce are intentionally absent. IDs are local to this prototype.
-const garments = [
-  {
-    id: "polo",
-    name: "The Club Polo",
-    description: "A structured collar and a clean, relaxed silhouette.",
-    colours: [
-      {name:"Burgundy", swatch:"#741f2b"},
-      {name:"Charcoal", swatch:"#29272b", filter:"grayscale(1) brightness(.72)"},
-    ],
-    sizes: ["S", "M", "L", "XL"],
-  },
-  {
-    id: "shirt",
-    name: "The Studio Shirt",
-    description: "A roomy button-through shape with a soft shoulder.",
-    colours: [
-      {name:"Cream", swatch:"#f1e6d2"},
-      {name:"Sand", swatch:"#b49a7e", filter:"sepia(.46) brightness(.82)"},
-    ],
-    sizes: ["S", "M", "L", "XL"],
-  },
-  {
-    id: "sweatshirt",
-    name: "The After Hours Crew",
-    description: "A boxy crewneck with a dropped shoulder and ribbed hems.",
-    colours: [
-      {name:"Charcoal", swatch:"#29272b"},
-      {name:"Plum", swatch:"#583849", filter:"sepia(.35) hue-rotate(287deg) saturate(1.45)"},
-    ],
-    sizes: ["S", "M", "L", "XL"],
-  },
-  {
-    id:"field", name:"The Field Overshirt", description:"Twin patch pockets in a softly structured olive twill.",
-    colours:[{name:"Olive",swatch:"#52533c"},{name:"Graphite",swatch:"#39393a",filter:"grayscale(1)"}],
-    sizes:["S","M","L"],
-  },
-  {
-    id:"pleat", name:"The Pleat Trouser", description:"A full-length silhouette with deep front pleats.",
-    colours:[{name:"Cocoa",swatch:"#543f33"},{name:"Slate",swatch:"#514e50",filter:"grayscale(.95)"}],
-    sizes:["S","M","L","XL"],
-  },
-  {
-    id:"tee", name:"The Day Tee", description:"An ivory jersey study with a broad sleeve and boxy hem.",
-    colours:[{name:"Ivory",swatch:"#ede2cd"},{name:"Stone",swatch:"#c4b7a5",filter:"brightness(.82)"}],
-    sizes:["M","L","XL"],
-  },
-];
+import { garments } from "./demo-garments.js";
+
 const byId = id => document.getElementById(id);
 const stage = byId("stage");
 const previous = byId("previous");
@@ -53,7 +7,9 @@ const next = byId("next");
 const view = byId("view");
 const rotate = byId("rotate");
 const backToRack = byId("return");
-const theme = byId("theme");
+const railZone = stage.querySelector(".rack-rail-zone");
+const rail = railZone.querySelector(".rail");
+const priceFormat = new Intl.NumberFormat("en-PK");
 const choices = garments.map(() => ({colour:0, size:"M"}));
 let active = 1; // Open between hangers so both directions are visible.
 let focused = false;
@@ -83,6 +39,7 @@ const items = garments.map(piece => {
     const image = document.createElement("img");
     image.src = `./media/${piece.id}-${face}.webp`;
     image.alt = "";
+    if (piece === garments[active] && face === "front") image.fetchPriority = "high";
     image.draggable = false;
     image.decoding = "async";
     side.append(image);
@@ -96,21 +53,22 @@ const items = garments.map(piece => {
 function paint() {
   frame = 0;
   const narrow = width < 650;
-  const center = width * (narrow ? .50 : .53);
-  const hook = height * (narrow ? .25 : .19);
-  const size = Math.min(width * (narrow ? 1.02 : .55), height * (narrow ? .72 : .82));
-  stage.querySelector(".rail").style.top = (hook + (center + width * .05) * Math.tan(Math.PI/20) - 4) + "px";
-  stage.style.setProperty("--parallax", reduced.matches ? "0px" : (position - 2.5) * 2 + "px");
+  const center = width * (narrow ? .50 : .55);
+  const hook = height * .14;
+  const size = Math.min(width * (narrow ? 1.08 : .64), height * .91);
+  const slope = Math.tan(7 * Math.PI / 180);
+  rail.style.top = (hook + (center + width * .05) * slope - 4) + "px";
   items.forEach((item,index) => {
     const delta = index - position;
     const depth = Math.abs(delta);
     const x = center + delta * pitch;
-    const length = size * (1 + (focused && index === active ? .09 : 0)) / (1 + depth * .22);
-    const y = hook - (x - center) * Math.tan(Math.PI/20);
+    const length = size * (1 + (focused && index === active ? .09 : 0)) / (1 + depth * .17);
+    const y = hook - (x - center) * slope;
     item.style.setProperty("--x", (x - length / 2) + "px");
     item.style.setProperty("--y", (y - length * .018) + "px");
     item.style.setProperty("--size", length + "px");
     item.style.setProperty("--angle", (Math.tanh(delta) * -46) + "deg");
+    item.style.setProperty("--presence", focused && index !== active ? .52 : 1);
     item.style.setProperty("--swing", (reduced.matches ? 0 : swing) + "deg");
     item.style.setProperty("--light", Math.max(.70, 1 - depth * .09));
     item.style.setProperty("--order", 100 - Math.round(depth * 12));
@@ -122,7 +80,7 @@ function queuePaint() {
 }
 
 function arrangeOptions(container, options, selected, update, swatches = false) {
-  if (container.childElementCount !== options.length) container.replaceChildren();
+  while (container.childElementCount > options.length) container.lastElementChild.remove();
   options.forEach((option, index) => {
     let button = container.children[index];
     if (!button) {
@@ -149,6 +107,7 @@ function render() {
   byId("counter").textContent = `${String(active + 1).padStart(2, "0")} / ${String(garments.length).padStart(2, "0")}`;
   byId("piece-title").textContent = piece.name;
   byId("piece-description").textContent = piece.description;
+  byId("piece-price").textContent = "PKR " + priceFormat.format(piece.price);
   stage.classList.toggle("inspecting", focused);
   byId("colour-name").textContent = colour.name;
   view.hidden = focused;
@@ -184,13 +143,21 @@ function interrupt() {
   swing = 0;
 }
 
+function onRest() {
+  stage.dataset.motion = "rest";
+  const name = garments[active].name;
+  const status = byId("rack-status");
+  const announcement = `${name}, garment ${active + 1} of ${garments.length}`;
+  if (status.textContent !== announcement) status.textContent = announcement;
+}
+
 function settle(to, instant = false) {
   interrupt();
   const start = position;
   const target = clamp(Math.round(to));
   if (instant || reduced.matches || Math.abs(start - target) < .001) {
     move(target);
-    stage.dataset.motion = "rest";
+    onRest();
     return;
   }
   const time = performance.now();
@@ -200,7 +167,7 @@ function settle(to, instant = false) {
     const t = Math.min(1, (now - time) / duration);
     move(target + (start - target) * (1 - t) ** 3);
     if (t < 1) animation = requestAnimationFrame(tick);
-    else stage.dataset.motion = "rest";
+    else onRest();
   }
   animation = requestAnimationFrame(tick);
 }
@@ -223,13 +190,14 @@ backToRack.onclick = () => {
   items[active].focus({preventScroll:true});
 };
 
-document.querySelector("main").addEventListener("keydown", event => {
+stage.addEventListener("keydown", event => {
   if (event.key === "Escape" && focused) {
     event.preventDefault();
+    event.stopPropagation();
     backToRack.click();
     return;
   }
-  if (!event.target.closest(".stage, .rack-nav")) return;
+  if (!event.target.closest(".rack-rail-zone, .rack-nav")) return;
   const index = {ArrowLeft:active - 1, ArrowRight:active + 1, Home:0, End:garments.length - 1}[event.key];
   if (index === undefined) return;
   event.preventDefault();
@@ -245,9 +213,10 @@ stage.addEventListener("click", event => {
 }, true);
 
 stage.addEventListener("pointerdown", event => {
-  if (!event.isPrimary || event.button !== 0 || gesture) return;
-  interrupt();
   suppressClick = false;
+  if (!event.isPrimary || event.button !== 0 || gesture ||
+      event.target.closest(".rack-details,.rack-toolbar")) return;
+  interrupt();
   gesture = {id:event.pointerId, x:event.clientX, y:event.clientY, start:position,
     time:event.timeStamp, speed:0, axis:null};
   if (event.isTrusted) event.target.setPointerCapture(event.pointerId);
@@ -289,10 +258,9 @@ window.addEventListener("blur", endGesture);
 
 stage.addEventListener("wheel", event => {
   if (gesture || event.ctrlKey) return;
-  const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
-  if (!horizontal && matchMedia("(pointer:coarse)").matches) return;
+  if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
   const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? width : 1;
-  const target = clamp(position + (horizontal ? event.deltaX : event.deltaY) * units / pitch);
+  const target = clamp(position + event.deltaX * units / pitch);
   if (target === position) return;
   event.preventDefault();
   interrupt();
@@ -302,24 +270,11 @@ stage.addEventListener("wheel", event => {
   wheelTimer = setTimeout(() => settle(position), 125);
 }, {passive:false});
 
-function setTheme(dark) {
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  theme.setAttribute("aria-pressed", String(dark));
-  theme.textContent = dark ? "Light mode" : "Dark mode";
-}
-let savedTheme;
-try { savedTheme = localStorage.getItem("wa-rack-theme"); } catch {}
-setTheme(savedTheme ? savedTheme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches);
-theme.onclick = () => {
-  const dark = document.documentElement.dataset.theme !== "dark";
-  setTheme(dark);
-  try { localStorage.setItem("wa-rack-theme", dark ? "dark" : "light"); } catch {}
-};
 new ResizeObserver(() => {
-  width = stage.clientWidth;
-  height = stage.clientHeight;
+  width = railZone.clientWidth;
+  height = railZone.clientHeight;
   pitch = Math.min(245, Math.max(70, width * .235));
   queuePaint();
-}).observe(stage);
+}).observe(railZone);
 stage.dataset.motion = "rest";
 render();
