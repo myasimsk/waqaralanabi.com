@@ -74,14 +74,15 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("a[href^='#footer-policy']").forEach(link => {
     link.addEventListener("click", () => { document.getElementById(link.hash.slice(1)).open = true; });
   });
-  const lookbook = byId("lookbook");
+  const editorials = [byId("explore"),byId("lookbook")];
   if ("IntersectionObserver" in window) {
     const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
-        lookbook.classList.add("rack-editorial-ready");
-        observer.disconnect();
+      for (const {target,isIntersecting} of entries) {
+        if (!isIntersecting) continue;
+        target.classList.add("rack-editorial-ready");
+        observer.unobserve(target);
       }
     },{rootMargin:"250px"});
-    observer.observe(lookbook);
-  } else lookbook.classList.add("rack-editorial-ready");
+    editorials.forEach(section => observer.observe(section));
+  } else editorials.forEach(section => section.classList.add("rack-editorial-ready"));
 });

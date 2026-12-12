@@ -329,9 +329,23 @@ try {
           await page.goto(base+path,{waitUntil:"domcontentloaded"});
           await page.locator("#piece-title").waitFor({state:"visible"});
           await page.locator("#siteFooter").scrollIntoViewIfNeeded();
+          await page.locator("#explore").scrollIntoViewIfNeeded();
+          if (state === "after") {
+            await page.waitForFunction(() => getComputedStyle(document.querySelector("#menswear")).backgroundImage.startsWith("url("));
+          }
           await page.locator("#lookbook").scrollIntoViewIfNeeded();
           await page.waitForFunction(() => document.querySelector("#lookbook").classList.contains("rack-editorial-ready"));
           await page.waitForLoadState("load");
+          await page.evaluate(async () => {
+            const backgrounds = [...document.querySelectorAll(".category-tile,.look-frame")].map(node =>
+              getComputedStyle(node,node.matches(".look-frame") ? "::before" : null).backgroundImage);
+            const images = backgrounds.map(value => value.match(/^url\("(.*?)"\)$/)?.[1]).filter(Boolean);
+            await Promise.race([Promise.allSettled(images.map(url => {
+              const img = new Image();
+              img.src = url;
+              return img.decode();
+            })),new Promise(resolve => setTimeout(resolve,5000))]);
+          });
           await page.evaluate(() => scrollTo(0,0));
           await page.screenshot({path:`${screenshotDir}/full-${profile}-${mode}-${state}.png`,fullPage:true,animations:"disabled"});
           await page.close();

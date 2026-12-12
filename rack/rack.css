@@ -467,3 +467,15 @@ html[data-theme="dark"] .rack-hero {--rack-floor:#201b1e}
 @media(prefers-reduced-motion:reduce) {
   .rack-editorial-photo img {transition:none!important}
 }
+
+/* Shared dark styles expect these image tokens from the storefront content script. */
+.rack-preview #menswear {--category-image:url("https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1200&q=84")}
+.rack-preview #womenswear {--category-image:url("https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=1200&q=84")}
+.rack-preview #explore .category-tile {background-image:var(--category-image)!important;border:0!important}
+.rack-preview #explore:not(.rack-editorial-ready) .category-tile {background-image:none!important}
+html[data-theme="dark"] .rack-rail-zone {background:radial-gradient(ellipse at 50% 50%,#352e31 0,transparent 75%)}
+@media(max-width:700px) {
+  .rack-preview #siteFooter .footer-main {padding-block:30px 24px}
+  .rack-preview #siteFooter .footer-column {gap:5px}
+  .rack-preview #siteFooter .footer-policy-notes {gap:6px;padding-block:12px}
+}
