@@ -75,3 +75,45 @@ Rack-specific HTML, CSS, JavaScript and all 13 WebPs are 314,858 bytes before tr
 - The fixture covers continuous drag, product information updates before release, multi-garment browsing, saved Sand and XL, momentum and held release, cancellation and interruption, keyboard, inspection, reduced motion, control geometry, and no horizontal overflow. It exercised Chromium browser-dispatched touch and native page scroll, WebKit phone-style pointer events, and mouse and wheel on desktop. The main hosted customer-acceptance workflow was skipped by its existing path scope.
 - [Before images](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48925186779/artifacts/16594972062) and [after images](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48934371161/artifacts/16598643721) capture desktop, phone portrait, landscape, both themes, inspection and scroll into collection sections.
 - Cloudflare Pages returned HTTP 200 with `X-Robots-Tag: noindex, nofollow`. The hosted Rack HTML, four CSS and JS assets and the 13 WebPs matched the tested bytes. A hosted Chrome drag changed Studio Shirt at PKR 6,200 to After Hours Crew at PKR 5,900 and a vertical scroll from the rail revealed the collection tiles. The live storefront HTML and JavaScript matched the corresponding existing files. The GitHub comparison from 33ce8f9 limits application changes to /rack/. Main remains ca669b6.
+
+## Phase 2.2 · Visual refinement
+
+### Visual improvement register
+
+| Surface | Previous presentation | Phase 2.2 design |
+| --- | --- | --- |
+| Announcement, header and logo | The country, bag and theme cluster competed with the announcement's wide letter spacing. | Tighter announcement tracking, a restrained divider and visible keyboard focus. Original logo, country switch and navigation structure. |
+| Hamburger and bottom navigation | Compact dropdown links and a translucent bar competed with the garment scene. | Minimum 44px menu rows and a solid storefront surface behind the bottom navigation. |
+| Rack composition | A photographic room competed with the garment; the steep rail pushed neighbours away from the active piece. | Flat bone and charcoal studio grounds, shallower steel rail, higher attachment line and larger pieces, with restrained edges and shadows. |
+| Rack selection | The deck became faint in inspection. | Neighbours retain stronger tonal presence. The garment name, sample price, choices and front/back controls sit in the integrated hero. |
+| Ticker | Tight transition after a busy hero. | A narrow burgundy transition with lime marks and more vertical breathing room. |
+| Menswear and Womenswear | Overview tiles read like short launch banners with constrained image framing. | Taller editorial crops, asymmetric vertical focal points and bottom-aligned titles that work independently of the image's highlights. |
+| Product discovery and cards | Collection jump link with a mostly empty section. | Three sample cards using the existing cutouts, a consistent 4:5 photo frame and visible names, colours and prices. The cards are exhibits. The collection CTA opens the storefront shop. |
+| Lookbook and campaign | Tall headlines could dominate smaller crops. | Scale headline typography to the frame, leave more photo visible and place calls to action on a consistently legible cream ground. |
+| Brand story | Small centred heading and paragraph. | A burgundy editorial spread with the original PEOPLE NOT TRENDS statement paired with the existing brand copy. |
+| Shopping help | Broad whitespace made the transition feel abrupt. | Tighter sectional rhythm and taller FAQ summaries. |
+| Newsletter | Centred heading and an isolated action. | Responsive editorial row with useful supporting copy. Sign-up opens the storefront. |
+| Footer | Dense link groups. | More room between columns and links, with existing policy text and support destinations. |
+
+The owner's iPhone recording shows the earlier standalone presentation with duplicated product naming and details under the Rack. Its header, opening garment and hero structure differ from the verified Phase 2.1 deployment. Video 1 informed the neutral stage and shallow rack with a front-facing hero garment. Video 2 informed the progression from hero through existing editorial content using native scrolling.
+
+### Wider storefront recommendations for a later phase
+
+| Surface | Observed or reviewed | Recommendation |
+| --- | --- | --- |
+| Product detail and gallery | Long names, varied campaign crops and layers of choice and fit information. The hosted Signature Polo options and existing product-page source were reviewed. | Establish a consistent product crop and reserve a single visual emphasis for colour, size and primary action. Keep delivery and fit information subordinate but reachable. |
+| Search and filters | Header search, collection search, audience filters and three additional selectors share the discovery journey. | Give search a single entry emphasis and keep active filters, results count and clear/reset controls visually grouped on mobile. |
+| Shopping bag | Drawer shows product metadata, subtotal, complimentary delivery and checkout guidance. | Place delivery guidance once near the subtotal and prioritise editable quantity, variant, price and primary checkout. |
+| Checkout | Test-mode guidance and transaction details occupy the same modal. Existing markup and the opened preview state were reviewed. | Distinguish the preview notice, address fields, payment choice and summary through spacing and heading hierarchy. Preserve all existing policy, validation and security semantics. |
+| WA Circle | Account panel exposes profile, orders and other account modules using its own denser styling. | Carry over type, focus and spacing tokens while preserving state, role boundaries and access to actions. A visual review of every authenticated state is still open. |
+
+Native phone gesture feel, VoiceOver, browser toolbar behaviour, final campaign imagery and product photography remain part of owner review. Catalogue and commercial integration are separate approvals.
+
+### Performance and deployment evidence
+
+- Rack-specific initial HTML, CSS, JavaScript and 12 garment images total 288,285 bytes before transfer compression, 26,573 bytes below Phase 2.1. The route omits the 31,926-byte showroom background request and reuses the same garment URLs for the lazy sample card images. The shared storefront CSS and offsite fonts are additional. Campaign imagery remains third-party.
+- Hosted HTML returned HTTP 200 with `X-Robots-Tag: noindex, nofollow`. The hosted HTML, Rack CSS and interaction script matched the tested bytes and the regular homepage HTML matched its baseline. A single cache-busted HTML request measured 5.63 s to first byte. That observation is network-specific and gives no evidence about interaction frame rate on a physical phone.
+- Hosted Chrome drag changed the Studio Shirt at PKR 6,200 to the After Hours Crew at PKR 5,900. The collection link scrolled to the editorial continuation. The fixture separately exercises actual vertical wheel and Chromium touch scrolling.
+- [Side-by-side source captures](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48940909029/artifacts/16602417298) contain the complete Phase 2.1 and 2.2 pages at 1440, 768 and 390 CSS pixels in light and dark. Additional screenshots cover the hero, inspection, scroll transition and landscape.
+- Tested application [7f27e41](https://github.com/myasimsk/waqaralanabi.com/commit/7f27e41cb8269879b6d9928153f2af49f6371b37). [Run 48940909029](https://github.com/myasimsk/waqaralanabi.com/actions/runs/48940909029) passed all 60 combinations across Chromium, Firefox and Linux WebKit. The regular hosted customer acceptance workflow was skipped by its existing scope. The comparison against 698918e limits application edits to the isolated Rack route.
+- Desktop hosted review included the regular storefront catalogue, the Signature Polo options, bag, test checkout entry and WA Circle account panel. The full mobile/tablet comparisons show the isolated Rack homepage preview. A separate multidevice visual audit of every regular-storefront theme and signed-in workflow remains open.
