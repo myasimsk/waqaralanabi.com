@@ -31,6 +31,7 @@ try {
       if (url.origin !== origin || request.method() !== "GET") return route.abort();
       if (url.pathname === "/api/catalog") return route.fulfill({json:{products}});
       if (url.pathname === "/api/checkout/config") return route.fulfill({json:{previewOrdersEnabled:true}});
+      if (url.pathname === "/api/account/profile") return route.fulfill({status:401,json:{}});
       if (url.pathname.startsWith("/api/")) return route.fulfill({status:404,json:{}});
       const file = url.pathname === "/" ? "index.html" : basename(url.pathname);
       let bytes;
@@ -71,7 +72,7 @@ try {
     await by("#checkoutPreviewClose").click();
     await by("#bagClose").click();
     await by(await by(".wa-account-trigger").isVisible() ? ".wa-account-trigger" : ".wa-mobile-account").click();
-    await by("#waAccountRoot.open").waitFor();
+    await by(".wa-account-panel[aria-hidden=false]").waitFor();
     await capture("wa-circle");
     await page.close();
   }
