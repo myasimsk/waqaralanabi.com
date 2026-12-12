@@ -73,6 +73,7 @@ try {
     await by("#bagClose").click();
     await by(await by(".wa-account-trigger").isVisible() ? ".wa-account-trigger" : ".wa-mobile-account").click();
     await by(".wa-account-panel[aria-hidden=false]").waitFor();
+    await by("#waLoginForm").waitFor();
     await capture("wa-circle");
     await page.close();
   }
