@@ -158,3 +158,39 @@ The 40-second iPhone recording starts on the isolated Rack, where it shows front
 - Tested application [fc61110](https://github.com/myasimsk/waqaralanabi.com/commit/fc61110f0d94e313e8b60cce8cccefe5043a9661). [Application regression run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/49001402458) passed Chromium, Firefox and Linux WebKit over 60 profile/theme combinations. It covers existing gestures and keyboard operation, the inspected trouser hem, compact filters, sample detail focus return and size order. The QA-only successor [c1e7d7c](https://github.com/myasimsk/waqaralanabi.com/commit/c1e7d7caf1546575d1012956b4c7484a971259a5) waits for the rendered sign-in form before capturing WA Circle.
 - [Phase 2.2 and 2.3 visual comparisons](https://github.com/myasimsk/waqaralanabi.com/actions/runs/49001402458/artifacts/16627873771) contain full pages at 390, 768 and 1440 CSS pixels in light and dark, plus separate portrait and landscape hero, scroll and sample product captures. [Regular storefront visual audit](https://github.com/myasimsk/waqaralanabi.com/actions/runs/49001477929/artifacts/16628550764) contains the 24 signed-out synthetic fixture images for phone and tablet. The audit reviewed presentation and geometry and did not place an order.
 - The UI remains an isolated Phase 2.3 design awaiting owner approval. Matched brand photography, native iPhone review and commercial integration remain separate follow-up decisions.
+
+## Phase 2.4 · Signature creative experience
+
+### Creative review
+
+The owner’s 23-second iPhone recording shows the isolated Phase 2.3 Rack with the six-sample rail, swatches, sample collection and preview footer. The first screen makes the rail and product information read as separate pieces. The edge silhouettes compress hard, the selection band is small, and the movement into identically weighted category tiles reads like a succession of panels. Three sample cards leave a single half-width block on mobile. The original Video 1 reference informed the rail’s continuous travel and garment selection as the main interaction. Video 2 informed the uninterrupted vertical scroll from the hero.
+
+| Direction | Strength | Trade-off |
+| --- | --- | --- |
+| A · Luxury editorial | Photography and large publication-style type build a coherent journey with native scrolling and few requests. | An editorial alone could make the signature Rack feel secondary. |
+| B · Immersive showroom | A tangible rail, convincing overlaps and an inspection gesture give the shop its own interaction. | A full 3D scene adds weight and needs matched photography or real garment models. |
+| C · Experimental Gen-Z | Dramatic display type, a moving statement and intentional asymmetric sections express WA’s attitude. | Excess motion or dense graphics would make it harder to shop on a phone. |
+
+Phase 2.4 combines A’s image-led sequence, B’s tangible garment interaction and C’s editorial type. Reference study used COS and Fear of God for campaign-to-shop direction, Zara and Acne Studios for short navigation, and Jacquemus and ADERERROR for a campaign voice with its own presentation. The inspiration is in visual hierarchy and pacing. The imagery, layout and implementation are specific to WA. [COS](https://www.cos.com/en-us/campaign/spring-summer-2026-womenswear) · [Fear of God](https://fearofgod.com/) · [Zara](https://www.zara.com/) · [Acne Studios](https://www.acnestudios.com/) · [Jacquemus](https://www.jacquemus.com/) · [ADERERROR](https://adererror.com/)
+
+### Changes in the preview
+
+- The masthead and rail share a single first screen. The shallow rail, broader side silhouettes and more gradual depth changes keep the neighbouring garments legible. Inspected hems are still calculated from the actual sample image bounds.
+- The caption area puts name and price on one line when space permits and provides an underline selected-size state and smaller inspection controls. Horizontal gesture handling, normal page scroll, reduced motion, focus and touch target checks remain part of the browser suite.
+- The burgundy statement leads from the Rack into a new campaign spread and then menswear, womenswear, discovery and lookbook. The campaign is an original generated concept image, labelled on the page. It depicts fictional styling. Existing product sample WebPs were retained.
+- The mobile collection lets an unpaired final sample span the row. The existing filter, no-results, sort, detail, colour, size and front/back behaviours remain available. The product view prioritises the gallery and uses the brand’s typography and simpler field boundaries.
+- The existing logo, system icons, navigation destinations, newsletter destination and disclosure links remain on the preview. The wider storefront and commerce files are outside the patch.
+
+### Approval and roadmap
+
+1. Owner reviews Phase 2.4 on physical Safari with the toolbar expanded and collapsed, portrait and landscape, both themes, fast and slow swipes, vertical scrolling while touching the rail, focus/keyboard and front/back inspection.
+2. Replace concept imagery and fictional garments with approved campaign and matched garment photography when available. The current front/back cutouts simulate perspective and colour and do not provide true side views, drape or colour accuracy.
+3. Once the owner explicitly approves the creative direction, scope catalogue mapping, real product destinations and operational integration for the next phase.
+
+### Performance and release verification
+
+- The page still uses CSS, the browser’s native controls and the existing requestAnimationFrame gesture renderer. The new 63,856-byte WebP is below the fold and marked lazy. Raw Rack HTML, CSS, JS and existing garment imagery total 316,112 bytes before compression, up 6,917 bytes from Phase 2.3. Including the new campaign asset, the local total is 379,968 bytes. This excludes shared styles, fonts and third-party editorial images.
+- Three review-environment requests per route measured 5.59–8.13 seconds to first byte for /rack/ and 5.62–8.03 seconds for the regular homepage. Most of the elapsed time on Rack requests was already present before libcurl’s pretransfer milestone (5.46–7.74 seconds), while transfer of the HTML after the first byte took under 0.05 seconds. This points to delay in the measurement path before browser rendering. The sample cannot apportion that delay between gateway, proxy and hosting, and does not measure physical-device rendering or gesture performance.
+- Cloudflare served the revised Rack HTML, CSS, interaction script and campaign image byte for byte, and the regular homepage matched its existing file. The Rack returned HTTP 200 with noindex. In the hosted browser, the campaign anchor reached the new spread and its image decoded at 1,100 pixels wide.
+- [Run 49143867956](https://github.com/myasimsk/waqaralanabi.com/actions/runs/49143867956) passed Chromium, Firefox, Linux WebKit and the separate regular-storefront visual fixture. The Rack ran 60 browser, viewport and theme combinations. The test waits for native dialog Escape closure and restored focus. Tested application [1d1f6f6](https://github.com/myasimsk/waqaralanabi.com/commit/1d1f6f6df85ce4bcc3e045626768749b8d40c2c1) and test-only successor [e08717d](https://github.com/myasimsk/waqaralanabi.com/commit/e08717de9a9507dd110a5342729cecac2ecd1049).
+- [Full-page and interaction evidence](https://github.com/myasimsk/waqaralanabi.com/actions/runs/49143867956/artifacts/16687994952) compares Phase 2.3 and Phase 2.4 at phone, tablet and desktop sizes in both themes, with portrait, landscape, inspection, and the before/held/snapped drag frames. The verified deployment is the isolated preview on storefront-preview. Main remains ca669b6.
