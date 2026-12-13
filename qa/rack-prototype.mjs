@@ -298,8 +298,9 @@ try {
         await page.screenshot({path:`${screenshotDir}/product-${profile.name}-${colorScheme}.png`,animations:"disabled"});
       }
       await page.keyboard.press("Escape");
-      assert.ok(!await page.locator("#sample-dialog").isVisible());
-      assert.ok(await sample.evaluate(node => node === document.activeElement));
+      // Dialog close and focus restoration can finish after key dispatch.
+      await page.locator("#sample-dialog").waitFor({state:"hidden",timeout:4000});
+      await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Explore sample The Studio Shirt", null, {timeout:4000});
       await page.locator("#sample-reset").click();
       await filters.click();
     }
