@@ -34,7 +34,8 @@ function displayFace() {
   flip.textContent = back ? "Show front" : "Show back";
 }
 
-function openPiece(piece, trigger) {
+// The detail and the hero share a selection only when opened from the rail.
+export function openPiece(piece, trigger, selection, update) {
   selected = piece;
   opener = trigger;
   back = false;
@@ -43,8 +44,38 @@ function openPiece(piece, trigger) {
   byId("sample-price").textContent = displayPrice(piece);
   optionColour.replaceChildren(...piece.colours.map(option => new Option(option.name)));
   optionSize.replaceChildren(...sizes.filter(label => piece.sizes.includes(label)).map(label => new Option(label)));
+  optionColour.selectedIndex = selection?.colour ?? 0;
+  optionSize.value = selection?.size ?? piece.sizes[0];
+  const controls = byId("direct-options");
+  controls.replaceChildren();
+  for (const select of [optionColour, optionSize]) {
+    const group = document.createElement("div");
+    const isColour = select === optionColour;
+    group.setAttribute("role","group");
+    group.setAttribute("aria-label",isColour ? "Colour" : "Size");
+    for (const option of select.options) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = option.text;
+      if (isColour) button.style.setProperty("--sample-tone",piece.colours[option.index].swatch);
+      button.setAttribute("aria-pressed",String(option.selected));
+      button.onclick = () => {
+        select.value = option.value;
+        for (const child of group.children) child.setAttribute("aria-pressed",String(child === button));
+        if (selection) {
+          selection.colour = optionColour.selectedIndex;
+          selection.size = optionSize.value;
+          update();
+        }
+        displayFace();
+      };
+      group.append(button);
+    }
+    controls.append(group);
+  }
   displayFace();
   dialog.showModal();
+  dialog.scrollTop = 0;
   dialog.querySelector(".rack-dialog-close").focus();
 }
 

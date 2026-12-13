@@ -120,6 +120,27 @@ try {
       await page.getByRole("button",{name:"Close menu",exact:true}).press("Escape");
       assert.equal(await page.locator("#menuToggle").getAttribute("aria-expanded"),"false");
     }
+    await page.waitForFunction(() => document.querySelector("#arc").hasAttribute("d"));
+    const hookError = await page.evaluate(() => {
+      const zone = document.querySelector(".rack-rail-zone").getBoundingClientRect();
+      const arc = document.querySelector("#arc");
+      const active = document.querySelector(".garment[aria-current=true]").getBoundingClientRect();
+      const crown = arc.getPointAtLength(arc.getTotalLength()/2);
+      return Math.abs(active.top + active.height * 11/512 - zone.top + 6 - crown.y);
+    });
+    assert.ok(hookError < 2, "Studio Shirt hook displaced from rail: " + hookError);
+    if (profile.name === "phone") {
+      await page.locator("#details").click();
+      const options = page.locator("#direct-options");
+      await options.getByRole("button",{name:"XL",exact:true}).click();
+      await options.getByRole("button",{name:"Sand",exact:true}).click();
+      await page.locator(".rack-dialog-close").click();
+      await page.locator("#sample-dialog").waitFor({state:"hidden"});
+      assert.equal(await page.locator("#sizes [aria-pressed=true]").textContent(),"XL");
+      assert.equal(await page.locator("#colour-name").textContent(),"Sand");
+      await page.locator("#sizes").getByText("M",{exact:true}).click();
+      await page.locator("#colours button").first().click();
+    }
     await capture("rack");
     await page.locator(".garment[aria-current=true]").focus();
     await page.keyboard.press("Home");

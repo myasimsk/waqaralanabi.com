@@ -1,3 +1,4 @@
+import { openPiece } from "./collection.js?v=signature26";
 import { garments } from "./demo-garments.js";
 
 const byId = id => document.getElementById(id);
@@ -37,6 +38,7 @@ const items = garments.map(piece => {
     const side = document.createElement("span");
     side.className = "garment-face";
     const image = document.createElement("img");
+    image.fetchPriority = face === "back" ? "low" : "auto";
     image.src = `./media/${piece.id}-${face}.webp`;
     image.alt = "";
     if (piece === garments[active] && face === "front") image.fetchPriority = "high";
@@ -60,32 +62,45 @@ const garmentGeometry = {
   tee: [[251,8,479],[256,8,481]],
 };
 
+// A single parabola drives the suspended tube, cable collars and hook contacts.
+let rise, crown;
+const railY = x => crown + rise * (2 * x / width - 1) ** 2;
+function suspend() {
+  crown = Math.max(48, height * .12);
+  rise = Math.min(65, width * .071);
+  byId("arc").setAttribute("d", `M0 ${crown+rise} Q${width/2} ${crown-rise} ${width} ${crown+rise}`);
+  rail.querySelector(".cables").innerHTML = [.105,.895].map(f => {
+    const x = width*f, y = railY(x);
+    return `<path d="M${x} 0V${y}" stroke="#57433b" stroke-width="3"/>
+      <path d="M${x-.6} 0V${y}" stroke="#fff1d4" stroke-width="1"/>
+      <rect x="${x-4}" y="${y-15}" width="8" height="14" rx="2" fill="url(#alloy)"/>`;
+  }).join("");
+}
+
 function paint() {
   frame = 0;
-  const narrow = width < 650;
-  const center = width * (narrow ? .50 : .55);
-  const hook = Math.max(21,height * .083);
-  const size = width * (narrow ? 1.13 : .72);
-  const slope = Math.tan(2.5 * Math.PI / 180);
-  rail.style.top = (hook + (center + width * .05) * slope - 3) + "px";
+  if (!width || !height) return;
+  const room = Math.min(width * .91, height - crown - 13);
+  const pull = focused ? 1 : 0;
   items.forEach((item,index) => {
     const delta = index - position;
     const depth = Math.abs(delta);
-    const offset = delta * .82 + Math.tanh(delta) * .30;
-    const x = center + offset * pitch;
-    const inspecting = focused && index === active;
-    const [hookX,hookTop,hem] = garmentGeometry[garments[index].id][inspecting && back ? 1 : 0];
-    const y = hook - (x - center) * slope;
-    const projected = size * (inspecting ? 1.08 : 1) / (1 + depth * .27);
-    const length = Math.min(projected, Math.max(0,(height - y - 13) * 512 / (hem - hookTop)));
+    const piece = garments[index];
+    const opening = Math.tanh(delta * 1.35);
+    const x = width/2 + room * (delta * .245 + opening * (.195 + pull * .235));
+    const y = railY(x) - 6;
+    const [hookX,hookTop,hem] = garmentGeometry[piece.id][back && index === active ? 1 : 0];
+    const ratio = piece.id === "pleat" ? 1 : piece.id === "field" ? .86 : .91;
+    const drop = Math.min(height - y - 14, room * (ratio * .94 + pull * .12) /
+      (1 + depth * .225 + Math.abs(opening) * pull * .16));
+    const length = Math.max(1, drop * 512 / (hem - hookTop));
     item.style.transformOrigin = `${hookX / 512 * 100}% ${hookTop / 512 * 100}%`;
     item.style.setProperty("--x", (x - length * hookX / 512) + "px");
-    item.style.setProperty("--y", (y - length * hookTop / 512 - 1) + "px");
+    item.style.setProperty("--y", (y - length * hookTop / 512) + "px");
     item.style.setProperty("--size", length + "px");
-    item.style.setProperty("--angle", (Math.tanh(delta * 1.1) * -33) + "deg");
-    item.style.setProperty("--presence", focused && index !== active ? .68 : 1);
+    item.style.setProperty("--angle", (-44 * opening) + "deg");
     item.style.setProperty("--swing", (reduced.matches ? 0 : swing / (1 + depth * .5)) + "deg");
-    item.style.setProperty("--light", Math.max(.83, 1 - depth * .052));
+    item.style.setProperty("--light", Math.max(.71, 1 - depth * .135));
     item.style.setProperty("--order", 100 - Math.round(depth * 12));
   });
 }
@@ -125,7 +140,7 @@ function render() {
   byId("piece-price").textContent = "PKR " + priceFormat.format(piece.price);
   stage.classList.toggle("inspecting", focused);
   byId("colour-name").textContent = colour.name;
-  view.hidden = focused;
+  byId("details").hidden = view.hidden = focused;
   rotate.hidden = backToRack.hidden = !focused;
   rotate.textContent = back ? "Show front" : "Show back";
   arrangeOptions(byId("colours"), piece.colours, selection.colour, index => { selection.colour = index; }, true);
@@ -169,6 +184,7 @@ function onRest() {
 function settle(to, instant = false) {
   const releaseSwing = swing;
   interrupt();
+  if (to !== position) stage.classList.remove("pull");
   const start = position;
   const target = clamp(Math.round(to));
   if (instant || reduced.matches || Math.abs(start - target) < .001) {
@@ -191,6 +207,7 @@ function settle(to, instant = false) {
 
 function inspect(index) {
   settle(index, true);
+  stage.classList.add("pull");
   focused = true;
   render();
   rotate.focus({preventScroll:true});
@@ -199,6 +216,10 @@ function inspect(index) {
 items.forEach((item, index) => item.onclick = () => inspect(index));
 previous.onclick = () => settle(active - 1);
 next.onclick = () => settle(active + 1);
+byId("details").onclick = event => {
+  settle(active, true);
+  openPiece(garments[active],event.currentTarget,choices[active],render);
+};
 view.onclick = () => inspect(active);
 rotate.onclick = () => { back = !back; render(); };
 backToRack.onclick = () => {
@@ -250,6 +271,7 @@ stage.addEventListener("pointermove", event => {
   }
   if (gesture.axis !== "x") return;
   stage.dataset.motion = "drag";
+  stage.classList.remove("pull");
   stage.classList.add("dragging");
   if (focused) { focused = back = false; render(); }
   const nextPosition = clamp(gesture.start - dx / pitch);
@@ -282,6 +304,7 @@ stage.addEventListener("wheel", event => {
   event.preventDefault();
   interrupt();
   if (focused) { focused = back = false; render(); }
+  stage.classList.remove("pull");
   stage.dataset.motion = "wheel";
   move(target);
   wheelTimer = setTimeout(() => settle(position), 125);
@@ -290,6 +313,7 @@ stage.addEventListener("wheel", event => {
 new ResizeObserver(() => {
   width = railZone.clientWidth;
   height = railZone.clientHeight;
+  if (width) suspend();
   pitch = Math.min(245, Math.max(70, width * .235));
   queuePaint();
 }).observe(railZone);

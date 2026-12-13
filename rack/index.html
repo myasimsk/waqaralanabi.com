@@ -11,15 +11,15 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/logo.png"><link rel="preload" as="image" href="/logo.svg"><link rel="stylesheet" href="/style.css?v=skip-contrast-1"><link rel="stylesheet" href="/redesign.css?v=menu-contrast-1"><link rel="stylesheet" href="/account.css?v=pass-13-01"><link rel="stylesheet" href="/mobile-responsive-fix.css?v=menu-contrast-1">
 <link rel="stylesheet" href="/storefront.css?v=qa-theme-2">
 <link rel="stylesheet" href="/returns.css?v=wishlist-1">
-<link rel="stylesheet" href="./rack.css?v=edit24">
-<script src="./preview-shell.js?v=edit24"></script>
-<script type="module" src="./rack.js?v=edit24"></script>
-<script type="module" src="./collection.js?v=edit24"></script>
+<link rel="stylesheet" href="./rack.css?v=signature26">
+<script src="./preview-shell.js?v=signature26"></script>
+<script type="module" src="./rack.js?v=signature26"></script>
+<script type="module" src="./collection.js?v=signature26"></script>
 </head>
 <body id="top" class="rack-preview">
 <svg class="wa-icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><symbol id="wa-out" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol><symbol id="wa-down" viewBox="0 0 24 24"><path d="M12 4v15m-6-6 6 6 6-6"/></symbol><symbol id="wa-left" viewBox="0 0 24 24"><path d="M19 12H5m6 6-6-6 6-6"/></symbol><symbol id="wa-right" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol><symbol id="wa-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol><symbol id="wa-search" viewBox="0 0 24 24"><path d="M16 16l4 4 M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0"/></symbol><symbol id="wa-bag" viewBox="0 0 24 24"><path d="M5 8h14l1 12H4L5 8Zm4 0V6a3 3 0 1 1 6 0v2"/></symbol><symbol id="wa-night" viewBox="0 0 24 24"><path d="M20 15.2A8.5 8.5 0 0 1 8.8 4 8.5 8.5 0 1 0 20 15.2Z"/></symbol><symbol id="wa-day" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/></symbol><symbol id="wa-user" viewBox="0 0 24 24"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/></symbol><symbol id="wa-sliders" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16m-11-3v6m6-16v6"/></symbol><symbol id="wa-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="wa-home" viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></symbol><symbol id="wa-discover" viewBox="0 0 24 24"><path d="M12 3l9 9-9 9-9-9zM8 12h8m-4-4v8"/></symbol></defs></svg>
 <a class="skip-link" href="#mainContent">Skip to content</a>
-<div class="announcement" id="storefrontAnnouncement">Free delivery across Pakistan <span>·</span> Test checkout only</div>
+<div class="announcement" id="storefrontAnnouncement">Free delivery across Pakistan <span>·</span> Preview only</div>
 <header class="site-header">
 <button type="button" class="icon-button menu-toggle" aria-label="Open menu" aria-controls="mobileMenu" aria-expanded="false" id="menuToggle"><svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa-menu"></use></svg></button>
 <nav class="desktop-nav" aria-label="Main navigation">
@@ -33,15 +33,29 @@
 <main id="mainContent">
 <section class="rack-hero" id="stage" aria-labelledby="rack-title" aria-describedby="rail-help">
   <div class="rack-heading">
-    <p>PEOPLE NOT TRENDS</p>
+    
     <h1 id="rack-title">THE WA <em>RACK</em></h1>
   </div>
   <div class="rack-rail-zone">
-    <div class="rail" aria-hidden="true"></div>
+    <svg class="rail" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="alloy">
+          <stop stop-color="#433637"/><stop offset=".13" stop-color="#fff7dc"/><stop offset=".24" stop-color="#80614c"/>
+          <stop offset=".42" stop-color="#e5d6bd"/><stop offset=".56" stop-color="#fffcf4"/><stop offset=".74" stop-color="#7f675a"/>
+          <stop offset=".9" stop-color="#ede4d8"/><stop offset="1" stop-color="#443538"/>
+        </linearGradient>
+        <path id="arc" fill="none"/>
+      </defs>
+      <g class="cables"></g>
+      <use href="#arc" stroke="#241b1b" stroke-width="10"/>
+      <use href="#arc" y="-1" stroke="url(#alloy)" stroke-width="8"/>
+      <use href="#arc" y="-3" stroke="#fffce9" stroke-width="1.6"/>
+      <use href="#arc" y="1" stroke="#291c19" stroke-opacity=".55" stroke-width="2"/>
+    </svg>
     <div id="garments" class="garments" role="group" aria-label="Demonstration garments"></div>
   </div>
   <div class="rack-details">
-    <p class="rack-demo">Design sample</p>
+    <p class="rack-demo">Sample · simulated colours</p>
     <div class="rack-product">
       <h2 id="piece-title"></h2>
       <p id="piece-price"></p>
@@ -53,6 +67,7 @@
     </div>
     <div class="rack-actions">
       <button id="view" class="storefront-shop-button" type="button">Inspect piece <svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa-out"></use></svg></button>
+      <button id="details" type="button" aria-haspopup="dialog">View details</button>
       <button id="rotate" type="button" hidden>Show back</button>
       <button id="return" type="button" hidden>Return to rack</button>
     </div>
@@ -75,14 +90,14 @@
 <section class="category-editorial storefront-categories" id="explore" aria-label="Shop by collection">
   <div class="wa-campaign">
     <div class="wa-campaign-copy"><h2>NOT MADE<br> TO <em>FOLLOW.</em></h2><a href="#shop">Explore the collection <svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa-out"></use></svg></a></div>
-    <figure><img src="./media/independent-editorial.webp" alt="Two people in cream and burgundy clothing on a sandstone staircase" width="1100" height="733" loading="lazy" decoding="async"><figcaption>Editorial concept imagery</figcaption></figure>
+    <figure><img src="./media/independent-editorial.webp" alt="Two people in cream and burgundy clothing on a sandstone staircase" width="1100" height="733" loading="lazy" decoding="async"><figcaption>Campaign &amp; lookbook · concept imagery</figcaption></figure>
   </div>
   <a class="category-tile category-men" id="menswear" href="/?store=pk#shop" data-filter="Men"><strong>Menswear</strong><i>Shop men <svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa-out"></use></svg></i></a>
   <a class="category-tile category-women" id="womenswear" href="/?store=pk#shop" data-filter="Women"><strong>Womenswear</strong><i>Shop women <svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa-out"></use></svg></i></a>
 </section>
 <section class="shop-section" id="shop" aria-labelledby="collectionTitle">
   <div class="section-heading">
-    <h2 id="collectionTitle">The collection</h2>
+    <h2 id="collectionTitle">The edit</h2>
     <span class="rack-sample-label">Sample collection</span>
   </div>
   <div class="rack-discovery">
@@ -106,7 +121,7 @@
   <a class="storefront-shop-button" href="/?store=pk#shop">Shop the collection <svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa-out"></use></svg></a>
 </section>
 <section class="wa-lookbook storefront-lookbook" id="lookbook" aria-labelledby="lookbookTitle">
-  <div class="lookbook-head"><h2 id="lookbookTitle">The fit <em>check.</em></h2></div>
+  <div class="lookbook-head"><h2 id="lookbookTitle">The look<em>book.</em></h2></div>
   <div class="lookbook-grid">
     <a class="look-frame look-frame-one" href="/?store=pk&search=sweatshirt#shop"><span class="look-frame-title">Off duty.</span><span class="look-frame-cta">Shop sweatshirts <svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa-out"></use></svg></span></a>
     <a class="look-frame look-frame-two" href="/?store=pk&search=tee#shop"><span class="look-frame-title">The statement.</span><span class="look-frame-cta">Shop tees <svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa-out"></use></svg></span></a>
@@ -128,7 +143,7 @@
   <details><summary>Where can I see my order?</summary><p>Open Account and select Orders to see your test order and its status.</p></details>
  </div>
 </section>
-<section class="newsletter"><div><h2>Stay in the loop.</h2><p>Hear when the next WA collection arrives.</p></div><a class="storefront-shop-button" href="/?store=pk#newsletterForm">Sign up on the storefront <svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa-out"></use></svg></a></section>
+<section class="newsletter"><div><h2>Collection letters.</h2><p>Hear when the next WA collection arrives.</p></div><a class="storefront-shop-button" href="/?store=pk#newsletterForm">Sign up on the storefront <svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa-out"></use></svg></a></section>
 <dialog class="rack-product-dialog" id="sample-dialog" aria-labelledby="sample-title">
   <div class="rack-dialog-gallery">
     <img id="sample-photo" width="512" height="512" alt="">
@@ -140,8 +155,9 @@
     <h2 id="sample-title"></h2>
     <p id="sample-price"></p>
     <p id="sample-description"></p>
-    <div class="rack-dialog-options"><label>Colour <select id="sample-detail-colour"></select></label><label>Size <select id="sample-detail-size"></select></label></div>
-    <p class="rack-fit-note">Size options and prices are for this design preview.</p>
+    <div class="rack-dialog-options" hidden><label>Colour <select id="sample-detail-colour"></select></label><label>Size <select id="sample-detail-size"></select></label></div>
+    <div id="direct-options"></div>
+    <p class="rack-fit-note">Sample pricing and simulated colours. No purchase or reservation.</p>
     <details><summary>Delivery information</summary><p>The Pakistan storefront offers free nationwide delivery.</p></details>
     <a class="storefront-shop-button" href="/?store=pk#shop">Shop the storefront <svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa-out"></use></svg></a>
   </div>
@@ -182,6 +198,7 @@
   <a class="app-nav-item" href="#shop" aria-label="Discover collection"><svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa-discover"></use></svg><span>Discover</span></a>
   <button class="app-nav-item" type="button" id="mobileSearchAction" aria-label="Search"><svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa-search"></use></svg><span>Search</span></button>
   <button class="app-nav-item app-nav-bag" type="button" id="mobileBagAction" aria-label="Open storefront to access your bag"><svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa-bag"></use></svg><span>Bag</span></button>
+  <a class="app-nav-item" href="/?store=pk" aria-label="WA Circle on storefront"><svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa-user"></use></svg><span>WA Circle</span></a>
   <a class="app-nav-item" href="#story" aria-label="Our story"><svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa-discover"></use></svg><span>Our story</span></a>
 </nav>
 </body>
