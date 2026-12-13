@@ -11,7 +11,7 @@ const output = process.env.WA_RACK_SCREENSHOTS;
 await mkdir(output,{recursive:true});
 const slug = "sample-studio-shirt";
 const products = [{
-  id:slug,slug,name:"Sample Studio Shirt",category:"Unisex",price_minor:"620000",
+  image_url:"https://example.invalid/polo.webp",id:slug,slug,name:"Sample Studio Shirt",category:"Unisex",price_minor:"620000",
   variants:["M","XL","S","L"].map(size => ({
     id:slug+"-"+size,colour:"Cream",size,available:true,price_minor:"620000",
   })),
@@ -25,9 +25,16 @@ try {
       localStorage.setItem("wa-preview-bag",JSON.stringify([{id:slug,size:"M",color:"Cream",qty:1}]));
     },{theme,slug});
     // Request interception keeps all customer, catalogue and payment traffic in the fixture.
+    let fallbacks = 0;
     await page.route("**/*",async route => {
       const request = route.request();
       const url = new URL(request.url());
+      if (url.hostname === "example.invalid") return route.fulfill({status:404,body:""});
+      if (url.hostname === "images.unsplash.com") return route.fulfill({contentType:"image/svg+xml",body:"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"12\" height=\"12\"/>"});
+      if (url.pathname === "/product-photo-pending.svg") {
+        fallbacks++;
+        if (theme === "dark") return route.abort();
+      }
       if (url.origin !== origin || request.method() !== "GET") return route.abort();
       if (url.pathname === "/api/catalog") return route.fulfill({json:{products}});
       if (url.pathname === "/api/checkout/config") return route.fulfill({json:{previewOrdersEnabled:true}});
@@ -50,6 +57,15 @@ try {
     }
     await page.goto(origin+"/?store=pk");
     await by("#productGrid").getByText("Sample Studio Shirt",{exact:true}).waitFor();
+    const card = by("#productGrid img.product-image").first();
+    await card.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => {
+      const image = document.querySelector("#productGrid img.product-image");
+      return image?.src.endsWith("/product-photo-pending.svg") && image.complete;
+    });
+    assert.equal(await card.evaluate(img => img.naturalWidth > 0),theme === "light");
+    assert.match(await card.getAttribute("alt"),/photograph pending/);
+    assert.equal(fallbacks,1);
     const searchButton = await by("#searchToggle").isVisible() ? "#searchToggle" : "#mobileSearchAction";
     await by(searchButton).click();
     await by("#searchInput").fill("studio");

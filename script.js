@@ -105,6 +105,15 @@ function renderProducts(){
  </article>`).join("")||(products.length
   ? '<div class="shop-empty"><p>No pieces match your filters.</p><button type="button" id="clearCollection">Clear filters</button></div>'
   : '<div class="shop-empty"><p>There are no pieces available to browse right now.</p></div>');
+ $$("#productGrid img.product-image").forEach((image,index)=>{
+  image.addEventListener("error",()=>{
+   const placeholder="/product-photo-pending.svg";
+   if(image.src===new URL(placeholder,location.origin).href)return;
+   image.alt=list[index].name+" — photograph pending";
+   image.removeAttribute("srcset");
+   image.src=placeholder;
+  },{once:true});
+ });
  $("#clearCollection")?.addEventListener("click",()=>{resetVariantFilters();setCollectionSearch("");setCollectionFilter("All");$("#collectionSearch").focus();});
  $$("#productGrid [data-add]").forEach(button=>{
   button.closest(".product-image-wrap").addEventListener("click",()=>openProductOptions(button.dataset.add));
