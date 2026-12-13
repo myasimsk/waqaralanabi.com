@@ -479,3 +479,123 @@ html[data-theme="dark"] .rack-rail-zone {background:radial-gradient(ellipse at 5
   .rack-preview #siteFooter .footer-column {gap:5px}
   .rack-preview #siteFooter .footer-policy-notes {gap:6px;padding-block:12px}
 }
+
+/* Phase 2.4 · A fashion spread with a working rail at its centre. */
+.rack-preview {
+  --wa-oxblood:#451425;
+  --wa-page:#f4ebe0;
+  --wa-stock:#e9dccc;
+  --wa-pink:#f2c8bf;
+}
+html[data-theme="dark"] .rack-preview {
+  --wa-page:#1c171a;
+  --wa-stock:#2a2226;
+  --wa-pink:#ffd6cf;
+}
+.rack-preview .announcement {background:#33111d;color:#f9e6dc;letter-spacing:.14em}
+.rack-preview .site-header {background:var(--wa-oxblood)!important}
+.rack-preview .site-header .header-actions :is(#bagOpen,#themeToggle) {border:0}
+.rack-preview .site-header .header-actions :is(#bagOpen,#themeToggle):hover {background:#ffffff18!important}
+.rack-hero {
+  --rack-floor:#eee4d8;
+  background:var(--rack-floor);
+  grid-template-columns:minmax(0,2.55fr) minmax(310px,1fr);
+}
+html[data-theme="dark"] .rack-hero {--rack-floor:#251b20}
+.rack-heading {
+  padding-block:clamp(20px,3.6vh,42px) 0;
+  gap:8px;
+}
+.rack-heading h1 {font-size:clamp(3.7rem,10.2vw,10rem);line-height:.78}
+.rack-heading p {font-size:.68rem;letter-spacing:.2em}
+.rack-rail-zone {background:radial-gradient(ellipse at 53% 54%,#fff4e3 3%,transparent 68%)}
+html[data-theme="dark"] .rack-rail-zone {background:radial-gradient(ellipse at 53% 48%,#54404a 0,transparent 70%)}
+.rack-hero .rail {transform:rotate(-2.5deg);height:6px;box-shadow:0 2px 4px #26151d4b}
+.rack-hero .rail::before,.rack-hero .rail::after {transform:rotate(2.5deg)}
+.rack-hero .garment-turn {perspective:850px}
+.rack-hero .garment img {transition:filter .23s ease-out}
+.rack-hero.dragging .garment img {transition:none}
+.rack-details {border:0;position:relative;padding-inline-start:14px}
+.rack-demo {margin-bottom:12px}
+.rack-product {display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:5px 12px;align-items:end}
+.rack-product h2 {font-size:clamp(1.8rem,3.1vw,3.75rem);margin:0}
+.rack-product #piece-price {margin:0;font-variant-numeric:tabular-nums}
+.rack-product #piece-description {grid-column:1/-1;min-height:2.4em;margin:0}
+.rack-choices {border-top:1px solid color-mix(in srgb,var(--rack-edge) 46%,transparent);padding-top:8px}
+.rack-options button:not(.swatch)[aria-pressed="true"] {background:transparent;box-shadow:inset 0 -2px var(--rack-accent)}
+.rack-actions button {border:0;border-bottom:1px solid var(--rack-edge)}
+.rack-actions .storefront-shop-button {border:0;background:var(--wa-oxblood);color:#fff0e3}
+.rack-toolbar {background:var(--rack-floor)}
+.rack-preview .storefront-ticker {background:var(--wa-oxblood)!important}
+.rack-preview .storefront-ticker .attitude-track {padding-block:12px;letter-spacing:.19em}
+.rack-preview #explore {
+  padding-inline:clamp(16px,4vw,76px)!important;
+  padding-block:clamp(16px,4vw,76px)!important;
+  align-items:stretch;
+}
+.wa-campaign {
+  display:grid;
+  grid-column:1/-1;
+  grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);
+  align-items:stretch;
+  background:var(--wa-oxblood);
+  color:#fff0e5;
+}
+.wa-campaign-copy {padding:clamp(24px,5vw,82px);align-self:end}
+.wa-campaign h2 {
+  font:700 clamp(3rem,7vw,8.6rem)/.82 var(--edit-title);
+  letter-spacing:-.092em;
+  margin:0 0 24px;
+}
+.wa-campaign h2 em {font:italic 500 1em/.92 var(--edit-type);color:var(--wa-pink)}
+.wa-campaign-copy a {min-height:44px;display:inline-flex;align-items:center;gap:12px;border-bottom:1px solid #f1d4c58c}
+.wa-campaign figure {margin:0;position:relative;min-height:255px}
+.wa-campaign img {width:100%;height:100%;display:block;object-fit:cover}
+.wa-campaign figcaption {position:absolute;bottom:0;right:0;padding:5px 9px;background:#301420;color:#fff4ee;font-size:.69rem}
+.rack-preview #explore .category-tile {min-height:clamp(250px,32vw,480px)!important}
+.rack-preview #explore .category-women {margin-top:0!important}
+.rack-preview #shop {background:var(--wa-page)!important}
+.rack-preview #shop .section-heading {padding-bottom:10px}
+.rack-editorial-products {gap:clamp(12px,2.8vw,42px);align-items:start}
+.rack-editorial-product .rack-editorial-photo {background:var(--wa-stock);aspect-ratio:4/5}
+.rack-editorial-photo img {max-height:93%;object-fit:contain}
+.rack-editorial-product:only-child {grid-column:1/-1;max-width:36rem}
+.rack-editorial-product:only-child .rack-editorial-photo {aspect-ratio:6/4}
+.rack-preview #lookbook {background:var(--wa-stock);padding-inline:clamp(16px,4vw,76px)}
+.rack-preview #lookbook .look-frame:nth-child(2) {margin-top:clamp(0px,3vw,44px)}
+.rack-preview #lookbook .look-frame:nth-child(3) {margin-top:0}
+.rack-preview #story {background:var(--wa-oxblood);padding-block:clamp(36px,7vw,106px)}
+.rack-preview .newsletter {border-top:1px solid #9a74836b}
+.rack-preview #siteFooter .footer-main {padding-block:clamp(25px,5vw,68px)}
+.rack-product-dialog {border:0}
+.rack-dialog-gallery {background:var(--wa-stock)}
+.rack-dialog-gallery button {background:transparent;border:0;border-bottom:1px solid var(--line)}
+.rack-dialog-options select {border:0;border-bottom:1px solid var(--line)}
+
+@media(max-width:900px) and (min-height:541px) {
+  .rack-hero {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(258px,1fr) auto auto}
+  .rack-heading {padding-top:18px}
+  .rack-heading h1 {font-size:clamp(2.9rem,11vw,6.3rem)}
+  .rack-details {padding:6px max(16px,env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left))}
+  .rack-demo {margin-bottom:4px}
+  .rack-product {min-height:0}
+  .rack-product h2 {font-size:clamp(1.55rem,6.4vw,3.15rem)}
+  .rack-product #piece-description {min-height:0}
+}
+@media(max-width:900px) and (max-height:540px) {
+  .rack-hero {grid-template-columns:minmax(0,1fr) minmax(278px,40%)}
+  .rack-heading h1 {font-size:2.8rem}
+  .rack-product h2 {font-size:1.9rem}
+  .rack-details {padding-inline-end:15px}
+}
+@media(max-width:700px) {
+  .wa-campaign {grid-template-columns:1fr}
+  .wa-campaign figure {aspect-ratio:4/3;min-height:0;grid-row:1}
+  .wa-campaign-copy {padding:21px}
+  .wa-campaign h2 {font-size:clamp(3rem,12vw,5rem);margin-bottom:9px}
+  .rack-preview #explore .category-tile {min-height:clamp(208px,60vw,340px)!important}
+  .rack-editorial-product:last-child:nth-child(odd) {grid-column:1/-1}
+  .rack-editorial-product:last-child:nth-child(odd) .rack-editorial-photo {aspect-ratio:5/3}
+  .rack-editorial-product:last-child:nth-child(odd) .rack-editorial-photo img {width:auto;height:100%;max-height:190px;max-width:100%}
+  .rack-preview #lookbook .look-frame:nth-child(2) {margin-top:0}
+}

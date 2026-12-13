@@ -64,27 +64,28 @@ function paint() {
   frame = 0;
   const narrow = width < 650;
   const center = width * (narrow ? .50 : .55);
-  const hook = Math.max(20,height * .08);
-  const size = width * (narrow ? 1.12 : .68);
-  const slope = Math.tan(4 * Math.PI / 180);
+  const hook = Math.max(21,height * .083);
+  const size = width * (narrow ? 1.13 : .72);
+  const slope = Math.tan(2.5 * Math.PI / 180);
   rail.style.top = (hook + (center + width * .05) * slope - 3) + "px";
   items.forEach((item,index) => {
     const delta = index - position;
     const depth = Math.abs(delta);
-    const x = center + delta * pitch;
+    const offset = delta * .82 + Math.tanh(delta) * .30;
+    const x = center + offset * pitch;
     const inspecting = focused && index === active;
     const [hookX,hookTop,hem] = garmentGeometry[garments[index].id][inspecting && back ? 1 : 0];
     const y = hook - (x - center) * slope;
-    const projected = size * (inspecting ? 1.08 : 1) / (1 + depth * .23);
+    const projected = size * (inspecting ? 1.08 : 1) / (1 + depth * .27);
     const length = Math.min(projected, Math.max(0,(height - y - 13) * 512 / (hem - hookTop)));
     item.style.transformOrigin = `${hookX / 512 * 100}% ${hookTop / 512 * 100}%`;
     item.style.setProperty("--x", (x - length * hookX / 512) + "px");
     item.style.setProperty("--y", (y - length * hookTop / 512 - 1) + "px");
     item.style.setProperty("--size", length + "px");
-    item.style.setProperty("--angle", (Math.tanh(delta * 1.1) * -52) + "deg");
-    item.style.setProperty("--presence", focused && index !== active ? .66 : 1);
+    item.style.setProperty("--angle", (Math.tanh(delta * 1.1) * -33) + "deg");
+    item.style.setProperty("--presence", focused && index !== active ? .68 : 1);
     item.style.setProperty("--swing", (reduced.matches ? 0 : swing / (1 + depth * .5)) + "deg");
-    item.style.setProperty("--light", Math.max(.78, 1 - depth * .064));
+    item.style.setProperty("--light", Math.max(.83, 1 - depth * .052));
     item.style.setProperty("--order", 100 - Math.round(depth * 12));
   });
 }

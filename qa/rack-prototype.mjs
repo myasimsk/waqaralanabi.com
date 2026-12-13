@@ -159,6 +159,7 @@ try {
     const rest = () => page.waitForFunction(() => document.querySelector("#stage").dataset.motion === "rest");
     const transform = () => page.locator(".garment").first().evaluate(node => getComputedStyle(node).transform);
     const initial = await transform();
+    if (profile.name === "desktop") await capture("interaction-01-ready");
     if (profile.touch) await send("pointerdown",start);
     else { await page.mouse.move(start,y); await page.mouse.down(); }
     const drag = x => profile.touch ? send("pointermove",x) : page.mouse.move(x,y);
@@ -167,6 +168,7 @@ try {
     assert.equal(await piece(),"The Club Polo");
     await drag(start - pitch * .75);
     assert.equal(await piece(),"The Studio Shirt");
+    if (profile.name === "desktop") await capture("interaction-02-held");
     assert.match(await page.locator("#piece-description").innerText(),/button-through/);
     assert.equal(await page.locator("#colour-name").textContent(),"Sand");
     assert.equal(await page.locator("#piece-price").innerText(),"PKR 6,200");
@@ -179,6 +181,7 @@ try {
     else await page.mouse.up();
     await rest();
     assert.ok(await page.locator("#view").isVisible(),"Dragging opened inspection");
+    if (profile.name === "desktop") await capture("interaction-03-snapped");
     assert.match(await page.locator("#counter").innerText(),/03 \/ 06/);
     // A quick release projects the destination beyond the dragged distance.
     // Dispatch a short flick in one browser task. Driver round trips between
