@@ -315,7 +315,9 @@ new ResizeObserver(() => {
   height = railZone.clientHeight;
   if (width) suspend();
   pitch = Math.min(245, Math.max(70, width * .235));
-  queuePaint();
+  // ResizeObserver runs before paint. Commit the tube and hooks in that same frame.
+  cancelAnimationFrame(frame);
+  paint();
 }).observe(railZone);
 stage.dataset.motion = "rest";
 render();
