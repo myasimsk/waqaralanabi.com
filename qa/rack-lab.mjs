@@ -25,27 +25,40 @@ const base = "http://127.0.0.1:" + server.address().port;
 try {
   browser=await ({chromium,firefox,webkit})[engine].launch(engine==='chromium'?{executablePath:process.env.CHROMIUM_EXECUTABLE_PATH,args:['--no-sandbox','--disable-gpu']}:{});
   for(const room of ['orbit','gallery','private']){
-    const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,colorScheme:'light'});
+    // Keep mouse drag independent of touch emulation and compatibility mouse events.
+    const profile={viewport:{width:390,height:844},colorScheme:'light'};
+    const mouse=await browser.newPage(profile);
+    const page=await browser.newPage({...profile,hasTouch:true});
     const errors=[];
     page.on('pageerror',err=>errors.push(err.message));
     page.on('request',r=>{if(!r.url().startsWith(base+'/')||r.url().includes('/api/'))errors.push(r.url())});
+    mouse.on('pageerror',err=>errors.push(err.message));
+    await mouse.goto(base+'/lab/'+room+'/');
+    await mouse.waitForFunction(()=>performance.getEntriesByName('first-piece').length);
+    const initial=await mouse.textContent('h2');
+    await mouse.mouse.move(315,270);await mouse.mouse.down();
+    await mouse.mouse.move(180,270,{steps:9});
+    await mouse.waitForFunction(title=>document.querySelector('h2').textContent!==title,initial,{timeout:3000});
+    assert.equal(await mouse.textContent('h2'),room==='gallery'?'The After Hours Crew':'The Studio Shirt');
+    await mouse.mouse.move(55,270,{steps:6});
+    await mouse.waitForFunction(title=>document.querySelector('h2').textContent===title,room==='gallery'?'The Field Overshirt':'The After Hours Crew');
+    await mouse.waitForTimeout(160);await mouse.mouse.up();
+    await mouse.waitForFunction(()=>document.querySelector('canvas').getAttribute('aria-busy')==='false');
+    assert.equal(await mouse.textContent('#inspect'),'Inspect piece');
+    assert.equal(await mouse.textContent('h2'),room==='gallery'?'The Field Overshirt':'The After Hours Crew');
+    await mouse.close();
+    console.log(engine,room,'mouse passed');
     await page.goto(base+'/lab/'+room+'/');
     await page.waitForFunction(()=>performance.getEntriesByName('first-piece').length);
     await page.waitForFunction(()=>performance.getEntriesByType("resource").filter(e=>e.name.includes("-front.webp")).length===6);
     const title=()=>page.textContent('h2');
     const stage=page.locator("canvas");
-    const start=await title();
+
     if(room==="private"){
       await page.touchscreen.tap(289,174);await page.waitForFunction(()=>document.querySelector("h2").textContent==="The Pleat Trouser");
       await stage.press("Home");await page.waitForFunction(()=>document.querySelector("canvas").getAttribute("aria-busy")==="false");
     }
     const rest=()=>page.waitForFunction(()=>document.querySelector('canvas').getAttribute('aria-busy')==='false');
-    await page.mouse.move(315,270);await page.mouse.down();
-    await page.mouse.move(180,270,{steps:9});
-    assert.notEqual(await title(),start);
-    await page.mouse.move(55,270,{steps:6});await page.waitForTimeout(160);await page.mouse.up();
-    await rest();assert.equal(await page.textContent('#inspect'),'Inspect piece');
-    assert.equal(await title(),room==='gallery'?'The Field Overshirt':'The After Hours Crew');
     await stage.press('End');await rest();await stage.press('ArrowLeft');await rest();
     assert.equal(await title(),'The Pleat Trouser');
     await page.locator('#colours button').last().tap();await page.locator('#sizes button').nth(1).tap();
