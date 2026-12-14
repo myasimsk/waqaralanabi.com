@@ -305,3 +305,37 @@ Three alternating fresh local Chromium contexts per build at 390 × 844. Externa
 ### Owner acceptance
 
 On Safari, compare both themes with the toolbar expanded and collapsed. Drag slowly, stop and reverse, flick across several pieces, interrupt settling and scroll vertically starting on a garment. Tap a neighbour, change size and colour, inspect both faces, return and check the saved options. In portrait and landscape inspect the trouser hem and the scroll shortcut. Test text enlargement, pinch zoom and Reduce Motion. Confirm visual acceptance separately before any future work. Phase 3 has not started.
+
+## Phase 2.9 — three working installations
+
+Decision pending on a physical iPhone. Phase 3 is on hold. The [Phase 2.8 route](https://waqar-al-anabi-preview.pages.dev/rack/) remains at application 79630aa, checkpoint 9afbdd7. The lab application is [8d3e5c3](https://github.com/myasimsk/waqaralanabi.com/commit/8d3e5c33d34587ecfa820c34b46ad8f656df3993). All six pieces, prices and colour studies are fictional. No account, bag, inventory, catalogue or payment calls.
+
+### What changed
+
+In the 28-second recording, the selected item grew around its hook while adjacent items slid out towards the edges. Front views on one plane, the fixed lighting baked into each picture and the same expansion for each garment made selection read as scaling. The first reference kept a group in view as a piece came forward. The second guided native scrolling only. The 2.5 Atelier, Immersive and Unconventional boards informed warm surfaces, pool lighting and the contrast between a serif title and a bold Gallery heading. The experiment changes where the garments travel.
+
+| Live study | Browse and inspect | Trade-off |
+| --- | --- | --- |
+| [Orbit](https://waqar-al-anabi-preview.pages.dev/lab/orbit/) | Drag around a suspended ellipse, with the far row drawn behind the near rim. Inspect flattens the projected ring and opens space along the arc. | Recommended first for recognition and uninterrupted reversal. Depth ordering can hide rear garments. |
+| [Gallery](https://waqar-al-anabi-preview.pages.dev/lab/gallery/) | A sloping freestanding rail has ends. Sliding moves a gap through the row. Inspection parts the hangers around the chosen sample. | Closest to separating clothes by hand. Outer pieces extend offstage. More large images overlap. |
+| [Private Showroom](https://waqar-al-anabi-preview.pages.dev/lab/private/) | Tap the upper wardrobe or drag. A carrier lowers the piece into a lit arch. Inspection raises the carrier and fills the available height. | Strongest single-piece focus. The upper samples are smaller and transfers take more attention. |
+
+One canvas per page handles occlusion, lighting, hit testing and hook positions in the same coordinate space. The three spatial functions share image decoding, an inertial target, damped swing and accessible HTML controls. CSS or SVG layers could support the straight rail, but the rotating front rim and changing draw order are simpler to coordinate here. WebGL would still have flat textures without more views or meshes. No external runtime. Back photographs load on demand, backgrounds and shadows are cached and the frame loop stops when settled. The working surface is capped at 2× and 1500 physical pixels on its longer axis.
+
+### Measurements and acceptance
+
+| Room | Initial raw response bytes | First active draw, ms | Median callback gap during horizontal input, ms |
+| --- | ---: | ---: | ---: |
+| Orbit | 223,167 | 105 | 16.7 |
+| Gallery | 223,168 | 109 | 33.3 |
+| Private | 223,212 | 138 | 16.7 |
+
+Median of three alternating local Chromium runs at 390 × 844, 2×, GPU disabled. First draw is the canvas command with a loaded active photo, measured from navigation. Each run measured 42 animation callback intervals with synthetic horizontal wheel events. Gallery warrants device profiling. These are neither screen presentation times nor iPhone frame rates. Back samples add 13,692–23,514 bytes each. The alternate logo adds 19,808 bytes on the first theme change.
+
+Initial hosted lab HTML requests took 5.37–5.78 s to first byte here. Gallery initially returned the storefront fallback during rollout. Both clean and versioned URLs subsequently matched. Verified all three HTML files, lab JS and CSS, the shared sample module and baseline Rack HTML against local files. Chromium loaded the hosted responses via a Node fetch relay for this environment's network proxy. Next garment and back-view requests worked in all three rooms. Screenshots and recordings are local browser emulation.
+
+Front and back photos crossfade. No side view, simulated turntable or fabric physics. Recolouring is approximate and can tint hanger edges. Production needs calibrated views per colour, consistent hooks and clamps, physical garment measurements and real three-quarter shots for any future depth views. Canvas pieces have equivalent named navigation and inspection controls, with settled announcements and pressed colour and size states. The painted pieces themselves are not individual screen-reader elements.
+
+[First run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/49367907851) passed Chromium and Linux WebKit. Firefox reported the original name during a mouse drag in a touch-enabled context. Test revision b8f036b separates mouse and touch sessions and waits for each exact held selection before release. [Final focused run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/49368491283) passed Chromium, Firefox and Linux WebKit. Tested two held positions, release, keyboard bounds and wrap, inspection, back image requests, option persistence, upper wardrobe selection, reduced motion and control layout in both themes at 320, 375, 430, 844 landscape, 768 and 1440 px. Chromium additionally exercised horizontal and vertical touch input. The unrelated hosted customer workflow was skipped.
+
+On iPhone, try the same slow drag, quick flick, reversal and tap in each room. Inspect the trousers, switch faces and colours, choose a size and return. Scroll vertically from the garment, enlarge the page and rotate with Safari controls visible. Test both lighting modes, Reduce Motion and VoiceOver. Native gesture quality, assistive technology and visual approval remain open. Choose one direction before any further implementation.
