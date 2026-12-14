@@ -225,3 +225,41 @@ Four local headless Chromium 141 contexts at 390 × 844 with external fonts bloc
 ### Shoot handoff
 
 Use the supplied WA Photography brief. Approve the polo and full-length trouser pilots first. Per colour, provide front, back, left and right three-quarter, texture and on-body fit. Lock camera, neutral lighting and scale. Include clean background, colour target, physical drop, hanger reference and transparent square masters. Record face-specific hook x, top y and hem y with canvas dimensions. Normalise to 512 units for garmentGeometry. Supply 512, 768 and 1024 px WebP derivatives. Use actual per-colour imagery in place of filters once approved. Check both backgrounds before accepting any replacement.
+
+## Phase 2.7 — WA Signature · owner review pending
+
+[Live preview](https://waqar-al-anabi-preview.pages.dev/rack/) · [Application 0e95997](https://github.com/myasimsk/waqaralanabi.com/commit/0e959971173194c2abbbf1e37ebfcfcfa5bb689c) · baseline 364db1c (c51b8a6 application). Only the isolated Rack, its browser fixture and its comparison workflow changed. No product, branding or infrastructure changes.
+
+### From the 46-second iPhone recording to the working preview
+
+| Recording | Observation | Phase 2.7 response |
+| --- | --- | --- |
+| 0–8 s | The shirt and neighbours stayed close through inspection. Six shortcuts and condensed labels competed with garment choices. | Immersive direction. A deeper rail and return arc, cable fittings and common curve coordinates keep the hooked images attached. Garments angle and cast shadows according to distance. Inspection increases the active drop within hem clearance, draws neighbours away and reverses smoothly. Swing damps on release. Face labels distinguish browsing, front and back. |
+| First screen | Price and choices needed a clearer reading order. | Atelier direction. Retain warm stone and burgundy lighting, original logo and shared theme. Pair title and price, show the selected colour beside its label and use circular selected sizing. Reserve room for five navigation destinations, with story still reachable from the site. Short screens scroll naturally. |
+| 8–18 s | Repetitive blocks after the rail. | Unconventional direction. Full-width NOT MADE TO FOLLOW poster, offset menswear and womenswear portraits and a staggered lookbook. Preserve natural vertical browsing. |
+| 19–25 s | The regular shop has a different visual language when a category opens. | Expected route change. Keep the regular site intact pending approval. |
+| 26–37 s | Third sample wasted space. The small centred dialog offered little room for inspection. | Paired front and reverse in an odd final mobile row when multiple results exist. Single results keep one image. Refined type, colour dots and compact filter summary. Full-height mobile study and split desktop gallery, scrollable zoom, view number, accessible options and close with focus restoration. |
+| 38–46 s | Repeated cards and repeated policy destinations. | Burgundy PEOPLE NOT TRENDS spread leads to concise shopping assistance, newsletter link and grouped policy disclosures. |
+
+### Verification and costs
+
+[Run 49353497968](https://github.com/myasimsk/waqaralanabi.com/actions/runs/49353497968) passed all four jobs. Logs show 20 passes each in Chromium, Firefox and Linux WebKit plus the regular storefront visual fixture. Widths 320, 375, 390, 430, 667, 768, 844, 1024, 1440 and 1920 px in light and dark, including two short landscapes. Covers gesture direction, momentum, interruptions, options, keyboard, reduced motion, rail alignment, hem clearance, collection filtering and detail controls. Added assertions for five mobile destinations, odd-row reverse visibility, back-view status and zoom in/out. [CI screenshots](https://github.com/myasimsk/waqaralanabi.com/actions/runs/49353497968/artifacts/16789678310) compare both themes against 364db1c. The separate hosted customer acceptance workflow skipped. No commerce tests or hosted mutations.
+
+Hosted HTML, Rack CSS, preview shell, Rack and collection modules matched the tested files. Regular homepage matched baseline. HTTP 200 with noindex, nofollow. Live desktop Chrome changed Studio Shirt to Club Polo (1 of 6), entered inspection, showed Back view, returned to rack, opened details, pressed Zoom + and restored focus to View details on close. The touch walkthrough is a local Chromium recording.
+
+| Measurement | Phase 2.6 | Phase 2.7 |
+| --- | ---: | ---: |
+| Raw Rack HTML, styles, JS and active image set, excluding shared assets | 559,290 B | 571,226 B |
+| Local load event | 151 ms | 139 ms |
+| Active front image decoded from navigation start | 148 ms | 142 ms |
+| First garment render via Element Timing | 192 ms | 180 ms |
+| Pointer event to second animation callback | 16.7 ms | 16.6 ms |
+
+Three alternating fresh 390 × 844 Chromium contexts per build, medians, local server, external fonts blocked, software rendering. Small differences are within timing noise. The callback interval does not measure physical touch latency. No new media or dependencies. Hosted HTML TTFB from this environment was 18.325 s fresh, 0.148 s reused and 4.486 s on a separate versioned request. Connection preparation consumed 17.974 s and 4.371 s on the fresh samples. These measurements cannot isolate provider delay or establish field performance.
+
+### Acceptance and later rollout
+
+1. Check on physical Safari in both themes with toolbars open and collapsed, including rotation, thumb reach, hem clearance on the trousers, pinch zoom and text enlargement.
+2. Drag slowly, flick, interrupt, hold and scroll vertically from a garment. Inspect the back, change colour and size, return and check persistence. Zoom and pan a study and dismiss it. Check the campaign transition and final collection row.
+3. The 512 px sample images include photographed hanger shapes. Zoom enlarges existing pixels. Physical drape, side views, accurate per-colour appearance and close fabric detail require the shoot handoff above. No continuous 360-degree view is implied.
+4. After explicit acceptance and separate authorisation, extract shared type, colour, focus, icon and navigation rules. Apply to search and collection first, then product options and dedicated pages, then visual parity checks for bag, checkout and WA Circle. Preserve routes, stock validation and session boundaries. Recheck accessibility, customer journeys and both themes before switching any homepage. Phase 3 and catalogue integration remain unstarted.
