@@ -1,4 +1,4 @@
-import { openPiece } from "./collection.js?v=signature26";
+import { openPiece } from "./collection.js?v=wa27";
 import { garments } from "./demo-garments.js";
 
 const byId = id => document.getElementById(id);
@@ -64,43 +64,58 @@ const garmentGeometry = {
 
 // A single parabola drives the suspended tube, cable collars and hook contacts.
 let rise, crown;
+// Progress controls physical separation, including interrupted pulls.
+let pull = 0, lastFrame = 0;
 const railY = x => crown + rise * (2 * x / width - 1) ** 2;
 function suspend() {
-  crown = Math.max(48, height * .12);
-  rise = Math.min(65, width * .071);
+  crown = Math.max(48, height * .145);
+  rise = Math.min(height * .155, width * .118);
   byId("arc").setAttribute("d", `M0 ${crown+rise} Q${width/2} ${crown-rise} ${width} ${crown+rise}`);
+  const rim = crown + rise;
+  byId("return-arc").setAttribute("d", `M0 ${rim} Q${width/2} ${rim + rise*1.25} ${width} ${rim}`);
   rail.querySelector(".cables").innerHTML = [.105,.895].map(f => {
     const x = width*f, y = railY(x);
     return `<path d="M${x} 0V${y}" stroke="#57433b" stroke-width="3"/>
       <path d="M${x-.6} 0V${y}" stroke="#fff1d4" stroke-width="1"/>
-      <rect x="${x-4}" y="${y-15}" width="8" height="14" rx="2" fill="url(#alloy)"/>`;
+      <rect x="${x-4}" y="${y-15}" width="8" height="14" rx="2" fill="url(#alloy)"/>
+      <rect x="${x-6}" y="${y-8}" width="12" height="5" rx="2" fill="url(#alloy)"/>`;
   }).join("");
 }
 
 function paint() {
   frame = 0;
   if (!width || !height) return;
-  const room = Math.min(width * .91, height - crown - 13);
-  const pull = focused ? 1 : 0;
+  const now = performance.now();
+  const target = focused ? 1 : 0;
+  const dt = Math.min(48, now - lastFrame || 16);
+  lastFrame = now;
+  pull += (target - pull) * (1 - Math.exp(-dt / 95));
+  if (reduced.matches || Math.abs(target - pull) < .003) pull = target;
+  else queuePaint();
+  stage.style.setProperty("--pull", pull.toFixed(3));
+  const room = Math.min(width * .99, height - crown - 6);
   items.forEach((item,index) => {
     const delta = index - position;
     const depth = Math.abs(delta);
     const piece = garments[index];
-    const opening = Math.tanh(delta * 1.35);
-    const x = width/2 + room * (delta * .245 + opening * (.195 + pull * .235));
+    const opening = Math.tanh(delta * 1.45);
+    const x = width/2 + room * (delta * .205 + opening * .19) + opening * pull * width * .30;
     const y = railY(x) - 6;
     const [hookX,hookTop,hem] = garmentGeometry[piece.id][back && index === active ? 1 : 0];
-    const ratio = piece.id === "pleat" ? 1 : piece.id === "field" ? .86 : .91;
-    const drop = Math.min(height - y - 14, room * (ratio * .94 + pull * .12) /
-      (1 + depth * .225 + Math.abs(opening) * pull * .16));
+    const ratio = piece.id === "pleat" ? .94 : piece.id === "field" ? .79 : .845;
+    const retreat = Math.abs(opening);
+    const drop = Math.min(height - y - 12, room * (ratio + pull * .195) /
+      (1 + depth * .11 + retreat * (.11 + pull * .55)));
     const length = Math.max(1, drop * 512 / (hem - hookTop));
+    item.style.setProperty("--shade", (retreat * pull * .36).toFixed(3));
+    item.style.setProperty("--shadow-x", (opening * 8 + 4) + "px");
     item.style.transformOrigin = `${hookX / 512 * 100}% ${hookTop / 512 * 100}%`;
     item.style.setProperty("--x", (x - length * hookX / 512) + "px");
     item.style.setProperty("--y", (y - length * hookTop / 512) + "px");
     item.style.setProperty("--size", length + "px");
-    item.style.setProperty("--angle", (-44 * opening) + "deg");
+    item.style.setProperty("--angle", (-50 * opening) + "deg");
     item.style.setProperty("--swing", (reduced.matches ? 0 : swing / (1 + depth * .5)) + "deg");
-    item.style.setProperty("--light", Math.max(.71, 1 - depth * .135));
+    item.style.setProperty("--light", Math.max(.63, 1 - retreat * .12 - depth * .04 - pull * retreat * .18));
     item.style.setProperty("--order", 100 - Math.round(depth * 12));
   });
 }
@@ -139,6 +154,7 @@ function render() {
   byId("piece-description").textContent = piece.description;
   byId("piece-price").textContent = "PKR " + priceFormat.format(piece.price);
   stage.classList.toggle("inspecting", focused);
+  byId("face-label").textContent = focused ? (back ? "Back view" : "Front view") : "On the rail";
   byId("colour-name").textContent = colour.name;
   byId("details").hidden = view.hidden = focused;
   rotate.hidden = backToRack.hidden = !focused;
@@ -182,9 +198,8 @@ function onRest() {
 }
 
 function settle(to, instant = false) {
-  const releaseSwing = swing;
+  const releaseSwing = swing || Math.sign(to-position)*1.4;
   interrupt();
-  if (to !== position) stage.classList.remove("pull");
   const start = position;
   const target = clamp(Math.round(to));
   if (instant || reduced.matches || Math.abs(start - target) < .001) {
@@ -197,7 +212,7 @@ function settle(to, instant = false) {
   stage.dataset.motion = "settling";
   function tick(now) {
     const t = Math.min(1, (now - time) / duration);
-    swing = releaseSwing * (1 - t) ** 2;
+    swing = releaseSwing * Math.cos(t * 7) * (1 - t) ** 2;
     move(target + (start - target) * (1 - t) ** 3);
     if (t < 1) animation = requestAnimationFrame(tick);
     else onRest();
@@ -207,7 +222,6 @@ function settle(to, instant = false) {
 
 function inspect(index) {
   settle(index, true);
-  stage.classList.add("pull");
   focused = true;
   render();
   rotate.focus({preventScroll:true});
@@ -271,7 +285,6 @@ stage.addEventListener("pointermove", event => {
   }
   if (gesture.axis !== "x") return;
   stage.dataset.motion = "drag";
-  stage.classList.remove("pull");
   stage.classList.add("dragging");
   if (focused) { focused = back = false; render(); }
   const nextPosition = clamp(gesture.start - dx / pitch);
@@ -304,7 +317,6 @@ stage.addEventListener("wheel", event => {
   event.preventDefault();
   interrupt();
   if (focused) { focused = back = false; render(); }
-  stage.classList.remove("pull");
   stage.dataset.motion = "wheel";
   move(target);
   wheelTimer = setTimeout(() => settle(position), 125);

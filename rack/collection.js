@@ -13,6 +13,16 @@ const colour = byId("sample-colour");
 const sort = byId("sample-sort");
 const dialog = byId("sample-dialog");
 const image = byId("sample-photo");
+const zoom = byId("study-zoom");
+const study = dialog.querySelector(".study-image");
+function magnify(enabled) {
+  zoom.setAttribute("aria-pressed",String(enabled));
+  zoom.textContent = enabled ? "Zoom −" : "Zoom +";
+  study.classList.toggle("magnified",enabled);
+  study.scrollLeft = (study.scrollWidth-study.clientWidth)/2;
+  study.scrollTop = (study.scrollHeight-study.clientHeight)/2;
+}
+zoom.onclick = () => magnify(!study.classList.contains("magnified"));
 const flip = byId("sample-flip");
 const optionColour = byId("sample-detail-colour");
 const optionSize = byId("sample-detail-size");
@@ -31,6 +41,7 @@ function displayFace() {
   image.src = "./media/" + selected.id + (back ? "-back.webp" : "-front.webp");
   image.alt = option.name + " " + selected.name + (back ? ", back view" : ", front view");
   image.style.filter = option.filter || "none";
+  byId("study-view").textContent = back ? "02 / Back" : "01 / Front";
   flip.textContent = back ? "Show front" : "Show back";
 }
 
@@ -75,11 +86,14 @@ export function openPiece(piece, trigger, selection, update) {
   }
   displayFace();
   dialog.showModal();
+  magnify(false);
   dialog.scrollTop = 0;
+  dialog.querySelector("details").open = false;
   dialog.querySelector(".rack-dialog-close").focus();
 }
 
-function card(piece) {
+function card(piece,index,entries) {
+  const count = entries.length;
   const article = document.createElement("article");
   article.className = "rack-editorial-product";
   const trigger = document.createElement("button");
@@ -93,6 +107,13 @@ function card(piece) {
   photo.loading = "lazy";
   photo.decoding = "async";
   trigger.append(photo);
+  if (index === count-1 && count % 2 && count > 1) {
+    const reverse = photo.cloneNode();
+    reverse.src = "./media/" + piece.id + "-back.webp";
+    reverse.className = "reverse-study";
+    trigger.append(reverse);
+    trigger.setAttribute("aria-description","Front and back views");
+  }
   trigger.onclick = () => openPiece(piece, trigger);
   const metadata = document.createElement("div");
   metadata.className = "rack-editorial-meta";

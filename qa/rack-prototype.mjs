@@ -302,6 +302,10 @@ try {
       assert.match(await page.locator("#sample-results").innerText(),/No samples/);
       await page.locator("#sample-reset").click();
       assert.equal(await page.locator("#sample-grid article").count(),3);
+      if (profile.name === "phone") {
+        assert.equal(await page.locator(".mobile-app-nav .app-nav-item").count(),5);
+        assert.ok(await page.locator("#sample-grid .reverse-study").isVisible());
+      }
       await page.locator("#sample-sort").selectOption("high");
       assert.match(await page.locator("#sample-grid article").first().innerText(),/Pleat Trouser/);
       await page.locator("#sample-colour").selectOption("Cream");
@@ -315,6 +319,11 @@ try {
       assert.ok(await page.locator("#sample-dialog").evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1));
       await page.locator("#sample-flip").click();
       assert.match(await page.locator("#sample-photo").getAttribute("src"),/shirt-back/);
+      assert.match(await page.locator("#study-view").textContent(), /Back/);
+      await page.locator("#study-zoom").click();
+      assert.ok(await page.locator(".study-image").evaluate(el => el.scrollWidth > el.clientWidth));
+      await page.locator("#study-zoom").click();
+      assert.equal(await page.locator("#study-zoom").getAttribute("aria-pressed"),"false");
       if (screenshotDir && engine === "chromium") {
         await page.screenshot({path:`${screenshotDir}/product-${profile.name}-${colorScheme}.png`,animations:"disabled"});
       }
