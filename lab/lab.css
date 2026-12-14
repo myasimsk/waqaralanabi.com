@@ -1,0 +1,63 @@
+*{box-sizing:border-box}
+body{--paper:#faf5eb;--ink:#551325;--line:#66233336;--ambient:#e4d3ba;background:var(--paper);color:var(--ink);margin:0;font:15px Arial,sans-serif}
+body.dark{--paper:#180e13;--ink:#fff1dd;--ambient:#371821;--line:#ffe4cb42;color-scheme:dark}
+header,.line,.choices,.actions,.legend,#track,nav,#sizes,#colours{display:flex;align-items:center;justify-content:space-between}
+header,.line,#track,.legend span,nav{font:600 10px/1.3 Arial,sans-serif;text-transform:uppercase;letter-spacing:.16em}
+header{height:calc(56px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 4% 0;position:relative;border-bottom:1px solid var(--line)}
+header img{position:absolute;left:50%;transform:translateX(-50%);object-fit:contain;height:56px}
+button,a{color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{font:inherit;min-height:44px;min-width:44px;border:0;background:none;padding:0;display:grid;place-items:center}
+svg{width:22px;fill:none;stroke:currentColor;stroke-width:1.45}
+:focus-visible{outline:3px solid var(--ink);outline-offset:1px}
+section{position:relative;height:clamp(342px,calc(100vh - 323px),680px);height:clamp(342px,calc(100svh - 324px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),760px);overflow:hidden;background:var(--ambient)}
+canvas{width:100%;height:100%;touch-action:pan-y pinch-zoom;cursor:grab;display:block}
+canvas:active{cursor:grabbing}
+canvas:focus-visible{outline-offset:-5px}
+.legend,#track{position:absolute;inset:0 5% auto;height:54px;pointer-events:none}
+h1,h2,strong{font:normal 32px/1 Georgia,serif;letter-spacing:-.05em;margin:0}
+h1{font-size:clamp(23px,6vw,32px);font-style:italic}
+#track{inset:auto 4% 0;height:48px}
+#track button{pointer-events:auto}
+#track svg{width:30px}
+#mode{letter-spacing:.14em}
+article{padding:16px 5% 13px}
+#price{font-size:12px;letter-spacing:.04em}
+h2{font-size:clamp(29px,8.4vw,44px);margin:5px 0 4px}
+p{margin:0;font:14px/1.42 Arial,sans-serif}
+#copy{font-size:13px;min-height:2.84em;max-width:38ch}
+.choices{margin:1px 0 8px}
+#colours{margin-left:-7px}
+#colours button:before{content:'';width:24px;height:24px;background:var(--tone);border:1px solid #91817688;border-radius:50%}
+#colours [aria-pressed=true]:before{outline:1.5px solid var(--ink);outline-offset:3px}
+#colours span{font-size:12px}
+#sizes{margin-right:-6px}
+#sizes button{font-size:13px;position:relative;isolation:isolate}
+#sizes [aria-pressed=true]{color:var(--paper)}
+#sizes [aria-pressed=true]:before{position:absolute;content:'';background:var(--ink);width:34px;height:34px;z-index:-1;border-radius:100%}
+.actions{gap:12px}
+.actions button{font-size:14px;flex:1;min-height:46px}
+#inspect{background:var(--ink);color:var(--paper);border-radius:40px}
+#flip{border-bottom:1px solid var(--ink);display:flex;justify-content:space-between}
+#flip:after{content:'↶';font:24px Georgia}
+nav{justify-content:center;border-block:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav a{display:grid;place-items:center;width:min(32%,160px);height:48px;text-decoration:none}
+nav a[aria-current]{text-decoration:underline;text-underline-offset:6px}
+footer{padding:42px 6%;max-width:620px;margin:auto;text-align:center}
+footer p{margin:14px auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[data-room=gallery] h1{font:900 25px/1 Arial;letter-spacing:-.07em;text-transform:uppercase}
+[data-room=private] h1{font-style:normal}
+@media(max-width:370px){#colours span{position:absolute;clip-path:inset(50%)}header{font-size:9px}}
+@media(min-width:850px){
+main{display:grid;grid-template-columns:62% 38%;align-items:center}
+section{height:clamp(520px,calc(100svh - 106px),1050px)}
+article{width:100%;max-width:620px;padding:8% 10%;margin:auto}
+h2{font-size:clamp(46px,5vw,86px);margin:24px 0}
+#copy{font-size:17px}
+.choices{margin:30px 0;align-items:start;flex-direction:column;gap:12px}
+#sizes{margin-left:-10px}
+#colours span{font-size:15px;margin-left:10px}
+.legend,#track{height:72px}
+}
+@media(prefers-reduced-motion:no-preference){button:active{transform:scale(.96)}}
+button:disabled{opacity:.32;cursor:default}

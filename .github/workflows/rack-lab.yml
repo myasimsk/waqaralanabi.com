@@ -1,0 +1,36 @@
+name: WA Rack lab
+on:
+  push:
+    branches: [storefront-preview]
+    paths:
+      - lab/**
+      - qa/rack-lab.mjs
+      - .github/workflows/rack-lab.yml
+permissions:
+  contents: read
+jobs:
+  prototype:
+    name: Lab interaction (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix "$RUNNER_TEMP/wa-driver" --no-audit --no-fund playwright-core@1.56.1
+      - name: Verify lab interactions
+        env:
+          WA_BROWSER: ${{ matrix.browser }}
+        run: |
+          export WA_PLAYWRIGHT_MODULE="$RUNNER_TEMP/wa-driver/node_modules/playwright-core/index.mjs"
+          if [ "$WA_BROWSER" = chromium ]; then
+            export CHROMIUM_EXECUTABLE_PATH="$(command -v google-chrome)"
+          else
+            "$RUNNER_TEMP/wa-driver/node_modules/.bin/playwright-core" install --with-deps "$WA_BROWSER"
+          fi
+          node qa/rack-lab.mjs
