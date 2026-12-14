@@ -263,3 +263,45 @@ Three alternating fresh 390 × 844 Chromium contexts per build, medians, local s
 2. Drag slowly, flick, interrupt, hold and scroll vertically from a garment. Inspect the back, change colour and size, return and check persistence. Zoom and pan a study and dismiss it. Check the campaign transition and final collection row.
 3. The 512 px sample images include photographed hanger shapes. Zoom enlarges existing pixels. Physical drape, side views, accurate per-colour appearance and close fabric detail require the shoot handoff above. No continuous 360-degree view is implied.
 4. After explicit acceptance and separate authorisation, extract shared type, colour, focus, icon and navigation rules. Apply to search and collection first, then product options and dedicated pages, then visual parity checks for bag, checkout and WA Circle. Preserve routes, stock validation and session boundaries. Recheck accessibility, customer journeys and both themes before switching any homepage. Phase 3 and catalogue integration remain unstarted.
+
+## Phase 2.8 — a single suspended rail
+
+[Open the isolated experience](https://waqar-al-anabi-preview.pages.dev/rack/). Owner visual approval remains open. The baseline is 97fc790, application 0e95997. Only the Rack HTML, CSS, gesture code, test and comparison workflow changed. No catalogue, shared shell, customer, admin, backend, commercial or brand files changed.
+
+### Review and design decisions
+
+The 23-01-43 physical recording runs 27.77 seconds. In the first 18 seconds the polo has a large empty side, the curved tubes compete with the hooks, the crew and field shirt pass as a single group, and the trousers scarcely move forward. The later campaign through footer already carries the Signature identity. Leave it in place.
+
+The 00-34-24 reference suggests a close run of sleeves and a distinct pull into inspection. The 00-53-32 reference informs uninterrupted vertical scrolling only. Relative to 2.6 and 2.7, the Immersive board informed the darker pool of light and the space around an inspected piece. Atelier informed the single metal bar, warm recessed bay and italic title. The asymmetrical arrangement and high-contrast controls retain the Unconventional influence without changing the logo.
+
+- A shallow diagonal replaces both arcs. One equation drives the cable fittings and six pivots. Two-tone SVG hooks replace the fine wire down to a measured join on each photographic hanger. A wider wooden clamp remains on the trousers.
+- The six pieces now use fixed-size planes. A local gap opens near the hand as the selected index changes. Each garment responds to hook acceleration with its own damped swing. The long trouser has slower settling. A velocity-based cubic curve completes a release. The terminal geometry is committed before announcing rest.
+- Mobile navigation and count sit on the rail axis above the clothes. Choosing a neighbour brings it along the bar before inspection. The active hanger remains attached as the piece comes forward, neighbours part and light falls on the centre. The name, price, colour, ordered size and actions remain available. Front/back uses two images. Vertical scrolling, keyboard access, reduced motion and pinch zoom remain available.
+- CSS alone could style the room but would not compute independent inertia. SVG gives the rail and hooks scalable edges. DOM buttons preserve focus, keyboard handling and semantics. Canvas would require parallel hit testing and accessibility. Textured WebGL planes would still lack side and fabric information, with a larger graphics and maintenance cost. No extra framework or raster payload.
+- For replacement shoots, retain the Phase 2.6 camera and colour brief. Supply hook centre, top, wire-to-wood join and hem per silhouette and face in normalised coordinates. Replace demo filters with true colour images. The current 512 px samples cannot provide real folds under motion, side angles, high-resolution fibres or a faithful continuous rotation.
+
+### Validation
+
+The new tests require the inspected shirt to grow by more than 10%, neighbouring hooks to separate, six hook paths to exist, the original browsing scale to return within one pixel and the fully drawn trouser hem to remain inside the stage. The geometry test includes the scroll link. Earlier runs [49357601952](https://github.com/myasimsk/waqaralanabi.com/actions/runs/49357601952) and [49357739074](https://github.com/myasimsk/waqaralanabi.com/actions/runs/49357739074) exposed early rest reporting, a 66 px short-landscape layout change between Cream and Sand and a missed inspection after cancellation in Firefox. Colour and size now occupy stable columns. Drag suppression is scoped to the rail. The landscape scroll shortcut moved away from View details.
+
+[Application 79630aa](https://github.com/myasimsk/waqaralanabi.com/commit/79630aac29cdd91c1dcc3d927499d2bbbfe7df84) passed [all four jobs in 49358361299](https://github.com/myasimsk/waqaralanabi.com/actions/runs/49358361299). Job logs record 20 configurations per engine for Chromium, Firefox and Linux WebKit across 10 viewports and both themes. The regular storefront fixture passed separately. [Browser screenshots](https://github.com/myasimsk/waqaralanabi.com/actions/runs/49358361299/artifacts/16793736463). The separate hosted customer workflow skipped. No orders or customer sessions were needed.
+
+The public route returned HTTP 200 and noindex, nofollow. Rack HTML, CSS, interaction, shell, collection, 12 garment faces and studio backdrop matched local files byte for byte. The regular homepage also matched baseline. A fresh HTML request took 3.797 s to first byte including 3.612 s of connection preparation. A reused connection took 0.103 s. These are two network samples only.
+
+In separate local Chromium touch emulation a tap on the neighbouring Club Polo opened front inspection. The reverse remained selected across 390 × 744, 844 × 390, 667 × 375, 320 × 670, 375 × 667, 430 × 932, 768 × 1024 and 1024 × 768 with page scale one, no horizontal overflow and no heading, arrow or action collisions. Short landscape can require vertical scrolling. Browser fixtures do not establish physical Safari behaviour.
+
+### Measurement notes
+
+| Metric | 2.7 | 2.8 |
+| --- | ---: | ---: |
+| Raw HTML, Rack CSS, JS and used local media | 571,226 B | 580,886 B |
+| Local load event | 184 ms | 131 ms |
+| Active front decode since navigation | 193 ms | 133 ms |
+| First shirt render | 224 ms | 188 ms |
+| Pointer move to second animation callback | 16.6 ms | 16.8 ms |
+
+Three alternating fresh local Chromium contexts per build at 390 × 844. External fonts were blocked and software rendering was used. Load times varied considerably, including a 156–348 ms baseline render range. Callback timing is a scheduling proxy. No real-device speedup, frame-rate guarantee or field metric is inferred. The visual comparison and 22-second walkthrough use Chromium emulation. The recorded slow drag reaches the polo, the fast drag crosses several samples to the field overshirt, and an arrow advances to the trousers.
+
+### Owner acceptance
+
+On Safari, compare both themes with the toolbar expanded and collapsed. Drag slowly, stop and reverse, flick across several pieces, interrupt settling and scroll vertically starting on a garment. Tap a neighbour, change size and colour, inspect both faces, return and check the saved options. In portrait and landscape inspect the trouser hem and the scroll shortcut. Test text enlargement, pinch zoom and Reduce Motion. Confirm visual acceptance separately before any future work. Phase 3 has not started.
