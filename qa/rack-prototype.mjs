@@ -80,7 +80,7 @@ try {
         const zone = stage.querySelector(".rack-rail-zone").getBoundingClientRect();
         if (!(zone.right <= details.left + 1 || zone.bottom <= details.top + 1)) return ["Rail obscures product controls"];
         const bounds = stage.getBoundingClientRect();
-        const controls = [...stage.querySelectorAll("button:not(.garment):not([hidden])")].map(node => ({
+        const controls = [...stage.querySelectorAll("button:not(.garment):not([hidden]),a.rack-below")].map(node => ({
           label:node.getAttribute("aria-label") || node.textContent.trim() || node.id,
           rect:node.getBoundingClientRect(),
         }));
@@ -269,6 +269,7 @@ try {
     await page.keyboard.press("ArrowLeft");
     assert.equal(await piece(),"The Pleat Trouser");
     await page.locator("#view").click();
+    assert.ok(await page.locator("#rotate").isVisible(), "Inspect button must open the trouser after cancellation on " + profile.name);
     await waitForPull(1);
     await capture("trouser");
     await page.waitForFunction(() => {

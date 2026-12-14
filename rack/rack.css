@@ -742,7 +742,7 @@ html[data-theme=dark] .rack-preview :is(.site-header,.announcement) {background:
  #stage .rack-choices {padding-block:4px;margin:6px 0}
  #stage .edition {margin-bottom:5px}
  #stage .edition>* {font-size:10px}
- #stage .rack-actions :is(#view,#rotate) {padding-inline:10px}
+ #stage .rack-actions :is(#view,#rotate) {padding-inline:9px}
  #stage .rack-heading h1 {font-size:16px}
 }
 @media(max-width:355px){
@@ -860,7 +860,7 @@ html[data-theme=dark] #stage .rack-rail-zone {background-position:center,center,
 #stage .rack-nav {gap:2px}
 #stage .rack-nav button {border:0;background:none}
 #stage #counter {font:600 14px var(--edit-title)}
-#stage .rack-below {position:absolute;top:calc(100% + 12px);right:12%;display:none}
+#stage .rack-below {position:absolute;display:flex}
 #stage .rack-product h2 {font:500 clamp(40px,4.7vw,88px)/1.01 var(--edit-type);letter-spacing:-.058em}
 #stage .rack-details {padding-inline:3vw 4vw}
 #stage .rack-choices {border:none;padding-block:0}
@@ -893,7 +893,6 @@ html[data-theme=dark] #stage .rack-rail-zone {background-position:center,center,
 @media(max-height:540px) and (min-width:601px){
  #stage .rack-heading,#stage .rack-toolbar {margin-top:0}
  #stage #rail-help {display:none}
- #stage .rack-below {display:none}
  #stage .rack-product h2 {font-size:30px}
  #stage .rack-details {padding:10px}
 }
@@ -904,9 +903,8 @@ html[data-theme=dark] #stage .rack-rail-zone {background-position:center,center,
 #stage .rack-heading {justify-content:center;flex-direction:row}
 #stage .rack-toolbar {z-index:4}
 #stage .garment:focus-visible {outline:2px dashed var(--rack-accent);outline-offset:-8px;border-radius:18%}
-#stage .rack-below {display:flex}
 @media(max-width:900px) and (min-height:541px),(max-width:600px){
- #stage .rack-below {position:absolute;top:auto;bottom:10px;right:calc(50% - 20px);width:44px;justify-content:center;font-size:0;gap:0}
+ #stage .rack-below {position:absolute;top:auto;bottom:10px;right:calc(50% - 33px);width:44px;justify-content:center;font-size:0;gap:0}
  #stage .rack-below svg {height:17px;width:17px}
  #stage .rack-actions button {gap:6px}
  #stage .rack-actions :is(#view,#rotate) {padding-inline:14px}
@@ -918,9 +916,9 @@ html[data-theme=dark] #stage .rack-rail-zone {background-position:center,center,
  #stage .rack-choices fieldset:last-child legend {margin:0}
 }
 @media(max-width:365px){
- #stage .rack-below {right:calc(50% - 30px)}
+ #stage .rack-below {right:calc(50% - 35px)}
  #stage .rack-actions button {font-size:13px}
- #stage .rack-actions :is(#view,#rotate) {padding-inline:10px}
+ #stage .rack-actions :is(#view,#rotate) {padding-inline:9px}
  #stage .rack-product h2 {font-size:22px}
 }
 @media(max-width:600px){
@@ -934,4 +932,20 @@ html[data-theme=dark] #stage .rack-rail-zone {background-position:center,center,
  #stage .rack-product #piece-description {font-size:13px}
  #stage .rack-choices {margin:1px 0 3px}
  #stage .rack-below {bottom:5px}
+}
+@media(min-width:601px) and (max-height:540px) {
+ #stage .rack-below {inset:auto auto 2px max(6px,env(safe-area-inset-left));width:44px;justify-content:center;gap:0;font-size:0;background:var(--rack-floor);border-radius:50%}
+ #stage .rack-below svg {width:17px;height:17px}
+}
+@media(max-width:355px) {
+ #stage .rack-heading h1 {font-size:18px}
+ #stage .rack-toolbar {padding-right:5%}
+}
+/* Keep the rail height independent of the chosen colour name. */
+#stage .rack-choices {display:grid;grid-template-columns:minmax(88px,1fr) auto;column-gap:3px;align-items:end}
+#stage .rack-choices fieldset:first-child legend {max-width:100%;line-height:20px}
+@media(max-width:365px), (min-width:601px) and (max-width:750px) and (max-height:540px) {
+ #stage .rack-choices fieldset:first-child legend {font-size:0}
+ #stage .rack-choices #colour-name {font-size:15px}
+ #stage .rack-actions :is(#view,#rotate) {padding-inline:9px;gap:4px}
 }

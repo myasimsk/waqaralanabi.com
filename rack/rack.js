@@ -324,7 +324,7 @@ stage.addEventListener("keydown", event => {
 });
 
 stage.addEventListener("click", event => {
-  if (suppressClick && event.detail) {
+  if (suppressClick && event.detail && !event.target.closest(".rack-details,.rack-toolbar")) {
     event.preventDefault();
     event.stopImmediatePropagation();
   }
