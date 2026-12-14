@@ -1,4 +1,4 @@
-import { openPiece } from "./collection.js?v=wa27";
+import { openPiece } from "./collection.js?v=wa28";
 import { garments } from "./demo-garments.js";
 
 const byId = id => document.getElementById(id);
@@ -24,9 +24,9 @@ let wheelTimer;
 let pitch = 100;
 let width = 0;
 let height = 0;
-let swing = 0;
 const clamp = n => Math.min(garments.length - 1, Math.max(0, n));
 const reduced = matchMedia("(prefers-reduced-motion:reduce)");
+const joins = {polo:46, shirt:46, sweatshirt:46, field:56, pleat:40, tee:56};
 const items = garments.map(piece => {
   const button = document.createElement("button");
   button.className = "garment";
@@ -47,7 +47,14 @@ const items = garments.map(piece => {
     side.append(image);
     turn.append(side);
   }
-  button.append(turn);
+  // Replace only the fine wire above the photographed wooden hanger.
+  const join = joins[piece.id];
+  turn.style.setProperty("--join",join+"px");
+  const hook = document.createElementNS("http://www.w3.org/2000/svg","svg");
+  hook.setAttribute("class","hook");
+  hook.setAttribute("aria-hidden","true");
+  hook.innerHTML = '<path stroke="#36231a" stroke-width="3"/><path stroke="#ffedc5" stroke-width="1"/>';
+  button.append(turn,hook);
   byId("garments").append(button);
   return button;
 });
@@ -62,24 +69,47 @@ const garmentGeometry = {
   tee: [[251,8,479],[256,8,481]],
 };
 
-// A single parabola drives the suspended tube, cable collars and hook contacts.
-let rise, crown;
-// Progress controls physical separation, including interrupted pulls.
-let pull = 0, lastFrame = 0;
-const railY = x => crown + rise * (2 * x / width - 1) ** 2;
+// A shallow oblique rail. The same line locates its fittings and every pivot.
+// Keep a fixed image plane so dragging never resizes six layout boxes.
+const pendulums = items.map(item => ({
+  theta:0, velocity:0, x:null, speed:0, wire:item.querySelector(".hook"), geometry:null
+}));
+let crown, slope, pull = 0, lastFrame = 0;
+const railY = x => crown + (x - width/2) * slope;
 function suspend() {
-  crown = Math.max(48, height * .145);
-  rise = Math.min(height * .155, width * .118);
-  byId("arc").setAttribute("d", `M0 ${crown+rise} Q${width/2} ${crown-rise} ${width} ${crown+rise}`);
-  const rim = crown + rise;
-  byId("return-arc").setAttribute("d", `M0 ${rim} Q${width/2} ${rim + rise*1.25} ${width} ${rim}`);
-  rail.querySelector(".cables").innerHTML = [.105,.895].map(f => {
+  slope = Math.min(.115, height * .095 / width);
+  crown = Math.max(61, height * .163);
+  byId("arc").setAttribute("d", `M0 ${railY(0)} L${width} ${railY(width)}`);
+  rail.querySelector(".cables").innerHTML = [.055,.945].map(f => {
     const x = width*f, y = railY(x);
-    return `<path d="M${x} 0V${y}" stroke="#57433b" stroke-width="3"/>
-      <path d="M${x-.6} 0V${y}" stroke="#fff1d4" stroke-width="1"/>
-      <rect x="${x-4}" y="${y-15}" width="8" height="14" rx="2" fill="url(#alloy)"/>
-      <rect x="${x-6}" y="${y-8}" width="12" height="5" rx="2" fill="url(#alloy)"/>`;
+    return `<path d="M${x} 0V${y}" stroke="#5d4839" stroke-width="2.5"/>
+      <path d="M${x-.55} 0V${y}" stroke="#fff4da" stroke-width=".85"/>
+      <rect x="${x-3.5}" y="${y-12}" width="7" height="12" rx="1" fill="url(#alloy)"/>
+      <rect x="${x-5}" y="${y-6}" width="10" height="3" fill="#927553"/>`;
   }).join("");
+  for (const p of pendulums) p.x = null;
+}
+
+// A hanger responds to acceleration at the hook, not the drag distance.
+// Heavier long pieces settle more slowly. Stop requesting frames at rest.
+function sway(p,x,dt,weight) {
+  if (reduced.matches || p.x === null || Math.abs(x-p.x)>width*.32) {
+    Object.assign(p,{x,theta:0,speed:0,velocity:0});
+    return 0;
+  }
+  const speed = (x-p.x)/dt;
+  p.velocity += (speed-p.speed)*.028;
+  p.x = x;
+  p.speed = speed;
+  const steps = Math.ceil(dt/.009), h = dt/steps;
+  for (let i=0;i<steps;i++) {
+    p.velocity -= (p.theta * 215 / weight + p.velocity * 14)*h;
+    p.theta += p.velocity*h;
+  }
+  if (Math.abs(p.theta)+Math.abs(p.velocity)*.04 < .012 && !speed) {
+    p.theta = p.velocity = 0;
+  } else queuePaint();
+  return 3.6*Math.tanh(p.theta/3.6);
 }
 
 function paint() {
@@ -87,39 +117,55 @@ function paint() {
   if (!width || !height) return;
   const now = performance.now();
   const target = focused ? 1 : 0;
-  const dt = Math.min(48, now - lastFrame || 16);
+  const dt = Math.max(.005, Math.min(.04, (now-lastFrame)/1000));
   lastFrame = now;
-  pull += (target - pull) * (1 - Math.exp(-dt / 95));
-  if (reduced.matches || Math.abs(target - pull) < .003) pull = target;
+  pull += (target - pull) * (1 - Math.exp(-dt * 10));
+  if (reduced.matches || Math.abs(target-pull)<.004) pull = target;
   else queuePaint();
-  stage.style.setProperty("--pull", pull.toFixed(3));
-  const room = Math.min(width * .99, height - crown - 6);
+  const reach = pull*pull*(3-2*pull);
+  stage.style.setProperty("--pull", reach.toFixed(4));
+  const room = Math.min(width, height-crown);
+  // A small wave of free space passes between two adjacent hooks as
+  // their visual order changes. Keep the resting group compact.
+  const hand = Math.sin(Math.PI*position)**2;
   items.forEach((item,index) => {
-    const delta = index - position;
+    const delta = index-position;
     const depth = Math.abs(delta);
     const piece = garments[index];
-    const opening = Math.tanh(delta * 1.45);
-    const x = width/2 + room * (delta * .205 + opening * .19) + opening * pull * width * .30;
-    const y = railY(x) - 6;
-    const [hookX,hookTop,hem] = garmentGeometry[piece.id][back && index === active ? 1 : 0];
-    const ratio = piece.id === "pleat" ? .94 : piece.id === "field" ? .79 : .845;
-    const retreat = Math.abs(opening);
-    const drop = Math.min(height - y - 12, room * (ratio + pull * .195) /
-      (1 + depth * .11 + retreat * (.11 + pull * .55)));
-    const length = Math.max(1, drop * 512 / (hem - hookTop));
-    item.style.setProperty("--shade", (retreat * pull * .36).toFixed(3));
-    item.style.setProperty("--shadow-x", (opening * 8 + 4) + "px");
-    item.style.transformOrigin = `${hookX / 512 * 100}% ${hookTop / 512 * 100}%`;
-    item.style.setProperty("--x", (x - length * hookX / 512) + "px");
-    item.style.setProperty("--y", (y - length * hookTop / 512) + "px");
-    item.style.setProperty("--size", length + "px");
-    item.style.setProperty("--angle", (-50 * opening) + "deg");
-    item.style.setProperty("--swing", (reduced.matches ? 0 : swing / (1 + depth * .5)) + "deg");
-    item.style.setProperty("--light", Math.max(.63, 1 - retreat * .12 - depth * .04 - pull * retreat * .18));
-    item.style.setProperty("--order", 100 - Math.round(depth * 12));
+    const [hx,hy,hem] = garmentGeometry[piece.id][back && index === active ? 1 : 0];
+    const fan = Math.tanh(delta*1.28);
+    const distance = 1 - Math.exp(-depth*depth*1.85);
+    // Pack the far sleeves. Open a single gap at the hand, then widen for inspection.
+    const x = width/2 + room*(delta*.132 + fan*(.195+.05*hand*Math.exp(-depth*depth))) + fan*reach*width*.35;
+    const y = railY(x)-6;
+    const trouser = piece.id === "pleat";
+    const length = trouser ? .87 : piece.id === "field" ? .76 : .818;
+    const near = Math.min(height-crown-10,width*(trouser ? 1.28 : 1.03));
+    const drop = Math.min(height-y-10,(room*length+(near-room*length)*reach) /
+       (1+distance*(.06+reach*.46)+depth*.045+delta*.024));
+    const scale = Math.max(.01,drop/(hem-hy));
+    const join = joins[piece.id];
+    const p = pendulums[index];
+    const angle = sway(p,x,dt,trouser ? 1.42 : 1+index*.045);
+    item.style.transform = `translate3d(${x-hx}px,${y-hy}px,0) rotate(${angle}deg) scale(${scale})`;
+    // Residual swing needs only a compositor transform.
+    const geometry = [delta,scale,reach,hx,hy].join("/");
+    if (p.geometry === geometry) return;
+    p.geometry = geometry;
+    const wire = p.wire;
+    const r = 6/scale;
+    const top = hy+6/scale;
+    const end = Math.max(join+4,top+r);
+    const d = `M${hx-r} ${top} a${r} ${r} 0 0 1 ${2*r} 0 C${hx+r} ${top+r} ${hx} ${top+r*.6} ${hx} ${end}`;
+    for (const path of wire.children) path.setAttribute("d",d);
+    const pivot = `${hx}px ${hy}px`;
+    item.style.transformOrigin = pivot;
+    item.style.setProperty("--angle",(-fan*49)+"deg");
+    item.style.setProperty("--shadow-x",(4+fan*10)+"px");
+    item.style.setProperty("--light",Math.max(.49,1-distance*(.14+reach*.24)-depth*.025));
+    item.style.setProperty("--order",600-Math.round(depth*100));
   });
 }
-
 function queuePaint() {
   if (!frame) frame = requestAnimationFrame(paint);
 }
@@ -154,6 +200,7 @@ function render() {
   byId("piece-description").textContent = piece.description;
   byId("piece-price").textContent = "PKR " + priceFormat.format(piece.price);
   stage.classList.toggle("inspecting", focused);
+  stage.classList.toggle("long-title", piece.name.length > 16);
   byId("face-label").textContent = focused ? (back ? "Back view" : "Front view") : "On the rail";
   byId("colour-name").textContent = colour.name;
   byId("details").hidden = view.hidden = focused;
@@ -183,22 +230,28 @@ function move(to) {
   queuePaint();
 }
 
+let pendingInspection = null;
 function interrupt() {
+  pendingInspection = null;
   cancelAnimationFrame(animation);
   clearTimeout(wheelTimer);
-  swing = 0;
 }
 
 function onRest() {
   stage.dataset.motion = "rest";
+  if (pendingInspection === active) {
+    pendingInspection = null;
+    focused = true;
+    render();
+    rotate.focus({preventScroll:true});
+  }
   const name = garments[active].name;
   const status = byId("rack-status");
   const announcement = `${name}, garment ${active + 1} of ${garments.length}`;
   if (status.textContent !== announcement) status.textContent = announcement;
 }
 
-function settle(to, instant = false) {
-  const releaseSwing = swing || Math.sign(to-position)*1.4;
+function settle(to, instant = false, speed = 0) {
   interrupt();
   const start = position;
   const target = clamp(Math.round(to));
@@ -208,12 +261,12 @@ function settle(to, instant = false) {
     return;
   }
   const time = performance.now();
-  const duration = Math.min(560, 220 + Math.abs(target - start) * 110);
+  const duration = Math.min(620, 265 + Math.abs(target-start)*113);
+  const tangent = Math.min(2.8,Math.max(0, speed * duration / (target-start)));
   stage.dataset.motion = "settling";
   function tick(now) {
-    const t = Math.min(1, (now - time) / duration);
-    swing = releaseSwing * Math.cos(t * 7) * (1 - t) ** 2;
-    move(target + (start - target) * (1 - t) ** 3);
+    const t = Math.max(0,Math.min(1, (now - time) / duration));
+    move(start + (target-start)*(t*t*(3-2*t) + tangent*t*(1-t)**2));
     if (t < 1) animation = requestAnimationFrame(tick);
     else onRest();
   }
@@ -221,6 +274,11 @@ function settle(to, instant = false) {
 }
 
 function inspect(index) {
+  if (index !== active && Math.abs(position-index) > .001 && !reduced.matches) {
+    settle(index);
+    pendingInspection = index;
+    return;
+  }
   settle(index, true);
   focused = true;
   render();
@@ -243,6 +301,11 @@ backToRack.onclick = () => {
 };
 
 stage.addEventListener("keydown", event => {
+  if (event.key === "Escape" && pendingInspection !== null) {
+    settle(active);
+    items[active].focus({preventScroll:true});
+    return;
+  }
   if (event.key === "Escape" && focused) {
     event.preventDefault();
     event.stopPropagation();
@@ -292,7 +355,6 @@ stage.addEventListener("pointermove", event => {
   const speed = (nextPosition - position) / elapsed;
   gesture.speed = gesture.speed * .25 + speed * .75;
   gesture.time = event.timeStamp;
-  swing = Math.max(-2, Math.min(2, gesture.speed * 90));
   move(nextPosition);
 });
 
@@ -303,7 +365,7 @@ function endGesture(event) {
   if (event.type !== "pointerup") suppressClick = true;
   gesture = null;
   stage.classList.remove("dragging");
-  settle(position + (reduced.matches ? 0 : Math.max(-2, Math.min(2, speed * 145))));
+  settle(position + (reduced.matches ? 0 : Math.max(-2, Math.min(2, speed * 145))), false, speed);
 }
 for (const type of ["pointerup","pointercancel","lostpointercapture"]) stage.addEventListener(type,endGesture);
 window.addEventListener("blur", endGesture);
@@ -333,3 +395,4 @@ new ResizeObserver(() => {
 }).observe(railZone);
 stage.dataset.motion = "rest";
 render();
+

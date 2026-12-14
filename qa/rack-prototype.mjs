@@ -148,7 +148,20 @@ try {
     await page.waitForFunction(() => document.querySelector("#stage").dataset.motion === "rest");
     assert.equal(await piece(), "The Studio Shirt");
     const hero = page.getByRole("button", {name:"The Studio Shirt",exact:true});
+    const separation = () => page.evaluate(() => {
+      const active = document.querySelector(".garment[aria-current=true]");
+      const centre = el => { const b = el.getBoundingClientRect(); return b.x+b.width/2; };
+      const m = new DOMMatrix(getComputedStyle(active).transform);
+      return [512*Math.hypot(m.a,m.b),centre(active.nextElementSibling)-centre(active)];
+    });
+    const waitForPull = target => page.waitForFunction(value =>
+      Number(document.querySelector("#stage").style.getPropertyValue("--pull")) === value,target);
+    const resting = await separation();
     await hero.click();
+    await waitForPull(1);
+    const drawn = await separation();
+    assert.ok(drawn[0] > resting[0]*1.1 && drawn[1] > resting[1],"Inspection brings the shirt forward and parts adjacent hangers");
+    assert.equal(await page.locator(".garment .hook path:first-child[d]").count(),6);
     await page.getByRole("button", {name:"Show back"}).click();
     assert.match(await hero.getAttribute("class"), /\bback\b/);
     await page.getByRole("button", {name:"Show front"}).click();
@@ -164,6 +177,8 @@ try {
     await page.keyboard.press("Escape");
     assert.equal(await page.getByRole("button", {name:"Return to rack"}).count(), 0);
     assert.equal(await hero.evaluate(node => node === document.activeElement), true);
+    await waitForPull(0);
+    assert.ok(Math.abs((await separation())[0]-resting[0])<1,"Return restores browsing scale");
     await page.keyboard.press("Home");
     assert.equal(await piece(), "The Club Polo");
     const zone = page.locator(".rack-rail-zone");
@@ -253,6 +268,8 @@ try {
     await page.keyboard.press("ArrowLeft");
     assert.equal(await piece(),"The Pleat Trouser");
     await page.locator("#view").click();
+    await waitForPull(1);
+    await capture("trouser");
     await page.waitForFunction(() => {
       const zone = document.querySelector(".rack-rail-zone").getBoundingClientRect();
       const piece = document.querySelector(".garment[aria-current=true]").getBoundingClientRect();
