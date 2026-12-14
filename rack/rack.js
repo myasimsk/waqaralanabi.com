@@ -238,6 +238,9 @@ function interrupt() {
 }
 
 function onRest() {
+  // Publish the terminal position only once its pivot and scale are committed.
+  cancelAnimationFrame(frame);
+  paint();
   stage.dataset.motion = "rest";
   if (pendingInspection === active) {
     pendingInspection = null;

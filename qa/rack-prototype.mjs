@@ -156,6 +156,7 @@ try {
     });
     const waitForPull = target => page.waitForFunction(value =>
       Number(document.querySelector("#stage").style.getPropertyValue("--pull")) === value,target);
+    await waitForPull(0);
     const resting = await separation();
     await hero.click();
     await waitForPull(1);
