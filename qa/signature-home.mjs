@@ -68,11 +68,23 @@ try{
   assert(await el('#sizes [value=S]').isDisabled());
   await click('#sizes [value=XL]');
   assert.equal(await el('#price').innerText(),'PKR 6,600');
+  await stage.scrollIntoViewIfNeeded();
   const box=await stage.boundingBox(),y=box.y+box.height/2;
+  await stage.evaluate(node=>{
+    for(const type of ['pointerdown','pointermove','pointercancel','lostpointercapture']){
+      node.addEventListener(type,e=>console.debug(type,e.clientX,e.clientY,e.pointerType));
+    }
+  });
+  page.on('console',m=>{if(m.type()==='debug')console.log(m.text())});
   await page.mouse.move(300,y);await page.mouse.down();
   await page.mouse.move(140,y,{steps:10});
+  // Firefox can coalesce pointer moves until the next frame. Both headings
+  // must appear during one captured drag, before release or any snap.
+  await el('h2').filter({hasText:'Relaxed Pleated Trousers'}).waitFor({timeout:1200});
   assert.match(await el('h2').innerText(),/Trousers/i);
-  await page.mouse.move(299,y,{steps:9});await wait(140);await page.mouse.up();
+  await page.mouse.move(299,y,{steps:9});
+  await el('h2').filter({hasText:'Signature Polo Shirt'}).waitFor({timeout:1200});
+  await wait(140);await page.mouse.up();
   assert.equal(await attr('#sizes [value=XL]'),'true');
   assert.equal(await attr('#swatches [value=White]'),'true');
   assert.equal(await attr('#inspect'),'false');

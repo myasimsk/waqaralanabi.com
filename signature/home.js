@@ -77,6 +77,7 @@ function populate(i){
  if(hex)s.tone=[1,3,5].map(start=>parseInt(hex.slice(start,start+2),16)/255);
  for(let j=i;j<nodes.length;j+=2){
   const box=nodes[j],src=s.media.front.src;
+  box.style.setProperty('--dye',s.media.filter==='none'?'brightness(1)':s.media.filter);
   if(box.firstChild?.getAttribute('src')===src&&box.dataset.reverse===s.media.back.src)continue;
   box.dataset.reverse=s.media.back.src;
   const img=new Image();img.alt='';img.fetchPriority=i===0?'high':'auto';img.decoding='async';img.onload=request;
@@ -234,8 +235,7 @@ function drawPhotos(){
     box.style.transformOrigin=hx+'px '+hy+'px';
     box.style.transform='translate3d('+(x-hx)+'px,'+(y-hy-2)+'px,0) rotate('+swing+'rad) scale('+scale+')';
     box.style.zIndex=order;box.style.opacity=render&&dist<.51?0:clamp((2.92-dist)*2.3);
-    const filter=options[i].media.filter;
-    box.style.filter='brightness('+light+') '+(filter==='none'?'':filter);
+    box.style.filter='brightness('+light+')';
     if(box.children[1]){
       const show=reverse&&box.children[1].naturalWidth;
       box.firstChild.style.opacity=show?0:1;box.lastChild.style.opacity=show?1:0;
