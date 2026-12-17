@@ -354,3 +354,52 @@ html:not([data-theme="dark"]) .newsletter input[type="email"] {
 }
 html:not([data-theme="dark"]) .newsletter input[type="email"]::placeholder { color: #69564e; opacity: 1; }
 .newsletter input[type="email"]:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+
+/* Shared dark storefront cards. Keep image frames inside the existing bounds. */
+html[data-theme="dark"] {
+  --wa-card-edge: rgb(211 181 131 / 55%);
+  --wa-card-accent: rgb(225 198 151 / 90%);
+}
+
+@media (hover: hover) {
+  html[data-theme="dark"] :is(
+    .product-card, .rack-editorial-product, .storefront-categories .category-tile,
+    .storefront-lookbook .look-frame, .wa-account-order, .wa-address-card,
+    .wa-account-loyalty-grid > div, label.wa-payment-option
+  ):hover {
+    --wa-card-edge: var(--wa-card-accent);
+  }
+}
+
+html[data-theme="dark"] :is(
+  .product-card:focus-within, .rack-editorial-product:focus-within,
+  .wa-payment-option:has(input:checked), .wa-address-card:has(.wa-address-default)
+) {
+  --wa-card-edge: var(--wa-card-accent);
+}
+
+/* Reuse the non-interactive overlay above the photo. */
+html[data-theme="dark"] .product-card .product-image-wrap::after {
+  border-color: var(--wa-card-edge);
+  border-radius: inherit;
+  opacity: 1;
+}
+
+html[data-theme="dark"] :is(
+  .rack-editorial-photo, .rack-preview .category-tile, .storefront-lookbook .look-frame,
+  .wa-account-loyalty, .wa-order-summary
+):not(:focus-visible) {
+  outline: 1px solid var(--wa-card-edge);
+  outline-offset: -1px;
+}
+
+html[data-theme="dark"] .storefront-categories .category-tile {
+  border-color: var(--wa-card-edge) !important; /* existing dark border in style.css */
+}
+
+html[data-theme="dark"] :is(
+  .wa-account-order, .wa-address-card, .wa-account-empty,
+  .wa-account-loyalty-grid > div, .wa-payment-option, .wa-test-order-card
+) {
+  border-color: var(--wa-card-edge);
+}

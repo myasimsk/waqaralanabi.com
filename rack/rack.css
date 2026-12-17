@@ -614,7 +614,7 @@ html[data-theme=dark] #stage {
 .rack-preview .site-header #themeToggle,.rack-preview .site-header #countrySwitch {border:0!important;box-shadow:none!important}
 .rack-preview .site-header #themeToggle,.rack-preview .site-header #bagOpen {min-width:44px;min-height:44px}
 .rack-preview .announcement {letter-spacing:.07em;background:#f7ecdc!important;color:#531027!important}
-html[data-theme=dark] .rack-preview :is(.site-header,.announcement) {background:#180e14!important;color:#fff1df!important}
+html[data-theme=dark] .rack-preview .announcement {background:#180e14!important;color:#fff1df!important}
 #stage .rack-options .swatch {border:none!important;box-shadow:none!important}
 #stage .rack-actions {justify-content:space-between}
 #stage .rack-demo {letter-spacing:.1em;font-size:.66rem}
