@@ -48,6 +48,10 @@ try{
     await page.route('**/*',route=>{
       const url=new URL(route.request().url()),p=url.pathname;
       if(url.origin!==base)return route.abort();
+      if(p==='/signature/home.css'&&path.endsWith('#shop')){
+        // Let the browser navigate to the fragment before the Rack is styled.
+        return new Promise(resolve=>setTimeout(resolve,350)).then(()=>route.continue());
+      }
       if(p.endsWith('mesh.js'))mesh++;
       if(!p.startsWith('/api/'))return route.continue();
       if(p.includes('/wishlist/')&&route.request().method()==='POST')saved=p;
@@ -57,6 +61,16 @@ try{
     if(path==='/?store=pk')await page.locator('wa-rack #sizes button').first().waitFor();
     return page;
   }
+  const collection=await visit(390,844,'dark','/?store=pk&category=Men#shop');
+  await collection.locator('wa-rack #sizes button').first().waitFor();
+  await collection.locator('.product-title a').first().waitFor();
+  await collection.waitForFunction(()=>{
+    const top=document.querySelector('#collectionTitle').getBoundingClientRect().top;
+    return top>=document.querySelector('.site-header').getBoundingClientRect().bottom&&top<innerHeight/2;
+  });
+  assert.equal(await collection.locator('#filters [data-filter=Men]').getAttribute('aria-pressed'),'true');
+  await collection.close();
+  console.log(engine,'Delayed Rack styles keep the collection heading in view');
   const page=await visit(390,844);
   const rack=page.locator('wa-rack'),el=s=>rack.locator(s);
   const stage=el('#stage'),wait=ms=>page.waitForTimeout(ms);

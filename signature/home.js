@@ -46,6 +46,14 @@ if(!hero)throw Error('No campaign on this page');
 host.style.display='block';
 host.style.minHeight='calc(100svh - 160px)';
 host.style.visibility='hidden';
+// Reserve one hero slot on collection links. Firefox can otherwise anchor #shop
+// below both the loading Rack and the campaign, then miss the collection entirely.
+const collectionLink=location.hash==='#shop';
+if(collectionLink){
+ host.style.height=host.style.minHeight;
+ host.style.overflow='hidden';
+ hero.style.display='none';
+}
 hero.before(host);
 try{
  await Promise.all(['room','home'].map(name=>new Promise((resolve,reject)=>{
@@ -53,7 +61,7 @@ try{
   link.rel='stylesheet';link.href='/signature/'+name+'.css';
   link.onload=resolve;link.onerror=reject;root.append(link);
  })));
-}catch(error){host.remove();throw error}
+}catch(error){host.remove();if(collectionLink)hero.style.removeProperty('display');throw error}
 const theme=()=>$('.room').classList.toggle('dark',document.documentElement.dataset.theme==='dark');
 theme();new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 const stage=$('#stage'),canvas=$('canvas'),photos=$('#photos');
@@ -371,6 +379,7 @@ stage.onkeydown=e=>{
 root.addEventListener('keydown',e=>{if(e.key==='Escape'&&detail)inspect()});
 populate(1);choose();
 document.querySelector('.wa-lookbook').before(hero);
+if(collectionLink)hero.style.removeProperty('display');
 host.removeAttribute('style');host.style.display='block';
 resize();new ResizeObserver(resize).observe(stage);
 new IntersectionObserver(([entry])=>{
