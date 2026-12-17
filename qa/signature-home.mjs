@@ -35,7 +35,7 @@ try{
   let saved='',mesh=0;
   const errors=[];
   async function visit(width,height,theme='light',path='/?store=pk',fallback=false){
-    const page=await browser.newPage({viewport:{width,height},hasTouch:width<=820,colorScheme:theme});
+    const page=await browser.newPage({viewport:{width,height},hasTouch:fallback,colorScheme:theme});
     page.setDefaultTimeout(5000);
     page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(({theme,fallback})=>{
@@ -70,15 +70,11 @@ try{
   assert.equal(await el('#price').innerText(),'PKR 6,600');
   await stage.scrollIntoViewIfNeeded();
   const box=await stage.boundingBox(),y=box.y+box.height/2;
-  await stage.evaluate(node=>{
-    for(const type of ['pointerdown','pointermove','pointercancel','lostpointercapture']){
-      node.addEventListener(type,e=>console.debug(type,e.clientX,e.clientY,e.pointerType));
-    }
-  });
-  page.on('console',m=>{if(m.type()==='debug')console.log(m.text())});
+  const hit=await stage.evaluate((node,y)=>[300,140].map(x=>node.contains(node.getRootNode().elementFromPoint(x,y))),y);
+  assert.deepEqual(hit,[true,true],JSON.stringify({box,hit}));
   await page.mouse.move(300,y);await page.mouse.down();
   await page.mouse.move(140,y,{steps:10});
-  // Firefox can coalesce pointer moves until the next frame. Both headings
+  // Both headings
   // must appear during one captured drag, before release or any snap.
   await el('h2').filter({hasText:'Relaxed Pleated Trousers'}).waitFor({timeout:1200});
   assert.match(await el('h2').innerText(),/Trousers/i);
@@ -120,6 +116,20 @@ try{
   assert.equal(await rack.count(),0);
   await page.close();
   const phone=await visit(375,760,'dark','/?store=pk',true);
+  const touchStage=phone.locator('wa-rack #stage');
+  await touchStage.tap({position:{x:186,y:145}});
+  assert.equal(await phone.locator('wa-rack #inspect').getAttribute('aria-pressed'),'true');
+  await phone.locator('wa-rack #inspect').tap();
+  if(engine==='chromium'){
+    const cdp=await phone.context().newCDPSession(phone);
+    const touch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x===undefined?[]:[{x,y}]});
+    await touch('touchStart',300,278);await touch('touchMove',135,280);await touch('touchEnd');
+    await phone.locator('wa-rack h2').filter({hasText:'Trousers'}).waitFor();
+    await touch('touchStart',151,335);await touch('touchMove',149,160);await touch('touchEnd');
+    await phone.waitForFunction(()=>scrollY>10);
+    assert.equal(await phone.locator('wa-rack #inspect').getAttribute('aria-pressed'),'false');
+    await phone.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
+  }
   await phone.emulateMedia({reducedMotion:'reduce'});
   await phone.locator('wa-rack #model').click();
   await phone.locator('wa-rack #model:disabled').waitFor();
