@@ -16,7 +16,7 @@ const product = {
   variants: [{ id: "variant-one", colour: "Burgundy", size: "M", available: true, price_minor: "625049" }],
 };
 const walletTest = process.env.WA_TEST_STORE_CREDIT === "1";
-const response = { previewClaimAccepted:true, order: { orderNumber:"WAT-QA-123", subtotalMinor:625049,
+const response = { previewClaimAccepted:true, order: { orderNumber:"WAT-20261217-ABC12DEF34", subtotalMinor:625049,
   totalMinor:walletTest?615049:625049, storeCreditMinor:walletTest?10000:0 } };
 const mime = { html: "text/html", js: "application/javascript", css: "text/css" };
 
@@ -75,6 +75,7 @@ try {
     const form = page.locator("#waCheckoutForm");
     await form.waitFor({ state: "visible" });
     assert.match(await page.locator("#checkoutPreviewSubtotal").innerText(), /6,250\.49/);
+    assert.ok(await page.locator("#waDiscountLine").isHidden(),"Zero discount should be hidden");
     if (walletTest) await page.getByRole("checkbox", { name:/Use simulated store credit/ }).check();
     else assert.equal(await page.getByRole("checkbox", { name:/Use simulated store credit/ }).count(), 0);
     await page.locator("#waPlaceOrder").press("Enter");
@@ -87,7 +88,20 @@ try {
     await page.locator("#waPlaceOrder").press("Enter");
     await page.getByText(/The connection was interrupted/).waitFor();
     await page.locator("#waPlaceOrder").press("Enter");
-    await page.getByText("WAT-QA-123", { exact: true }).waitFor();
+    await page.getByText("WAT-20261217-ABC12DEF34", { exact: true }).waitFor();
+    assert.ok(await page.locator(".wa-order-number strong").evaluate(node=>{
+      const range=document.createRange();
+      range.selectNodeContents(node);
+      return range.getClientRects().length===1&&node.scrollWidth<=node.clientWidth+1;
+    }),"Order reference must fit on one line at "+width);
+    assert.ok(await page.locator("#waCheckoutResult .wa-order-summary strong").evaluateAll(nodes=>
+      nodes.every(node=>node.getBoundingClientRect().right<=node.closest(".wa-order-summary").getBoundingClientRect().right+1)
+    ),"Confirmation amounts fit at "+width);
+    if(width<=430){
+      const next=await page.locator("#waFinishCheckout").boundingBox();
+      const claim=await page.getByRole("button",{name:"Create preview account"}).boundingBox();
+      assert.ok(claim.y>=next.y+next.height+8,"Separate confirmation actions");
+    }
     assert.equal(submissions.length, 2);
     assert.equal(submissions[1].expectedSubtotalMinor,625049);
     assert.deepEqual(

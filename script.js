@@ -1,6 +1,6 @@
 (() => {
 let products=[
-{id:1,name:"Signature Polo Shirt",category:"Men",price:6500,colors:[["Black","#111111"],["Burgundy","#741F2B"],["White","#F7F7F2"]],sizes:["S","M","L","XL"],image:"https://images.unsplash.com/photo-1625910513413-5fc45e2f4c0c?auto=format&fit=crop&w=900&q=82",badge:"SIGNATURE"},
+{id:1,name:"Signature Polo Shirt",category:"Men",price:6500,colors:[["Black","#111111"],["Burgundy","#741F2B"],["White","#F7F7F2"]],sizes:["S","M","L","XL"],image:"/product-photo-pending.svg",badge:"SIGNATURE"},
 {id:2,name:"Relaxed Pleated Trousers",category:"Men",price:8900,colors:[["Black","#111111"],["Beige","#DCC9A8"],["Charcoal","#55514e"],["Brown","#49352c"]],sizes:["S","M","L","XL"],image:"https://images.unsplash.com/photo-1473966968600-fa801b869a1a?auto=format&fit=crop&w=900&q=82",badge:"EVERYDAY"},
 {id:3,name:"Women's Co-ord Set",category:"Women",price:14500,colors:[["Black","#111111"],["Cream","#F1E6D2"],["Chocolate Brown","#4A2C20"],["Burgundy","#741F2B"]],sizes:["S","M","L","XL"],image:"https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?auto=format&fit=crop&w=900&q=82",badge:"TWO-PIECE SET"},
 {id:4,name:"Wide-Leg Trousers",category:"Women",price:9200,colors:[["Black","#111111"],["Cream","#F1E6D2"],["Taupe","#a89a88"],["Chocolate","#4A2C20"]],sizes:["S","M","L","XL"],image:"https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=900&q=82",badge:"RELAXED FIT"},
@@ -645,6 +645,10 @@ function showTestCheckoutResult(order, claim=null, receiptFile=null){
   };
  }
  bag=[];saveBag();
+ $("#checkoutPreviewModal").scrollTop=0;
+ const confirmation=result.querySelector("h3");
+ confirmation.tabIndex=-1;
+ confirmation.focus({preventScroll:true});
  $("#waFinishCheckout").onclick=()=>{bag=[];saveBag();closeCheckoutPreview();closeBag();};
 }
 
