@@ -403,3 +403,9 @@ html[data-theme="dark"] :is(
 ) {
   border-color: var(--wa-card-edge);
 }
+
+/* Let the enclosing modal or document own scrolling, including fit and care details. */
+#productOptionsContent .options-product-info {
+  max-height: none;
+  overflow: visible;
+}

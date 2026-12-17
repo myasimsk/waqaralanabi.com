@@ -202,7 +202,10 @@ function prepareProductPage(){
  page.innerHTML='<a class="product-page-back" href="?store=pk#shop">← Back to collection</a><p id="productPageStatus" role="status">Loading product…</p>';
  main.append(page);
  for(const link of $$('a[href="#shop"], a[href="#story"], a[href="#help"], a[href="#top"]')){
-  link.href="?store=pk"+link.getAttribute("href");
+  const target=link.getAttribute("href");
+  const params=new URLSearchParams({store:"pk"});
+  if(target==="#shop"&&["Men","Women","Unisex"].includes(link.dataset.filter))params.set("category",link.dataset.filter);
+  link.href="?"+params+target;
  }
 }
 function showDedicatedProduct(){
@@ -923,8 +926,11 @@ function applyPendingCatalogue(){
 }
 if(productPageSlug)prepareProductPage();
 else{
- const search=new URLSearchParams(location.search).get("search");
- if(search)setCollectionSearch(search);
+ const params=new URLSearchParams(location.search);
+ const category=params.get("category");
+ const search=params.get("search");
+ if(["Men","Women","Unisex"].includes(category))setCollectionFilter(category,search||"");
+ else if(search)setCollectionSearch(search);
 }
 if(new URLSearchParams(location.search).get("store")!=="pk"&&!productPageSlug)openCountryGate();
 const catalogueReady=requestLiveCatalogue();

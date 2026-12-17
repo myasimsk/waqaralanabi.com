@@ -102,6 +102,7 @@ try {
       assert.match(await by(".product-title a").getAttribute("href"),/colour=Black&size=S/);
       await by(".product-image-wrap").click();
       assert.equal(await by("#selectedColour").textContent(),"Black");
+      assert.equal(await by(".options-product-info").evaluate(node=>getComputedStyle(node).overflowY),"visible");
       assert.equal(await by(".option-size.selected").textContent(),"S");
       assert.deepEqual(await by(".option-size").allTextContents(),["S","M","XL"]);
       await by("#productOptionsClose").click();
@@ -193,6 +194,17 @@ try {
       await by("h1#productOptionsTitle").waitFor();
       assert.equal(await by("h1#productOptionsTitle").innerText(),"Zeta Polo");
       assert.match(await page.title(),/^Zeta Polo/);
+      assert.equal(await by(".options-product-info").evaluate(node=>getComputedStyle(node).overflowY),"visible");
+      assert.equal(await by(".options-product-info").evaluate(node=>getComputedStyle(node).maxHeight),"none");
+      await by('#siteFooter a[data-filter="Women"]').click();
+      await wait(()=>document.querySelector('#filters [data-filter="Women"]').getAttribute('aria-pressed')==='true',"Dedicated product to women's collection");
+      await wait(()=>document.querySelector("#productGrid").textContent.includes("Alpha Set"),"Women catalogue data");
+      assert.deepEqual(await names(),["Alpha Set"]);
+      assert.equal(new URL(page.url()).searchParams.get("category"),"Women");
+      await page.reload();
+      await wait(()=>document.querySelector('#filters [data-filter="Women"]').getAttribute('aria-pressed')==='true',"Refresh preserves category");
+      await page.goBack();
+      await by("h1#productOptionsTitle").waitFor();
       const related=by(".product-page-related");
       assert.match(await related.filter({hasText:"Complete the Look"}).getByRole("link",{name:"Alpha Set"}).getAttribute("href"),/product=alpha-set/);
       await related.filter({hasText:"Complete the Look"}).getByRole("link",{name:"Alpha Set"}).click();
