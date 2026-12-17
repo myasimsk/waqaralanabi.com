@@ -1371,3 +1371,37 @@ Firefox and WebKit coverage now includes local full-stack customer sessions and 
 ### Hosted customer and staff reconciliation, 3 December
 
 Order `WAT-20261203-ADA4D99613` passed mobile Chromium customer acceptance and hosted staff fulfilment through simulated COD delivery. The staff reply persisted in the matching support ticket. After delivery, the Control Room inventory row for `WA-PREVIEW-POLO-2-M` showed 9 units on hand, 3 reserved and 6 available. These totals agree arithmetically. A before-and-after observation or ledger entry is still needed to attribute the stock movement to this order. Customer-side receipt of the reply, post-delivery return/exchange submission and physical-device testing remain open. See [launch readiness](launch-readiness.md) for run evidence.
+
+## Phase 3.1 · Customer shopping experience
+
+[Pakistan preview](https://waqar-al-anabi-preview.pages.dev/?store=pk) · [Application 7c5f01b](https://github.com/myasimsk/waqaralanabi.com/commit/7c5f01b0aedfb5c40a788a49636af7bfbc24f803) · [Storefront and PostgreSQL checks](https://github.com/myasimsk/waqaralanabi.com/actions/runs/50020885737) · [Signature browser checks](https://github.com/myasimsk/waqaralanabi.com/actions/runs/50020885746)
+
+Scope ends at Phase 3.1. Verified previous checkpoint 1df92de on the branch and Cloudflare. Rechecked all three Phase 2.11 Signature jobs and four applicable compatibility/build jobs. No new checkout system, backend change, visual redesign or Rack experiment.
+
+### Corrections
+
+| Area | Observation and change | Evidence |
+| --- | --- | --- |
+| Collection to product | White XL opened as Black M in the prior storefront. Cards now use the matching variant for the photograph, displayed price, link and quick options. An explicit sold-out size stays unavailable. | Reproduced on the prior deployed files. White XL retained in six viewport/theme checks and a fresh hosted guest session. Synthetic Burgundy XL could not be added. |
+| Discovery | Searching men also matched women. Added category terms, native product-name suggestions, price and stock selectors. Filtering checks one variant at a time. Sorting uses the displayed price. | Synthetic low, middle and high price bands, stock intersection, empty reset, search, navigation and sorting tests in qa/storefront-controls.mjs. Native suggestion popup presentation depends on browser. |
+| Sizing and details | Database order produced L, M, S, XL. Sizes now follow garment order. The default guide lists actual sizes and the full product link carries the selected options. | Colour, size, price and unavailable combination assertions, plus a fixture with a specific photo, fabric, GSM, fit, care and chart. |
+| Saved bag | A returning shopper could see an empty list and zero subtotal while waiting for an existing saved product ID to resolve. Pending lines and subtotal now identify this state until catalogue reconciliation. | A delayed catalogue in both themes showed Pending, then Rs 13,000 for two White XL units. Existing identity and refresh regressions retained. No change to checkout price authority, limits or saved bag format. |
+
+### Evidence boundaries
+
+- Cloudflare returned exact 7c5f01b homepage and script bytes and the unchanged Rack assets. During deployment one parallel probe deliberately requesting the new script alongside independently fetched HTML received old markup. The mixed pair failed. The final matching release and a fresh normal navigation passed. The latter used Chromium with GET requests forwarded to the preview. The White XL polo remained Rs 6,500 through details, a local bag and free Pakistan checkout. No hosted submission or signed-in mutation. Readiness returned HTTP 200 with connected database, Render 475fb1e, live commerce false and simulated checkout enabled.
+- Local Chromium replay of fetched preview resources at 390, 768 and 1440 in both themes showed #7A1E3A navigation, zero measured page overflow and matching options. A separate four-case synthetic bank-transfer journey at 390 and 1440 in both themes confirmed two units at Rs 6,312.49 each, total Rs 12,624.98 with free shipping, a single intercepted submission, receipt upload and confirmation. The guest COD suite tested required fields, cold-start errors, retry and identical submission keys across nine widths. No real transaction.
+- Nine isolated database/backend tests passed, zero skipped. Coverage includes authenticated history and invoice ownership, guest addresses, shipment tracking, private proof upload, rejection and resubmission, admin approval, idempotency, cancellation and concurrent reservation of the final unit. The opt-in authenticated hosted customer workflow was skipped. No claim of a fresh hosted member order or real-device acceptance.
+
+All seven applicable CI jobs passed. The new discovery assertions ran at 390, 768 and 1440 px in light and dark themes in Chromium, Firefox and Linux WebKit (18 combinations). The suite also exercised categories, lookbook, search, product pages, zoom, recommendations, bag, Circle access, client services, policies and newsletter recovery. All three Signature jobs passed. The 390 px targeted axe checks reported no violations for their enabled rules. Some storefront and Circle contrast checks require manual inspection. No full WCAG or physical-device claim.
+
+### Performance and upload readiness
+
+Three alternating runs per version in Chromium at 390×844 replayed seven products. Median first Rack draw was 157 ms before and 171 ms after. Median of per-run median search update times including forced layout was 5.4 and 5.2 ms. Each initial visit requested one catalogue and one checkout configuration. HTML plus JS grew 3,613 raw bytes. These small local samples establish no speed improvement. The final hosted HTML probe spent 4.60 s preparing the connection and reached first byte at 4.75 s. A separate initial API probe exceeded 22 s. Delay varies and cannot be attributed solely to Render. No hosting changes.
+
+The current seven test records lack photos, descriptions and specification fields. Complete the following in the existing Control Room before publishing actual products.
+
+1. Create a draft with category, description, approved fabric composition, GSM, fit, model information, care, size chart and chosen recommendations. Verify the SKU, retail price, manufacturing cost, stock and low-stock setting of each colour and size after bulk edits.
+2. Upload ordered general, colour or exact variant photos. Use JPEG, PNG or WebP up to 1 MiB and 24 megapixels per upload. Retain high-resolution masters separately. Check primary selection, gallery zoom, missing-photo fallback and bag thumbnail before publication. See [Master QA C16](master-qa.md) for editor evidence.
+3. Retain transparent matched front/back masters with measured hook or clamp positions. A synthetic adapter check accepted an exact pair and rejected wrong colour, size and invalid hook geometry. The current API and editor store ordinary photo assignments, not the specialised Rack anchor manifest or professional GLB assets. These require a later approved integration before official Rack publication. Never substitute the sample meshes for actual merchandise.
+4. Complete physical Safari, Android and assistive-technology acceptance. Production still requires approved final stock and content, separate production services, backups and recovery, verified email, policies, payment and reconciliation approval, and a controlled cutover. See [launch readiness](launch-readiness.md).
