@@ -47,7 +47,7 @@
 <div class="header-actions"><button type="button" class="country-switch" id="countrySwitch" aria-label="Change country">🇵🇰 <span>PKR</span>⌄</button><button type="button" class="icon-button" id="searchToggle" aria-label="Search products">⌕</button><button type="button" class="bag-button" id="bagOpen">Bag <span id="bagCount">0</span></button><button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark mode" title="Switch theme"><span class="theme-icon" aria-hidden="true">☾</span></button></div>
 <nav class="mobile-menu" id="mobileMenu" aria-label="Mobile menu"><a href="#shop" data-filter="All">Shop all</a><a href="#shop" data-filter="Men">Men</a><a href="#shop" data-filter="Women">Women</a><a href="#story">Our story</a><a href="./">Choose store</a></nav>
 </header>
-<div class="search-bar" id="searchBar"><input id="searchInput" type="search" placeholder="Search pieces…" aria-label="Search products"><button type="button" id="searchClose">Close</button></div>
+<div class="search-bar" id="searchBar"><input id="searchInput" list="pieceSuggestions" type="search" placeholder="Search pieces…" aria-label="Search products"><button type="button" id="searchClose">Close</button></div>
 <main id="mainContent">
 <section class="hero hero-clean" aria-labelledby="storefrontHeroTitle">
   <div class="hero-image" role="img" aria-label="Waqar Al Anabi fashion campaign"></div>
@@ -77,9 +77,21 @@
       <button type="button" class="filter" data-filter="Unisex" aria-pressed="false">Unisex</button>
     </div>
     <div class="storefront-catalogue-inputs">
-      <input id="collectionSearch" type="search" placeholder="Search pieces" aria-label="Search the collection">
+      <input id="collectionSearch" list="pieceSuggestions" type="search" placeholder="Search pieces" aria-label="Search the collection">
       <select id="collectionSize" aria-label="Filter by available size"><option value="">Any size</option></select>
       <select id="collectionColour" aria-label="Filter by available colour"><option value="">Any colour</option></select>
+      <datalist id="pieceSuggestions"></datalist>
+      <select id="collectionStock" aria-label="Filter by availability">
+        <option value="">All stock</option>
+        <option value="available">In stock</option>
+        <option value="sold">Sold out</option>
+      </select>
+      <select id="collectionPrice" aria-label="Filter by price in Pakistani rupees">
+        <option value="">Any price</option>
+        <option value="under">Under Rs 5,000</option>
+        <option value="middle">Rs 5,000 to under 10,000</option>
+        <option value="above">Rs 10,000 and up</option>
+      </select>
       <select id="sortSelect" aria-label="Sort products">
         <option value="featured">Featured</option>
         <option value="low">Price: low to high</option>
@@ -214,5 +226,5 @@
   </div>
   <div class="product-viewer-stage"><img id="productViewerImage" alt=""></div>
 </dialog>
-<script src="script.js?v=signature-211"></script><script src="account.js?v=refund-bank-1"></script>
+<script src="script.js?v=shopping-31"></script><script src="account.js?v=refund-bank-1"></script>
 </body></html>
