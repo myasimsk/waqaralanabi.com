@@ -238,7 +238,8 @@
     scroll-snap-align: start;
   }
   .storefront-lookbook .look-frame-cta { white-space: normal; }
-  #shop { padding-block: 34px; }
+  /* Allow for the sticky header when the Rack finishes loading above a deep link. */
+  #shop { padding-block: 34px; scroll-margin-top: 48px; }
   #shop .filter-list { width: 100%; }
   #shop .filter { flex: 1 1 auto; }
   .storefront-catalogue-inputs { width: 100%; }
