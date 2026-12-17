@@ -40,7 +40,7 @@ try{
     await wait();
     const mesh=await stage.getAttribute('data-renderer')==='mesh';
     console.log(engine,room,mesh?'mesh':'photographs');
-    if(room==='volume'&&engine==='chromium')assert.ok(mesh);
+    if(room==='volume')assert.ok(mesh);
     if(room!=='volume')assert.ok(!mesh);
     if(room!=='gallery'&&!mesh)assert.match(await page.textContent('#disclosure'),/unavailable/);
     if(room==='fallback'){await page.click('#flip');await wait();assert.equal(await page.textContent('#hint'),'Back view');assert.deepEqual(errors,[]);await page.close();continue}
@@ -87,10 +87,15 @@ try{
       await touch('touchStart',{x:316,y:256});await touch('touchMove',{x:135,y:257});await touch('touchEnd');
       await mobile.waitForFunction(()=>document.querySelector('h2').textContent==='The Pleat Trouser');
       await mobile.waitForFunction(()=>document.querySelector('#stage').getAttribute('aria-busy')==='false');
+      await touch('touchStart',{x:92,y:256});
+      for(let i=1;i<=5;i++)await touch('touchMove',{x:92+i*33,y:256});
+      await touch('touchEnd');
+      await mobile.waitForFunction(()=>document.querySelector('#stage').getAttribute('aria-busy')==='false');
+      assert.equal(await mobile.textContent('h2'),polo);
       await touch('touchStart',{x:198,y:370});await touch('touchMove',{x:195,y:290});await touch('touchMove',{x:195,y:150});await touch('touchEnd');
       await mobile.waitForFunction(()=>scrollY>20);
       assert.equal(await mobile.textContent('#inspect span'),'Inspect piece');
-      assert.equal(await mobile.textContent('h2'),pants);
+      assert.equal(await mobile.textContent('h2'),polo);
       await mobile.close();
     }
     assert.deepEqual(errors,[]);console.log(engine,room,'passed');await page.close();

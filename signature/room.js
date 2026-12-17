@@ -201,7 +201,15 @@ stage.onpointerup=e=>{
       return;
     }
   }
-  settle(nowAt+(drag.axis==='x'&&!drag.spin&&e.timeStamp-drag.t<83&&!reduce.matches?clamp(velocity*105,-.89,.89):0));
+  // Leave a deliberate long drag intact. A release can supply the remaining
+  // distance to the next hook, but cannot throw a two-piece rail past it.
+  let end=nowAt;
+  if(drag.axis==='x'&&!drag.spin&&e.timeStamp-drag.t<83&&!reduce.matches){
+    const travel=Math.abs(nowAt-drag.start);
+    const maxThrow=Math.max(0,.98-travel);
+    end+=clamp(velocity*105,-maxThrow,maxThrow);
+  }
+  settle(end);
 };
 stage.onpointercancel=stage.onlostpointercapture=e=>{if(e.pointerId===drag?.id)settle(nowAt)};
 stage.addEventListener('wheel',e=>{
