@@ -339,3 +339,40 @@ Front and back photos crossfade. No side view, simulated turntable or fabric phy
 [First run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/49367907851) passed Chromium and Linux WebKit. Firefox reported the original name during a mouse drag in a touch-enabled context. Test revision b8f036b separates mouse and touch sessions and waits for each exact held selection before release. [Final focused run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/49368491283) passed Chromium, Firefox and Linux WebKit. Tested two held positions, release, keyboard bounds and wrap, inspection, back image requests, option persistence, upper wardrobe selection, reduced motion and control layout in both themes at 320, 375, 430, 844 landscape, 768 and 1440 px. Chromium additionally exercised horizontal and vertical touch input. The unrelated hosted customer workflow was skipped.
 
 On iPhone, try the same slow drag, quick flick, reversal and tap in each room. Inspect the trousers, switch faces and colours, choose a size and return. Scroll vertically from the garment, enlarge the page and rotate with Safari controls visible. Test both lighting modes, Reduce Motion and VoiceOver. Native gesture quality, assistive technology and visual approval remain open. Choose one direction before any further implementation.
+
+## Phase 2.10 — Signature Gallery and 3D study
+
+Owner visual decision pending. Scope is the Club Polo and Pleat Trouser samples only. The regular store, Phase 2.8 and the three Phase 2.9 installations are unchanged. No commerce calls or hosted data changes.
+
+| Study | Interaction | Visual and engineering trade-off |
+| --- | --- | --- |
+| [A · Signature Gallery](https://waqar-al-anabi-preview.pages.dev/signature/gallery/) | Slide the repeating rail, tap a piece or use arrows. Inspect separates the group and Show back changes the photograph. | Real fabric and hanger detail from the sample images. The projected spacing borrows Orbit's depth change. Repeated silhouettes and baked lighting remain visible. CSS transforms, photo alpha hit testing and no WebGL dependency. |
+| [B · 3D Study](https://waqar-al-anabi-preview.pages.dev/signature/volume/) | Swipe between two positions. Inspect locks the rail. Drag to turn freely or use keyboard arrows in 22.5° steps. Return or Escape restores browsing. | Actual depth-tested WebGL garment surfaces, clamps, hanger, fixed hook and swivel. The straight bar and room are layered behind the geometry. Directional shader lighting and a painted shadow pool. Two meshes with 21,176 and 21,072 triangles. The proportions, sleeve joins, pleats and surface grain are illustrative. No cloth simulation or measured fit. |
+
+The 3D study loads its procedural geometry module on demand for this route. WebGL failure or context loss switches to labelled photographic views. A native WebGL implementation kept this two-model experiment small. Three.js becomes useful with GLB loading, physically based materials, lighting environments and more complex asset management. Additional real photo angles would give more convincing intermediate views than warping an existing front. They increase decoding and transfer cost, and discrete views cannot provide arbitrary rotation.
+
+### Verification and observations
+
+- First build [5840079](https://github.com/myasimsk/waqaralanabi.com/commit/5840079f159fa1b55f7312485a428e9636e6db86) passed [initial checks](https://github.com/myasimsk/waqaralanabi.com/actions/runs/49975259725). Recording revealed a fast release could skip one item and land back on the starting piece. Capped the momentum contribution after direct travel, retained long drags, verified the reverse flick and required actual mesh rendering in every engine.
+- Tested application [86defc5](https://github.com/myasimsk/waqaralanabi.com/commit/86defc5277dae1caf6b3d0d611c6b13e576e81a9) passed [all three focused jobs](https://github.com/myasimsk/waqaralanabi.com/actions/runs/49975541799). Chromium, Firefox and Linux WebKit each ran Gallery, mesh rotation and forced WebGL fallback. The unrelated customer workflow skipped. Coverage included held reversal, direct selection, option persistence, inspection, keyboard, reduced motion, both themes, 44 px button boxes and page width checks at 320, 375, 390, 430, 768, 844 landscape, 1024 and 1440. Chromium also exercised horizontal touch, quick reversal and vertical page scrolling.
+- Confirmed deployed HTML, shared CSS, JS and mesh module matched the application files. Chromium using a local network relay for hosted responses selected the trousers and opened the back photograph in A and reached 180° in B. Earlier deployment sample for the two HTML requests was 4.05 and 4.04 seconds to first byte from this environment. Neither value measures garment draw time or isolates provider latency.
+
+### Controlled comparison
+
+Three alternating fresh local Chromium sessions per route, 390 × 844 at 2×, SwiftShader software rendering. Entries are medians. First piece is an application mark at draw submission or loaded front placement. Load is the browser load event and can precede a dynamically loaded piece. Gaps are between animation callbacks over 42 horizontal wheel updates per run, reversing halfway. The slow interval column uses the 40th sorted interval in each run.
+
+| Study | Initial bytes uncompressed | Load ms | First piece ms | Typical / slow callback ms | JS heap KiB after GC |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2.9 Gallery | 223,168 | 102 | 104 | 16.7 / 16.8 | 1,331 |
+| Signature Gallery | 132,722 | 51 | 72 | 16.7 / 16.7 | 1,349 |
+| 3D Study | 105,776 | 29 | 92 | 16.7 / 50.1 | 1,405 |
+
+The previous lab starts with six garments. The new experiment uses two, so payload reductions cannot be attributed solely to rendering architecture. First piece ranges were 85–254, 59–180 and 83–122 ms respectively. Geometry buffers in B total 898,160 bytes before framebuffer allocations. Heap excludes GPU allocations, decoded image caches and compositor memory. No end-to-end input latency, physical Safari or field performance claim. Video capture adds overhead.
+
+### Recommended direction and asset brief
+
+Use A for initial browsing with optional B inspection once a real product model is available. Preserve the photographic fallback and test on device before accepting that cost. This combination is a recommendation only.
+
+- Photograph each approved colour from front, back and both three-quarter positions. Lock lens, tripod, light and white balance. Include a colour target, physical scale, measured hook centre, hanger width and hem coordinate. Use the same shoulder form or trouser clips throughout. Supply transparent, colour-managed masters with clean edges, fabric macros and mobile and desktop WebP or AVIF derivatives. Keep the hanger separate where possible for accurate recolouring.
+- Supply a measured polo and pleated trouser pattern, reference size, real drape and side profiles. Produce clean retopologised GLB models with UVs, two-sided cloth, actual collar and waistband construction, separate hanger and swivel nodes, metric units, pivot at the hook, and colour, normal and roughness textures. Prepare lighter mobile versions. Compare every view with a physical sample and verify memory before scaling.
+- On an iPhone compare both themes, the shortest and tallest Safari toolbar positions, vertical scrolling from a garment, pinch zoom, fast reversal, hem clearance, portrait and landscape, Reduce Motion and VoiceOver. Check rotation, heat and responsiveness during repeated 3D inspection. Owner choice and Phase 3 approval remain separate.
