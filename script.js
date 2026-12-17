@@ -86,7 +86,9 @@ function renderProducts(){
  const matches=new Map();
  const suggestions=new Set();
  const list=products.filter(product=>{
-  const searchable=catalogueSearchText([product.name,product.category,product.description,...product.colors.map(([name])=>name)].join(" "));
+  // Include unhyphenated names such as "coord" and "wideleg" in suggestions and results.
+  const joinedName=product.name.replace(/[-‐‑–]/g,"");
+  const searchable=catalogueSearchText([product.name,joinedName,product.category,product.description,...product.colors.map(([name])=>name)].join(" "));
   if(!terms.every(term=>{
    if(["men","mens","menswear"].includes(term))return product.category==="Men";
    if(["women","womens","womenswear"].includes(term))return product.category==="Women";
@@ -188,10 +190,30 @@ function productGallery(product,colour,size){
 let optionGallery=[], optionImageIndex=0;
 const photoDialog=$("#productPhotoViewer"),viewerImage=$("#productViewerImage");
 const productPageSlug=new URLSearchParams(location.search).get("product");
-function productPageUrl(slug,colour,size){
+const deferredFilters=new Map();
+const collectionControls={filterSize:"collectionSize",filterColour:"collectionColour",price:"collectionPrice",stock:"collectionStock",sort:"sortSelect"};
+function collectionParams(){
+ const params=new URLSearchParams({store:"pk"});
+ if(productPageSlug){
+  const source=new URLSearchParams(location.search);
+  for(const key of ["category","search",...Object.keys(collectionControls)]){
+   if(source.get(key))params.set(key,source.get(key));
+  }
+ }else{
+  if(activeFilter!=="All")params.set("category",activeFilter);
+  if(query)params.set("search",query);
+  for(const [key,id] of Object.entries(collectionControls)){
+   const control=document.getElementById(id);
+   if(control.selectedIndex>0)params.set(key,control.value);
+  }
+ }
+ return params;
+}
+function productPageUrl(slug,colour,size,withFilters=true){
  const params=new URLSearchParams({store:"pk",product:slug});
  if(colour)params.set("colour",colour);
  if(size)params.set("size",size);
+ if(withFilters)for(const [key,value] of collectionParams())params.set(key,value);
  return "?"+params;
 }
 function prepareProductPage(){
@@ -200,6 +222,7 @@ function prepareProductPage(){
  const page=document.createElement("section");
  page.className="dedicated-product";
  page.innerHTML='<a class="product-page-back" href="?store=pk#shop">← Back to collection</a><p id="productPageStatus" role="status">Loading product…</p>';
+ page.querySelector(".product-page-back").href="?"+collectionParams()+"#shop";
  main.append(page);
  for(const link of $$('a[href="#shop"], a[href="#story"], a[href="#help"], a[href="#top"]')){
   const target=link.getAttribute("href");
@@ -211,7 +234,16 @@ function prepareProductPage(){
 function showDedicatedProduct(){
  const product=products.find(item=>item.slug===productPageSlug);
  const status=$("#productPageStatus");
- if(!product){status.textContent="This product is unavailable.";return;}
+ // A checkout price refresh must also update the open product and its recommendations.
+ $$(".dedicated-product .product-page-related").forEach(node=>node.remove());
+ if(!product){
+  status.hidden=false;
+  status.textContent="This product is unavailable.";
+  $("#productOptionsModal").hidden=true;
+  optionProduct=null;
+  return;
+ }
+ $("#productOptionsModal").hidden=false;
  status.hidden=true;
  document.title=product.name+" | Waqar Al Anabi";
  const section=$("#productOptionsModal");
@@ -344,12 +376,9 @@ function updateOptionPrice(){
  if(optionProduct?.slug){
   signatureRack?.sync(optionProduct,optionColor,optionSize);
   const link=$("#productOptionsContent a.product-page-link");
-  if(link){
-   const url=new URL(productPageUrl(optionProduct.slug),location.href);
-   url.searchParams.set("colour",optionColor);
-   url.searchParams.set("size",optionSize);
-   link.href=url.href;
-  }
+  const href=productPageUrl(optionProduct.slug,optionColor,optionSize);
+  if(link)link.href=href;
+  if(productPageSlug&&location.search!==href)history.replaceState(history.state,"",href+location.hash);
  }
  $(".options-price").textContent=money(variantPrice(optionProduct,optionColor,optionSize));
  const unavailable=WA_DATABASE_PREVIEW&&!optionProduct.variants.some(item=>item.colour===optionColor&&item.size===optionSize&&item.available);
@@ -385,8 +414,9 @@ function openProductOptions(id, initialColor=null, initialSize=null){
    action.textContent="Share product";
    action.onclick=async()=>{
     try{
-     if(navigator.share)await navigator.share({title:p.name,url:location.href});
-     else{await navigator.clipboard.writeText(location.href);toast("Product link copied.");}
+     const url=new URL(productPageUrl(p.slug,optionColor,optionSize,false),location.href).href;
+     if(navigator.share)await navigator.share({title:p.name,url});
+     else{await navigator.clipboard.writeText(url);toast("Product link copied.");}
     }catch(error){if(error.name!=="AbortError")toast("Copy the product link from the address bar.");}
    };
   }else{
@@ -500,7 +530,10 @@ async function reviewQuote(){
   if(!Number.isSafeInteger(result.shipping)||!Number.isSafeInteger(result.discount))throw new Error("Unable to confirm the quote. Please try again.");
   checkoutQuote=result;feedback.textContent=result.eta?"Estimated delivery: "+result.eta:"Delivery and discount reviewed.";
   syncCheckoutReceipt();
- }catch(error){if(version===quoteSequence)feedback.textContent=error.message;}
+ }catch(error){
+  if(version===quoteSequence)feedback.textContent=error.name==="TimeoutError"||error instanceof TypeError||error instanceof SyntaxError
+   ?"We couldn’t check delivery and discounts. Please try again.":error.message;
+ }
 }
 $("#waReviewQuote").onclick=reviewQuote;
 $("#waCheckoutForm").elements.region.addEventListener("change",()=>{if(!previewCheckoutAttempt)void reviewQuote();});
@@ -695,14 +728,15 @@ $("#waCheckoutForm").addEventListener("submit",async event=>{
    if(payload.error==="PRICE_CHANGED"){
     previewCheckoutAttempt=null;
     closeCheckoutPreview();
+    const previous=products;
     await requestLiveCatalogue();
-    toast(payload.message);
+    toast(products===previous?"Refresh the collection to check the latest price.":payload.message||"A price changed. Please review your bag.");
    }
    if(payload.error==="STORE_CREDIT_CHANGED"){
     previewCheckoutAttempt=null;
     void refreshCheckoutCredit();
    }
-   throw new Error(payload.message||payload.error||"We could not place your order. Please check your details and try again.");
+   throw new Error(payload.message||"We could not place your order. Please check your details and try again.");
   }
   if(!payload.order?.orderNumber?.startsWith("WAT-"))throw new Error("The preview order response was incomplete. Please retry the same checkout.");
   const total=Number(payload.order.totalMinor)/100;
@@ -745,7 +779,17 @@ $("#filters").addEventListener("click",event=>{
  const button=event.target.closest("[data-filter]");
  if(button)setCollectionFilter(button.dataset.filter);
 });
+// Save the current collection on its history entry without adding steps to Back.
+document.addEventListener("click",event=>{
+ if(productPageSlug||!event.target.closest(".product-title a, a.product-page-link"))return;
+ const url=new URL(location.href);
+ const filters=collectionParams();
+ for(const key of ["category","search",...Object.keys(collectionControls)])url.searchParams.delete(key);
+ for(const [key,value] of filters)url.searchParams.set(key,value);
+ history.replaceState(history.state,"",url);
+});
 function resetVariantFilters(){
+ deferredFilters.clear();
  $("#collectionSize").value="";
  $("#collectionColour").value="";
  $("#collectionPrice").value="";
@@ -762,7 +806,7 @@ $$("[data-look]").forEach(button=>button.addEventListener("click",()=>{
  $("#shop").scrollIntoView();
 }));
 $("#collectionSearch").addEventListener("input",event=>setCollectionSearch(event.target.value));
-$$("#collectionSize, #collectionColour, #collectionPrice, #collectionStock, #sortSelect").forEach(select=>select.addEventListener("change",renderProducts));
+$$("#collectionSize, #collectionColour, #collectionPrice, #collectionStock, #sortSelect").forEach(select=>select.addEventListener("change",()=>{deferredFilters.delete(select.id);renderProducts();}));
 $("#bagOpen").onclick=openBag;$("#bagContinue").onclick=closeBag;$("#bagClose").onclick=closeBag;$("#drawerBackdrop").onclick=closeBag;$("#checkoutButton").onclick=openCheckoutPreview;$("#checkoutPreviewClose").onclick=closeCheckoutPreview;$("#checkoutPreviewBackdrop").onclick=closeCheckoutPreview;$("#menuToggle").onclick=()=>{
  $("#searchBar").classList.remove("open");
  setMobileMenu(!$("#mobileMenu").classList.contains("open"));
@@ -894,7 +938,7 @@ async function connectLiveCatalogue(){
  }
 }
 function applyPendingCatalogue(){
- if(!pendingCatalogue||optionProduct||$("#checkoutPreviewModal").classList.contains("open"))return;
+ if(!pendingCatalogue||(optionProduct&&!productPageSlug)||$("#checkoutPreviewModal").classList.contains("open"))return;
  const availableProducts=pendingCatalogue;
  pendingCatalogue=null;
  const previousProducts=products;
@@ -919,6 +963,14 @@ function applyPendingCatalogue(){
  $("#waCheckoutForm input[value=cod]").checked=true;
  syncCheckoutReceipt();
 
+ if(deferredFilters.size){
+  updateCatalogueOptions();
+  for(const [id,value] of deferredFilters){
+   const control=document.getElementById(id);
+   if(Array.from(control.options).some(option=>option.value===value))control.value=value;
+  }
+  deferredFilters.clear();
+ }
  saveBag();renderProducts();
  signatureRack?.update(products);
  if(productPageSlug)showDedicatedProduct();
@@ -927,10 +979,18 @@ function applyPendingCatalogue(){
 if(productPageSlug)prepareProductPage();
 else{
  const params=new URLSearchParams(location.search);
+ for(const [key,id] of Object.entries(collectionControls)){
+  const control=document.getElementById(id);
+  const value=params.get(key);
+  if(!value)continue;
+  if(Array.from(control.options).some(option=>option.value===value))control.value=value;
+  else if(key==="filterSize"||key==="filterColour")deferredFilters.set(id,value);
+ }
  const category=params.get("category");
  const search=params.get("search");
  if(["Men","Women","Unisex"].includes(category))setCollectionFilter(category,search||"");
  else if(search)setCollectionSearch(search);
+ else if(Object.keys(collectionControls).some(key=>params.has(key)))renderProducts();
 }
 if(new URLSearchParams(location.search).get("store")!=="pk"&&!productPageSlug)openCountryGate();
 const catalogueReady=requestLiveCatalogue();

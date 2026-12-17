@@ -82,6 +82,32 @@ try {
         assert.deepEqual(await names(),expected.map(i=>products[i].name));
         console.log([engine,theme,width,order+" sort"].join(" · "));
       }
+      if(width===390){
+        await by("#collectionSearch").fill("zeta");
+        await by('#filters [data-filter="Men"]').click();
+        await by("#collectionColour").selectOption("Black");
+        await by("#collectionSize").selectOption("S");
+        await by("#collectionPrice").selectOption("middle");
+        await by("#collectionStock").selectOption("available");
+        await by(".product-title a").click();
+        await by("h1#productOptionsTitle").waitFor();
+        await by('[data-option-color="Burgundy"]').click();
+        assert.equal(new URL(page.url()).searchParams.get("colour"),"Burgundy");
+        assert.equal(new URL(page.url()).searchParams.get("size"),"M");
+        await page.evaluate(()=>Object.defineProperty(navigator,"share",{value:async data=>{window.sharedUrl=data.url;}}));
+        await by(".product-page-link").click();
+        assert.equal(await page.evaluate(()=>window.sharedUrl),origin+"/?store=pk&product=zeta-polo&colour=Burgundy&size=M");
+        if(theme==="light")await by(".product-page-back").click();
+        else await page.goBack();
+        await by(".product-title a").first().waitFor();
+        assert.deepEqual(await names(),["Zeta Polo"]);
+        for(const [id,value] of Object.entries({collectionSearch:"zeta",collectionSize:"S",collectionColour:"Black",collectionPrice:"middle",collectionStock:"available",sortSelect:"name"})){
+          assert.equal(await by("#"+id).inputValue(),value);
+        }
+        assert.equal(await by('#filters [data-filter="Men"]').getAttribute("aria-pressed"),"true");
+        await by('#siteFooter a[data-filter="All"]').click();
+        console.log(engine,theme,"filtered return and selected variant share passed");
+      }
       await by("#collectionSearch").fill("men");
       assert.deepEqual(await names(),["Zeta Polo"]);
       assert.deepEqual(await by("#pieceSuggestions option").evaluateAll(items=>items.map(item=>item.value)),["Zeta Polo"]);
@@ -201,7 +227,10 @@ try {
       await wait(()=>document.querySelector("#productGrid").textContent.includes("Alpha Set"),"Women catalogue data");
       assert.deepEqual(await names(),["Alpha Set"]);
       assert.equal(new URL(page.url()).searchParams.get("category"),"Women");
-      await page.reload();
+      // Playwright 1.56 Firefox page.reload() adds a duplicate history entry.
+      // Trigger a real reload and check the actual collection before using Back once.
+      await Promise.all([page.waitForEvent("load"),page.evaluate(()=>location.reload())]);
+      await wait(()=>document.querySelector("#productGrid").textContent.includes("Alpha Set"),"Refreshed catalogue");
       await wait(()=>document.querySelector('#filters [data-filter="Women"]').getAttribute('aria-pressed')==='true',"Refresh preserves category");
       await page.goBack();
       await by("h1#productOptionsTitle").waitFor();
@@ -239,6 +268,14 @@ try {
       console.log([engine,theme,width,"Dedicated products, recommendations, stock and bag"].join(" · "));
       await page.goto(origin+"/?store=pk&product=absent");
       await wait(()=>document.querySelector("#productPageStatus")?.textContent.includes("unavailable"),"Missing product");
+      if(width===390&&theme==="light"){
+        await page.route("**/api/catalog",route=>route.fulfill({json:{products:[{...products[1],name:"Women's Co-ord Set"}]}}));
+        await page.goto(origin+"/?store=pk");
+        await by(".product-title a").waitFor();
+        await by("#collectionSearch").fill("coord");
+        assert.deepEqual(await names(),["Women's Co-ord Set"]);
+        assert.equal(await by("#pieceSuggestions option").getAttribute("value"),"Women's Co-ord Set");
+      }
       await page.close();
     }
   }

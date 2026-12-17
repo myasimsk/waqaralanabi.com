@@ -111,6 +111,49 @@ try {
     console.log(`${engine} ${width}px: cold start, required fields, lost response and same-key retry passed`);
     await page.close();
   }
+  // A dedicated page keeps the options panel mounted. It must still accept fresh prices.
+  const detail = await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});
+  let changed=false, attempts=0;
+  await detail.route("**/*",async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==origin)return route.abort();
+    if(url.pathname==="/api/checkout/config")return route.fulfill({json:{previewOrdersEnabled:true}});
+    if(url.pathname==="/api/catalog"){
+      const variant={...product.variants[0],price_minor:changed?"710000":"625049"};
+      return route.fulfill({json:{products:[{...product,variants:[variant]}]}});
+    }
+    if(url.pathname==="/api/checkout/quote")return route.abort("connectionreset");
+    if(url.pathname==="/api/checkout/orders"){
+      attempts++;
+      changed=true;
+      return route.fulfill({status:409,json:{error:"PRICE_CHANGED",message:"Review your updated bag."}});
+    }
+    if(url.pathname.startsWith("/api/"))return route.fulfill({json:{}});
+    const file=url.pathname==="/"? "index.html":basename(url.pathname);
+    try{
+      return await route.fulfill({contentType:mime[file.split(".").at(-1)]||"application/octet-stream",
+        body:await readFile(new URL("../"+file,import.meta.url))});
+    }catch{return route.abort();}
+  });
+  await detail.goto(origin+"/?store=pk&product="+product.slug);
+  await detail.locator("#confirmAddToBag").click();
+  await detail.locator("#checkoutButton").click();
+  const form=detail.locator("#waCheckoutForm");
+  for(const [name,value] of Object.entries({fullName:"Synthetic QA",email:"price@example.test",
+    phone:"03000000000",addressLine1:"123 Test Street",city:"Test City"})){
+    await form.locator('[name="'+name+'"]').fill(value);
+  }
+  await form.locator('[name="region"]').selectOption("Punjab");
+  await detail.locator("#waQuoteFeedback").filter({hasText:/Please try again/}).waitFor({timeout:5000});
+  await detail.locator("#waPlaceOrder").click();
+  await detail.locator("#subtotal").filter({hasText:/7,100/}).waitFor({timeout:5000});
+  assert.match(await detail.locator(".options-price").innerText(),/7,100/);
+  assert.equal(await detail.locator("#productOptionsTitle").count(),1);
+  await detail.locator("#checkoutButton").click();
+  assert.match(await detail.locator("#waCheckoutTotal").innerText(),/7,100/);
+  assert.equal(attempts,1);
+  await detail.close();
+  console.log(engine,"dedicated product, quote failure and price change recovery passed");
 } finally {
   await browser.close();
 }
