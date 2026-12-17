@@ -5,6 +5,9 @@ on:
     paths:
       - signature/**
       - qa/signature.mjs
+      - qa/signature-home.mjs
+      - script.js
+      - index.html
       - .github/workflows/signature.yml
 permissions:
   contents: read
@@ -37,3 +40,4 @@ jobs:
             "$RUNNER_TEMP/wa-driver/node_modules/.bin/playwright-core" install --with-deps "$WA_BROWSER"
           fi
           xvfb-run -a node qa/signature.mjs
+          xvfb-run -a node qa/signature-home.mjs

@@ -1,0 +1,49 @@
+.room{--paper:#faf4e9;--ink:#501228;--edge:#64273738;--wall:#dec9ae;--metal:#bc9e73;background:var(--paper);color:var(--ink);font:14px/1.4 Arial,sans-serif}
+.room.dark{--paper:#160e11;--ink:#fff2dd;--edge:#ffdeb93d;--wall:#34141e;color-scheme:dark}
+canvas{z-index:9;pointer-events:none}
+#photos img{object-fit:contain}
+#photos div{transition:filter .18s}
+button:disabled{opacity:.54;cursor:default}
+#sizes button:disabled{text-decoration:line-through}
+.shop,.actions{display:flex;align-items:center;gap:4%;justify-content:space-between}
+.shop{margin-top:9px}
+#details{text-decoration:underline;text-underline-offset:5px}
+#add{flex:1;background:var(--ink);color:var(--paper);border-radius:2px}
+#inspect{padding:0;gap:6px;justify-content:start;background:none;color:inherit}
+#flip,#model{width:auto;border:0}
+#model{letter-spacing:.04em}
+#model[aria-pressed=true]{text-decoration:underline;text-underline-offset:5px}
+#note{font:12px/1.35 Arial,sans-serif;margin-top:9px}
+#swatches button:before{width:21px;height:21px}
+.options{margin:5px -5px;flex-wrap:wrap}
+#tone{margin:0;position:static}
+#desc{min-height:0}
+h2{text-wrap:balance}
+.actions{border-block:1px solid var(--edge)}
+@media(max-width:839px){
+ section{height:clamp(304px,calc(100svh - 443px - env(safe-area-inset-bottom) - env(safe-area-inset-top)),720px)}
+ article{max-width:590px;margin:auto;padding:8px 5% 12px}
+ h2{font-size:clamp(25px,7.45vw,43px)}
+ .tones{position:relative}
+ .options{margin-top:4px;justify-content:space-between}
+ .actions button{font-size:13px}
+}
+@media(max-width:500px){
+ #tone{position:absolute;left:7px;top:auto;bottom:-12px;margin:0;font-size:11px}
+ .options{padding-bottom:12px}
+ #swatches button,#sizes button{min-width:clamp(35px,11.25vw,44px)}
+}
+@media(min-width:840px){
+ .room{display:grid;grid-template-columns:62% 38%;align-items:center}
+ section{height:clamp(520px,calc(100svh - 112px),1090px)}
+ article{padding:6% 8%}
+}
+@media(prefers-reduced-motion:reduce){#photos div{transition:none}}
+[hidden]{display:none!important}
+@media(min-width:840px) and (max-width:1000px){
+ .room{grid-template-columns:59% 41%}
+ article{padding-inline:6%}
+ .actions button{font-size:13px}
+}
+@media(min-width:501px) and (max-width:839px){#tone{margin-left:5px}}
+@media(max-width:360px){.actions button{font-size:12px}.actions{gap:2%}#flip{gap:2px}}

@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import { readFile, mkdir } from "node:fs/promises";
+import { createServer } from "node:http";
+import { extname, resolve } from "node:path";
+const { chromium, firefox, webkit } = await import(process.env.WA_PLAYWRIGHT_MODULE || "playwright-core");
+const engine = process.env.WA_BROWSER || "chromium";
+const types = {".html":"text/html",".js":"text/javascript",".css":"text/css",".webp":"image/webp",".svg":"image/svg+xml"};
+const server = createServer(async (request, response) => {
+  const requested = new URL(request.url, "http://localhost").pathname;
+  const baseline = requested.startsWith("/before/") && process.env.WA_RACK_BASELINE;
+  const path = baseline ? requested.slice("/before".length) : requested;
+  if (!(path.startsWith("/signature/") || path.startsWith("/lab/") || path.startsWith("/rack/") || ["/script.js","/account.js","/product-photo-pending.svg","/logo.svg", "/logo-white.svg", "/favicon.svg", "/", "/index.html", "/style.css", "/redesign.css", "/account.css", "/mobile-responsive-fix.css", "/storefront.css", "/returns.css"].includes(path))) {
+    response.writeHead(404).end(); return;
+  }
+  const name = resolve((baseline || ".") + path + (path.endsWith("/") ? "index.html" : ""));
+  try {
+    const bytes = await readFile(name);
+    response.writeHead(200, {"Content-Type":types[extname(name)]});
+    response.end(bytes);
+  } catch { response.writeHead(404).end(); }
+});
+await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+let browser;
+const base = "http://127.0.0.1:" + server.address().port;
+try{
+  const args=['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader'];
+  browser=await ({chromium,firefox,webkit})[engine].launch(engine==='chromium'?{executablePath:process.env.CHROMIUM_EXECUTABLE_PATH,args}:engine==='firefox'?{headless:false,firefoxUserPrefs:{'webgl.force-enabled':true}}:{});
+  const products=['polo','pleated-trousers'].map((slug,i)=>({
+    id:'test-'+slug,slug,name:i?'Relaxed Pleated Trousers':'Signature Polo Shirt',category:'Men',
+    price_minor:i?890000:650000,
+    variants:(i?['Brown','Beige','Charcoal','Black']:['Black','Burgundy','White']).flatMap(colour=>
+      ['L','S','XL','M'].map(size=>({id:slug+colour+size,colour,size,available:!(colour==='White'&&size==='S'),
+       price_minor:i?890000:size==='XL'?660000:650000})))
+  }));
+  let saved='',mesh=0;
+  const errors=[];
+  async function visit(width,height,theme='light',path='/?store=pk',fallback=false){
+    const page=await browser.newPage({viewport:{width,height},hasTouch:width<=820,colorScheme:theme});
+    page.setDefaultTimeout(5000);
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.addInitScript(({theme,fallback})=>{
+      localStorage.setItem('wa-theme',theme);localStorage.setItem('signature-theme',theme);
+      window.WA_API_BASE='/api';
+      if(fallback)HTMLCanvasElement.prototype.getContext=new Proxy(HTMLCanvasElement.prototype.getContext,{
+       apply(target,self,args){return args[0].startsWith('webgl')?null:Reflect.apply(target,self,args)}
+      });
+    },{theme,fallback});
+    await page.route('**/*',route=>{
+      const url=new URL(route.request().url()),p=url.pathname;
+      if(url.origin!==base)return route.abort();
+      if(p.endsWith('mesh.js'))mesh++;
+      if(!p.startsWith('/api/'))return route.continue();
+      if(p.includes('/wishlist/')&&route.request().method()==='POST')saved=p;
+      return route.fulfill({json:p==='/api/catalog'?{products}:p==='/api/checkout/config'?{previewOrdersEnabled:true}:{}});
+    });
+    await page.goto(base+path);
+    if(path==='/?store=pk')await page.locator('wa-rack #sizes button').first().waitFor();
+    return page;
+  }
+  const page=await visit(390,844);
+  const rack=page.locator('wa-rack'),el=s=>rack.locator(s);
+  const stage=el('#stage'),wait=ms=>page.waitForTimeout(ms);
+  const click=async s=>el(s).click();
+  const attr=(s,key='aria-pressed')=>el(s).getAttribute(key);
+  assert.equal(mesh,0);
+  assert.equal(await el('#price').innerText(),'PKR 6,500');
+  await click('#swatches [value=White]');
+  assert(await el('#sizes [value=S]').isDisabled());
+  await click('#sizes [value=XL]');
+  assert.equal(await el('#price').innerText(),'PKR 6,600');
+  const box=await stage.boundingBox(),y=box.y+box.height/2;
+  await page.mouse.move(300,y);await page.mouse.down();
+  await page.mouse.move(140,y,{steps:10});
+  assert.match(await el('h2').innerText(),/Trousers/i);
+  await page.mouse.move(299,y,{steps:9});await wait(140);await page.mouse.up();
+  assert.equal(await attr('#sizes [value=XL]'),'true');
+  assert.equal(await attr('#swatches [value=White]'),'true');
+  assert.equal(await attr('#inspect'),'false');
+  await stage.press('ArrowRight');await wait(900);
+  await click('#inspect');await click('#flip');await wait(850);
+  assert.equal(await el('#flip span').textContent(),'Show front');
+  assert.equal(mesh,0);
+  await click('#model');await page.waitForFunction(()=>document.querySelector("wa-rack").shadowRoot.querySelector("#model").textContent!=="Loading…");await wait(700);
+  const mode=await attr('#stage','data-renderer');
+  assert.equal(mesh,1);
+  if(mode==='mesh'){
+    await stage.press('ArrowRight');await wait(800);
+    assert.notEqual(Number(await attr('#stage','data-angle'))%180,0);
+    await click('#model');
+  }else assert(await el('#model').isDisabled());
+  await stage.press('Escape');assert.equal(await attr('#inspect'),'false');
+  await stage.press('ArrowLeft');await wait(850);
+  await click('#save');await wait(350);
+  assert.equal(saved,'/api/account/wishlist/test-polo');
+  await click('#details');
+  assert.equal(await page.locator('[data-option-size=XL]').getAttribute('aria-pressed'),'true');
+  await page.locator('[data-option-size=L]').click();
+  const href=await page.locator('a.product-page-link').getAttribute('href');
+  assert.match(href,/colour=White&size=L/);
+  await page.keyboard.press('Escape');await wait(400);
+  assert.equal(await attr('#sizes [value=L]'),'true');
+  await click('#add');
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('wa-preview-bag'))),[{id:'test-polo',color:'White',size:'L',qty:1}]);
+  await page.goto(new URL(href,base).href);
+  await page.locator('[data-option-size=L]').waitFor();
+  assert.equal(await page.locator('[data-option-size=L]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('[data-option-color=White]').getAttribute('aria-pressed'),'true');
+  assert.equal(await rack.count(),0);
+  await page.close();
+  const phone=await visit(375,760,'dark','/?store=pk',true);
+  await phone.emulateMedia({reducedMotion:'reduce'});
+  await phone.locator('wa-rack #model').click();
+  await phone.locator('wa-rack #model:disabled').waitFor();
+  await phone.locator("wa-rack #note").filter({hasText:"3D unavailable"}).waitFor();
+  assert.equal(await phone.locator('wa-rack #stage').getAttribute('data-renderer'),'photographs');
+  assert.match(await phone.locator('wa-rack #note').textContent(),/unavailable/);
+  await phone.locator('wa-rack #inspect').click();
+  for(const [width,height] of [[320,660],[375,812],[390,844],[430,932],[768,1024],[844,390],[1440,900]]){
+    await phone.setViewportSize({width,height});
+    for(const theme of ['light','dark']){
+      await phone.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
+      await phone.locator('wa-rack #next').click();
+      await phone.waitForTimeout(115);
+      const result=await phone.locator('wa-rack').evaluate(host=>{
+        const root=host.shadowRoot;
+        const buttons=Array.from(root.querySelectorAll('button')).filter(b=>b.offsetWidth);
+        return {dark:root.querySelector('.room').classList.contains('dark'),
+          overflow:document.documentElement.scrollWidth>innerWidth+1,
+          clipped:buttons.filter(b=>b.getBoundingClientRect().right>innerWidth+1||b.getBoundingClientRect().left< -1||b.offsetHeight<40).map(b=>b.id||b.value)};
+      });
+      assert.deepEqual(result,{dark:theme==='dark',overflow:false,clipped:[]},width+' '+JSON.stringify(result));
+    }
+  }
+  await phone.close();
+  assert.deepEqual(errors,[]);
+  console.log(engine,'Signature homepage passed. Requested 3D:',mode,'and forced fallback, exact bag, wishlist, details, reversal, keyboard, 14 layouts');
+}finally{await browser?.close();server.close()}

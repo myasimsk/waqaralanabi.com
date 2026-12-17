@@ -32,7 +32,7 @@ function readBag(){
  }catch{return [];}
 }
 let activeFilter="All",query="",bag=readBag();
-let pendingCatalogue=null;
+let pendingCatalogue=null, signatureRack;
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const themeToggle=$("#themeToggle");
 const savedTheme=storage.getItem("wa-theme")==="dark"?"dark":"light";
@@ -176,7 +176,8 @@ function showDedicatedProduct(){
  section.removeAttribute("aria-hidden");
  $("#productOptionsClose").hidden=true;
  $(".dedicated-product").append(section);
- openProductOptions(product.id);
+ const params=new URLSearchParams(location.search);
+ openProductOptions(product.id,params.get("colour"),params.get("size"));
  const heading=document.createElement("h1");
  heading.id="productOptionsTitle";
  heading.textContent=product.name;
@@ -295,6 +296,15 @@ function variantPrice(product,colour,size){
  return price==null?(product?.price??0):Number(price)/100;
 }
 function updateOptionPrice(){
+ if(optionProduct?.slug && signatureRack?.sync(optionProduct,optionColor,optionSize)){
+  const link=$("#productOptionsContent a.product-page-link");
+  if(link){
+   const url=new URL(productPageUrl(optionProduct.slug),location.href);
+   url.searchParams.set("colour",optionColor);
+   url.searchParams.set("size",optionSize);
+   link.href=url.href;
+  }
+ }
  $(".options-price").textContent=money(variantPrice(optionProduct,optionColor,optionSize));
  const unavailable=WA_DATABASE_PREVIEW&&!optionProduct.variants.some(item=>item.colour===optionColor&&item.size===optionSize&&item.available);
  $("#confirmAddToBag").disabled=unavailable;
@@ -308,16 +318,15 @@ function productSpecifications(product){
   .filter(([,value])=>value).map(([label,value])=>
    '<details class="options-size-guide product-specification"><summary>'+label+'</summary><p>'+escapeTestHtml(value)+'</p></details>').join("");
 }
-function openProductOptions(id, initialColor=null){
+function openProductOptions(id, initialColor=null, initialSize=null){
  const p=products.find(x=>String(x.id)===String(id));if(!p)return;
  optionProduct=p;
  optionColor=p.colors.some(c=>c[0]===initialColor)?initialColor:p.colors[0][0];
  const sizes=p.variants?.length?p.sizes.filter(size=>p.variants.some(variant=>variant.colour===optionColor&&variant.size===size&&variant.available)):p.sizes;
- optionSize=sizes.includes("M")?"M":sizes[0]||"";
+ optionSize=sizes.includes(initialSize)?initialSize:sizes.includes("M")?"M":sizes[0]||"";
  const details=productDetails[p.id]||{intro:p.description||'A considered piece from the WA collection.',design:'Available in selected colours and sizes.',brand:'People not trends.'};
  $("#productOptionsContent").innerHTML=`<div class="options-visual"></div><div class="options-product-info"><p class="eyebrow">${escapeTestHtml(p.category)}</p><h2 id="productOptionsTitle">${escapeTestHtml(p.name)}</h2><p class="options-price">${money(p.price)}</p><p class="options-description">${escapeTestHtml(details.intro)}</p><div class="options-detail-block"><span>DESIGN NOTES</span><p>${escapeTestHtml(details.design)}</p></div><div class="options-detail-block"><span>THE WA DETAIL</span><p>${escapeTestHtml(details.brand)}</p></div><fieldset class="option-field"><legend>Colour: <strong id="selectedColour">${escapeTestHtml(optionColor)}</strong></legend><div class="option-swatches">${p.colors.map((c,i)=>`<button type="button" class="option-swatch ${c[0]===optionColor?"selected":""}" data-option-color="${escapeTestHtml(c[0])}" aria-label="${escapeTestHtml(c[0])}" aria-pressed="${c[0]===optionColor}" title="${escapeTestHtml(c[0])}" style="--swatch:${c[1]}"></button>`).join("")}</div></fieldset><fieldset class="option-field"><legend>Size</legend><div class="option-sizes">${p.sizes.map((s,i)=>{const available=!p.variants?.length||p.variants.some(v=>v.colour===optionColor&&v.size===s&&v.available);return `<button type="button" class="option-size ${s===optionSize?"selected":""}" data-option-size="${escapeTestHtml(s)}" aria-pressed="${s===optionSize}" ${available?"":"disabled"}>${escapeTestHtml(s)}</button>`}).join("")}</div></fieldset><button type="button" class="button button-burgundy options-add-button" id="confirmAddToBag">Add to bag <span>↗</span></button><details class="options-size-guide"><summary>Size guide & fit</summary><p>Available sizes: S, M, L and XL. The measurement chart for this piece will be added before the store opens. Contact us for fit guidance.</p><a href="mailto:info@waqaralanabi.com?subject=Size%20and%20Fit">Ask us about your size ↗</a></details><p class="options-size-note">Preview collection — final retail prices and stock will be confirmed before ordering opens.</p></div>`;
  renderOptionGallery();
- updateOptionPrice();
  $(".options-size-guide").insertAdjacentHTML("beforebegin",productSpecifications(p));
  if(p.specifications?.sizeGuide)$(".options-size-guide:not(.product-specification)").remove();
  if(p.slug){
@@ -353,6 +362,7 @@ function openProductOptions(id, initialColor=null){
   });
   $("#confirmAddToBag").after(save);
  }
+ updateOptionPrice();
  if(productPageSlug)return;
  $("#productOptionsModal").classList.add("open");$("#productOptionsBackdrop").classList.add("open");$("#productOptionsModal").setAttribute("aria-hidden","false");document.body.style.overflow="hidden";
 }
@@ -386,13 +396,16 @@ $("#productOptionsContent").addEventListener("click",e=>{
  const sizeBtn=e.target.closest("[data-option-size]");
  if(sizeBtn){optionSize=sizeBtn.dataset.optionSize;renderOptionGallery();updateOptionPrice();$$("[data-option-size]").forEach(b=>{const active=b===sizeBtn;b.classList.toggle("selected",active);b.setAttribute("aria-pressed",String(active))});return}
  if(e.target.closest("#confirmAddToBag")&&optionProduct){
-  const p=optionProduct;if(p.variants?.length){const selected=p.variants.find(v=>v.colour===optionColor&&v.size===optionSize);if(!selected||!selected.available){toast("This colour and size is currently unavailable.");return;}}const found=bag.find(x=>String(x.id)===String(p.id)&&x.size===optionSize&&x.color===optionColor);
+  addStoreItem(optionProduct,optionColor,optionSize);
+ }
+});
+function addStoreItem(p,optionColor,optionSize){
+  if(p.variants?.length){const selected=p.variants.find(v=>v.colour===optionColor&&v.size===optionSize);if(!selected||!selected.available){toast("This colour and size is currently unavailable.");return;}}const found=bag.find(x=>String(x.id)===String(p.id)&&x.size===optionSize&&x.color===optionColor);
   if(found&&found.qty>=10){toast("You can add up to 10 of the same colour and size.");return;}
   if(!found&&bag.length>=20){toast("Your bag can hold up to 20 different options per order.");return;}
   if(found)found.qty++;else bag.push({id:p.id,size:optionSize,color:optionColor,qty:1});
   closeProductOptions();saveBag();toast(p.name+" added to your bag");openBag();
- }
-});
+}
 document.addEventListener("keydown",e=>{
  if(e.key!=="Escape"||photoDialog.open||$("#waAccountRoot")?.classList.contains("open"))return;
  if($("#checkoutPreviewModal").classList.contains("open"))closeCheckoutPreview();
@@ -859,6 +872,7 @@ function applyPendingCatalogue(){
  syncCheckoutReceipt();
 
  saveBag();renderProducts();
+ signatureRack?.update(products);
  if(productPageSlug)showDedicatedProduct();
  console.info("WA live catalogue loaded:",products.length,"products");
 }
@@ -868,7 +882,25 @@ else{
  if(search)setCollectionSearch(search);
 }
 if(new URLSearchParams(location.search).get("store")!=="pk"&&!productPageSlug)openCountryGate();
-void requestLiveCatalogue();
+const catalogueReady=requestLiveCatalogue();
+const homeParams=new URLSearchParams(location.search);
+if(!productPageSlug && homeParams.get("store")==="pk" && !homeParams.has("classic")){
+ import("./signature/home.js").then(async ({mount})=>{
+  signatureRack=await mount({
+   price:variantPrice,
+   details:openProductOptions,
+   add:addStoreItem,
+   retry:requestLiveCatalogue,
+   save(productId,done){
+    document.dispatchEvent(new CustomEvent("wa-wishlist-save",{detail:{
+     productId,onSignIn:done,onResult(message){done();toast(message);}
+    }}));
+   },
+  });
+  await catalogueReady;
+  signatureRack.update(WA_DATABASE_PREVIEW?products:[]);
+ }).catch(error=>console.warn("Signature Gallery unavailable",error));
+}
 /* Footer navigation: open the selected policy panel before scrolling to it */
 $$('.footer-column a[href^="#footer-policy-"], a[data-open-policy]').forEach(link=>link.addEventListener("click",()=>{
  const panel=document.querySelector(link.getAttribute("href"));
