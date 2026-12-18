@@ -1,6 +1,6 @@
 # Storefront preview implementation tracker
 
-[Permanent development handover](development-handover.md) · [Phase 3.4 evidence](#phase-34--inventory-warehouse-and-fulfilment) · [Phase 3.3 evidence](#phase-33--wa-control-room) · [Phase 3.2 evidence](#phase-32--wa-circle) · [Preview](https://waqar-al-anabi-preview.pages.dev/?store=pk)
+[Permanent development handover](development-handover.md) · [Phase 3.5 evidence](#phase-35--finance-accounting-and-business-reports) · [Phase 3.4 evidence](#phase-34--inventory-warehouse-and-fulfilment) · [Phase 3.3 evidence](#phase-33--wa-control-room) · [Phase 3.2 evidence](#phase-32--wa-circle) · [Preview](https://waqar-al-anabi-preview.pages.dev/?store=pk)
 
 The original baseline and milestone notes are historical. For the current preview, use the latest dated evidence and the handover.
 
@@ -1505,3 +1505,14 @@ Signed-in staff actions ran against isolated synthetic data. No hosted staff ses
 - Added line checks for picking and packing, dispatch enforcement, failed attempts, retries, return to origin and customer tracking. Inspection separates sellable and damaged units. Only sellable returns recover historical costs. Protected actions lock rows and log the actor. Fulfilment has no supplier cost or damage write-off permission.
 - All seven GitHub jobs passed. Isolated PostgreSQL passed 11/11 tests. Concurrent duplicate receipts and return inspections applied once. Reserved stock stayed protected. Returned COD closed without payment. Chromium, Firefox and WebKit exercised purchasing, receiving, bin assignment, movements, packing, delivery, exchange and simulated refunds. [Backend jobs](https://github.com/myasimsk/waqaralanabi.com/actions/runs/50309197431) · [Signature jobs](https://github.com/myasimsk/waqaralanabi.com/actions/runs/50309197461)
 - Pages and Render matched 676ad67. PostgreSQL was connected, anonymous warehouse, movement and finance reads returned 401 and live commerce was disabled. All three hosted browsers exercised the admin gate, Rack selection and Circle entry. Authenticated hosted acceptance, physical devices and final photography remain for final review.
+
+## Phase 3.5 — Finance, accounting and business reports
+
+18 December 2026 · [b8d8d63](https://github.com/myasimsk/waqaralanabi.com/commit/b8d8d63) · [GitHub checks](https://github.com/myasimsk/waqaralanabi.com/actions/runs/50310854664)
+
+- Added a shared PostgreSQL event view for delivered sales, cost snapshots, discounts, returns, recoveries, payments, expenses and procurement. Repeatable reads keep statements and registers consistent. Monthly and summary exports use PKR minor units. Current commitments, credit, COD, pending transfers and supplier balances are separate from period totals.
+- Added expense categories, expense creation audits, gross and operating margins, simulated cash movement, monthly CSV and print styling. Missing historical costs suppress profit. The operating result excludes tax and unrecorded costs. This is a preview management report.
+- Supplier register entries are owner-only simulations. Purchase locks, receipt-value limits, per-supplier reference uniqueness, correction reasons and audit logs guard against duplicate and excessive entries. No external payment integration. Financial actions stay off for ordinary staff.
+- All four GitHub jobs, the local build and 11/11 backend tests with isolated PostgreSQL passed. Concurrent payment attempts could not overdraw invoices. Expense retries logged once. Monthly figures agreed with period totals. Additional isolated checks verified the Pakistan midnight boundary, unchanged historical costs after a catalogue edit and a prepaid return held for review with no automatic refund or duplicate restock.
+- Chromium at 1440, Firefox at 768 and WebKit at 320 pixels completed the isolated owner journey including supplier invoice, payment record, expense and CSV. Chromium also passed controls in both themes at 390, 768 and 1440 pixels. A print check caught stacked mobile rows. The corrected one-month sample fit one A4 page.
+- Pages assets matched the source and both revisions reported b8d8d63 with PostgreSQL connected. The hosted login gate stayed locked in all three browsers. Anonymous finance, CSV and warehouse reads returned 401 with no-store. No hosted private records were used. Final authenticated hosted acceptance, physical devices, photography and owner review remain pending. Live commerce, real payments, shipments and loyalty settlement remain disabled.

@@ -4,7 +4,7 @@ Updated 18 December 2026 · **Preview only** · [Open the Pakistan preview](http
 
 ## Resume here
 
-Use only [storefront-preview](https://github.com/myasimsk/waqaralanabi.com/tree/storefront-preview). Start with the branch head, working tree, latest [implementation tracker](implementation-tracker.md) entry, Actions results for the last code change and the deployed Pages revision. Documentation commits can move the branch beyond the last code change. Compare the trees before attributing CI results to a newer commit. Update this document and the tracker at each milestone. Phase 3.3 was accepted. The owner authorised Phase 3.4 and a follow-on finance pass in 3.5, with personal visual review at the end.
+Use only [storefront-preview](https://github.com/myasimsk/waqaralanabi.com/tree/storefront-preview). Start with the branch head, working tree, latest [implementation tracker](implementation-tracker.md) entry, Actions results for the last code change and the deployed Pages revision. Documentation commits can move the branch beyond the last code change. Compare the trees before attributing CI results to a newer commit. Update this document and the tracker at each milestone. The owner accepted 3.3 and deferred personal visual review until the end. Warehouse 3.4 and the first Finance 3.5 release are deployed. Resume with the open items below and the owner’s next scope.
 
 ## Checkpoints and evidence
 
@@ -14,13 +14,14 @@ Use only [storefront-preview](https://github.com/myasimsk/waqaralanabi.com/tree/
 | Rack through 2.11 | [1df92de](https://github.com/myasimsk/waqaralanabi.com/commit/1df92de) records Signature integration. See the [Rack tracker](wa-rack-tracker.md) for the experiments and owner review criteria. |
 | Accepted shopping milestone 3.1 | [5c23b7e](https://github.com/myasimsk/waqaralanabi.com/commit/5c23b7e) covers discovery, shared product links, collection state and simulated checkout. |
 | Circle 3.2 | [7f0a681](https://github.com/myasimsk/waqaralanabi.com/commit/7f0a681) added Circle changes and regression coverage. Initial CI caught contrast and notification navigation defects. [e287730](https://github.com/myasimsk/waqaralanabi.com/commit/e287730) corrects both. [c0bb73e](https://github.com/myasimsk/waqaralanabi.com/commit/c0bb73e) adds rate-limit guidance, account reload, order pagination and the local browser return journey. [e3c710b](https://github.com/myasimsk/waqaralanabi.com/commit/e3c710b) is the verified Circle checkpoint, with seven passing jobs, the permanent handover and final contrast changes. See the tracker for hosted and isolated results. |
-| Control Room 3.3 | [1f5c9a3](https://github.com/myasimsk/waqaralanabi.com/commit/1f5c9a3) is the deployed API. [e4bfef5](https://github.com/myasimsk/waqaralanabi.com/commit/e4bfef5) adds the interface and integrated browser checks. [e56918c](https://github.com/myasimsk/waqaralanabi.com/commit/e56918c) corrects the logout test fixture. [Verification record](implementation-tracker.md#phase-33--wa-control-room) |
+| Control Room 3.3 | [1f5c9a3](https://github.com/myasimsk/waqaralanabi.com/commit/1f5c9a3) was the Phase 3.3 API. [e4bfef5](https://github.com/myasimsk/waqaralanabi.com/commit/e4bfef5) adds the interface and integrated browser checks. [e56918c](https://github.com/myasimsk/waqaralanabi.com/commit/e56918c) corrects the logout test fixture. [Verification record](implementation-tracker.md#phase-33--wa-control-room) |
 | Warehouse 3.4 | [676ad67](https://github.com/myasimsk/waqaralanabi.com/commit/676ad67) adds migration 038, Warehouse, checked dispatch, failed delivery handling and return classification. [Verification record](implementation-tracker.md#phase-34--inventory-warehouse-and-fulfilment) |
+| Finance 3.5 | [b8d8d63](https://github.com/myasimsk/waqaralanabi.com/commit/b8d8d63) adds monthly statements, supplier balances, restricted simulation entries and exports. [Verification record](implementation-tracker.md#phase-35--finance-accounting-and-business-reports) |
 
 ## System map
 
 - Cloudflare Pages serves the custom HTML, CSS and JavaScript storefront, Signature Rack, WA Circle and WA Control Room. The official domain stays disconnected. Keep existing experiments, assets and checkpoints.
-- The Pages function in `functions/api/[[path]].js` proxies same-origin requests to the Render Fastify / TypeScript API. PostgreSQL persists preview data. The existing free preview API uses manual deployment despite the blueprint default. During 3.3 it moved from `475fb1e` to `1f5c9a3`. No schema migration was needed. Check both revision headers on `/api/ready`. Compare the backend source tree when Pages is ahead.
+- The Pages function in `functions/api/[[path]].js` proxies same-origin requests to the Render Fastify / TypeScript API. PostgreSQL persists preview data. The existing free preview API uses manual deployment despite the blueprint default. The API advanced from `1f5c9a3` through `676ad67` to `b8d8d63`. Startup applies migrations 038 and 039 in sequence. Check both revision headers on `/api/ready`. Compare the backend source tree when Pages is ahead.
 - WA Circle opens from `account.js`. Styles live in `account.css`, `returns.css` and the shared storefront styles. Bump affected asset versions in `index.html`. Keep the official monogram files, approved light palette, burgundy dark navigation, champagne borders, motion preferences, responsive behaviour and Rack interactions.
 - Server routes in `backend/src/routes` enforce customer identity, eligibility, private evidence, staff roles and transactional adjustments. The dashboard reads configured membership benefits and progress. With no tiers configured it shows sample Classic, Signature and Privé cards. A card selection confers no benefits.
 - WA Control Room manages catalogue, staff permissions, fulfilment, inspection, finance and membership settings. Keep owner-only financial actions, idempotency, stock locks, private media and audits intact.
@@ -32,6 +33,8 @@ Use only [storefront-preview](https://github.com/myasimsk/waqaralanabi.com/tree/
 - Review campaign changes before publishing. The editor supports three lookbook frames, published products, validated gallery photographs and the opening sample in the two-piece Rack. Preserve fitted garment geometry. SEO changes apply to the rendered homepage. Legal drafts stay private and preview indexing stays disabled.
 - Warehouse uses migration 038. On hand includes reserved pieces. Damaged stock stays separate. Each SKU has one bin reference. Movement history starts when the trigger is installed. Receipt references are per PO and SKU. Record damage during receipt, close shortages with a reason and keep PO valuations separate from actual liabilities.
 - Pick and check every line before packing and dispatch. A failed attempt can be retried or sent back. Inspect the returned parcel once. Unpaid COD originals close without payment. Prepaid, credited and replacement exceptions stay in review without automatic settlement.
+- Finance uses migration 039. The same Pakistan business dates and historical item costs drive monthly statements and summary CSV. CSV money columns are minor units. Blank profit indicates incomplete costs. Use Print / Save PDF for a statement. Current balances always use all dates.
+- Owner and manager can read statements. The owner records simulated invoices and payments per PO and voids entries with a reason. Compare received value and damage before recording an invoice. Correct payments before voiding invoices that would otherwise leave an overpayment. Use a fresh reference for a corrected entry. Voids restate original periods. Stock purchases stay outside the operating expense form.
 
 ## Non-negotiable preview boundaries
 
@@ -44,7 +47,7 @@ Paid, delivered orders qualify within seven days. Require unused, unwashed piece
 Use Node 22+ and an isolated local PostgreSQL test database with TEST_DATABASE_URL set and the base schema and migrations applied as in `.github/workflows/backend-ci.yml`. Never point tests at the hosted database. From the repository root with backend dependencies installed, Playwright Core 1.56.1 and engine binaries available, set `WA_PLAYWRIGHT_MODULE` to the absolute path of its index.mjs and `CHROMIUM_EXECUTABLE_PATH` for a system Chrome binary.
 
 ```sh
-(cd backend && node --import tsx --test tests/circle-recovery.test.mjs tests/preview-checkout.test.mjs tests/admin-permissions.test.mjs tests/preview-environment.test.mjs)
+(cd backend && node --import tsx --test tests/*.test.mjs)
 for engine in chromium firefox webkit
 do
   WA_BROWSER="$engine" node qa/admin-controls.mjs
@@ -57,6 +60,7 @@ The recovery simulator runs only against loopback in development. The database-b
 
 ## Open items
 
+- Finance is a simulated management report. Supplier entries use their recording date and PKR only. Cash change assumes operating expenses are paid on their expense date. Formal books, tax reporting, bank reconciliation, receipt attachments and actual settlement are outside this release. Prepaid, credited and replacement returns to origin require a management decision. Keep automatic settlement off.
 - The hosted admin gate and signed-out access checks passed. Signed-in workflows used synthetic accounts in isolated PostgreSQL schemas. A hosted staff session was unavailable. If a dedicated preview staff session is provided later, confirm the protected dashboard and workspace navigation there without publishing test content over the shared preview.
 - Hosted password reset and standard email verification need a delivery provider. Preview registration uses the secure test order claim in the checkout tab. Preserve this boundary.
 - The owner must approve tier thresholds, actual benefits and any future financial activation. No live issuance or settlement was tested. Carrier handover and physical inspection are represented by simulated staff actions.
