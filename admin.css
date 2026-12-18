@@ -349,3 +349,5 @@ html[data-theme=dark] #view-warehouse :is(details,#whDashboard article){border-c
 #view-operations .table-wrap{max-width:100%;overflow-x:auto}
 #view-operations .panel h4{margin-top:1.5rem}
 @media(max-width:600px){.ops-record{grid-template-columns:minmax(0,1fr)}#view-operations .ops-bar{align-items:flex-start;flex-wrap:wrap}}
+#view-operations .form-grid label{color:var(--muted);font-size:12px}
+#view-operations .form-grid input,#view-operations .form-grid textarea,#view-operations .form-grid select{color:var(--ink)}

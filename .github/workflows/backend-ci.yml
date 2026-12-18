@@ -103,6 +103,15 @@ jobs:
           python -m venv "$RUNNER_TEMP/wa-bank-ui"
           "$RUNNER_TEMP/wa-bank-ui/bin/pip" install -q playwright==1.56.0
           "$RUNNER_TEMP/wa-bank-ui/bin/python" ../qa/refund-bank-ui.py
+      - name: Verify database-backed Operations browser and accessibility
+        env:
+          TEST_DATABASE_URL: postgresql://wa_test:wa_test@localhost:5432/wa_test
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wa-operations-driver" --no-audit --no-fund playwright-core@1.56.1 axe-core@4.10.3
+          export WA_PLAYWRIGHT_MODULE="$RUNNER_TEMP/wa-operations-driver/node_modules/playwright-core/index.mjs"
+          export WA_AXE_PATH="$RUNNER_TEMP/wa-operations-driver/node_modules/axe-core/axe.min.js"
+          export CHROMIUM_EXECUTABLE_PATH="$(command -v google-chrome)"
+          WA_BROWSER=chromium node --import tsx tests/browser/operations.mjs
       - name: Typecheck backend
         run: npm run typecheck
       - name: Build backend

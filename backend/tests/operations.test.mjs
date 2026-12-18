@@ -41,6 +41,12 @@ test("Operations permissions, retry and financial safeguards", {skip:!process.en
     assert.equal((await read(staff)).today.sales,undefined);
     assert.ok(!(await read(support)).rules.some(r=>r.key==="supplier"));
     await call(path,undefined,undefined,401);
+    assert.equal((await app.inject({url:path+"/scan",method:"POST",cookies:owner,payload:{},headers:{origin:"https://untrusted.example.test"}})).statusCode,403);
+    assert.equal((await app.inject({url:path+"/rule",method:"PATCH",cookies:owner,payload:{},headers:{"sec-fetch-site":"cross-site"}})).statusCode,403);
+    const summary=await read(owner,path+"?scope=summary");
+    assert.equal(summary.staff.length,0);
+    assert.equal(summary.tasks.length,0);
+    assert.equal(summary.history.length,0);
     const rule=overview.rules.find(r=>r.key==="orders");
     const change={key:rule.key,enabled:true,hours:12,revision:rule.revision};
     await call(path+"/rule",manager,change,403,"PATCH");
@@ -48,11 +54,16 @@ test("Operations permissions, retry and financial safeguards", {skip:!process.en
     await call(path+"/rule",owner,change,409,"PATCH");
     await call(path+"/scan",staff,{},403);
     await db.query("ALTER VIEW preview_supplier_balances RENAME TO test_unavailable");
+    // Shadow the public baseline view too, as CI applies all migrations there.
+    await db.query("CREATE VIEW preview_supplier_balances AS SELECT NULL::uuid AS id, 1/0 AS balance");
     assert.equal((await call(path+"/scan",owner,{})).json().state,"failed");
+    await db.query("DROP VIEW preview_supplier_balances");
     await db.query("ALTER VIEW test_unavailable RENAME TO preview_supplier_balances");
     const scans=await Promise.all([call(path+"/scan",owner,{}),call(path+"/scan",manager,{})]);
     assert.equal(scans.filter(r=>r.json().state==="success").length,1);
     assert.equal((await read()).history[0].attempts,2);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM admin_audit_logs WHERE action='operations.scan'")).rows[0].n,2);
+    assert.equal(new Date((await read()).history[0].bucket).getUTCMinutes(),0);
     assert.equal((await call(path+"/scan",owner,{})).json().state,"already checked");
     const assignee=overview.staff.find(r=>r.role==="fulfilment").id;
     const task={id:randomUUID(),workspace:"warehouse",reference:"Synthetic packing",note:"Check test SKU",assignee,due:new Date(Date.now()+3600000).toISOString()};
@@ -75,7 +86,11 @@ test("Operations permissions, retry and financial safeguards", {skip:!process.en
     const doc=path+"/document/"+f.expenses[0].document;
     await call(doc,support,undefined,403);
     await call(doc,undefined,undefined,401);
-    assert.equal((await call(doc,manager)).rawPayload.toString(),"%PDF-1.4 synthetic");
+    const download=await call(doc,manager);
+    assert.equal(download.rawPayload.toString(),"%PDF-1.4 synthetic");
+    assert.match(download.headers["cache-control"],/no-store/);
+    assert.match(download.headers["content-disposition"],/^attachment/);
+    assert.equal(download.headers["x-content-type-options"],"nosniff");
     await call(path+"/insights",staff,undefined,403);
     assert.ok(Array.isArray((await read(manager,path+"/insights")).products));
     const order=(await db.query("INSERT INTO orders(order_number,guest_email,currency,subtotal_minor,total_minor,status,payment_status,shipping_address_snapshot,payment_method) VALUES('WAT-SYNTHETIC','test@example.test','PKR',1000,1000,'confirmed','paid','{}','bank_transfer') RETURNING id")).rows[0];

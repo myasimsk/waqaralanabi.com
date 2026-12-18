@@ -141,7 +141,7 @@ async function loadOverview(){
   const get=path=>api("/admin/"+path).catch(()=>null);
   try{
     const [summary,latest,audit,operations]=await Promise.all([
-      get("overview"),get("orders?limit=5&offset=0"),manager?get("audit-logs?limit=4&offset=0"):null,get("operations"),
+      get("overview"),get("orders?limit=5&offset=0"),manager?get("audit-logs?limit=4&offset=0"):null,get("operations?scope=summary"),
     ]);
     if(!current())return;
     if(!summary)throw Error("Overview unavailable. Refresh to try again.");
@@ -208,7 +208,8 @@ let opsVersion=0,opsTaxRows=[];
 const opsEsc=escapeHtml;
 const opsOptions=(rows,display)=>rows.map(r=>'<option value="'+opsEsc(r.id)+'">'+opsEsc(display(r))+'</option>').join("");
 function opsActions(container,rules){
-  const open=(rules||[]).filter(r=>r.enabled&&r.count>0).sort((a,b)=>b.count-a.count);
+  const priority=["payment","packing","delivery","failed","returns","replacement","refund","stock","orders","supplier","support","campaign","retention"];
+  const open=(rules||[]).filter(r=>r.enabled&&r.count>0).sort((a,b)=>priority.indexOf(a.key)-priority.indexOf(b.key));
   container.innerHTML=open.length?open.map(r=>'<button class="row-action" type="button" data-ops-go="'+opsEsc(r.workspace)+'"><b>'+number(r.count)+'</b> '+opsEsc(r.label)+' ↗</button>').join(""):'<p>No enabled reminders currently due.</p>';
   container.querySelectorAll("button").forEach(b=>b.onclick=()=>setView(b.dataset.opsGo));
 }
@@ -218,6 +219,7 @@ function overviewOperations(result){
   const t=result.today;
   $("#todayOps").innerHTML='<div class="ops-measures"><div>Orders today<strong>'+number(t.orders)+'</strong></div><div>Payment pending<strong>'+number(t.pending)+'</strong></div><div>Processing<strong>'+number(t.packing)+'</strong></div>'+(management()?'<div>Net delivery revenue today<strong>'+money(t.sales)+'</strong></div><div>Expenses today<strong>'+money(t.expenses)+'</strong></div><div>Supplier balance<strong>'+money(t.supplier)+'</strong></div>':'')+'</div>';
   opsActions($("#priorityOps"),result.rules);
+  if(Number(t.overdue_tasks)>0){const b=document.createElement("button");b.className="row-action";b.textContent=number(t.overdue_tasks)+" overdue assigned tasks ↗";b.onclick=()=>setView("operations");$("#priorityOps").prepend(b);}
 }
 const opsRequest=(path,method,body)=>api("/admin/operations"+path,{method,body:JSON.stringify(body)});
 async function opsSubmit(button,fn,refresh=true){
@@ -227,7 +229,7 @@ async function opsSubmit(button,fn,refresh=true){
   finally{button.disabled=false;}
 }
 function opsTable(headers,rows){
-  return '<div class="table-wrap"><table><thead><tr>'+headers.map(h=>'<th>'+opsEsc(h)+'</th>').join("")+'</tr></thead><tbody>'+ (rows.length?rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join("")+'</tr>').join(""):'<tr><td colspan="'+headers.length+'">No records in this view.</td></tr>')+'</tbody></table></div>';
+  return '<div class="table-wrap" tabindex="0" role="region" aria-label="'+opsEsc(headers.join(', '))+'"><table><thead><tr>'+headers.map(h=>'<th>'+opsEsc(h)+'</th>').join("")+'</tr></thead><tbody>'+ (rows.length?rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join("")+'</tr>').join(""):'<tr><td colspan="'+headers.length+'">No records in this view.</td></tr>')+'</tbody></table></div>';
 }
 async function loadOperations(){
   const version=++opsVersion,current=()=>version===opsVersion&&state.currentView==="operations"&&state.admin;
@@ -245,13 +247,13 @@ async function loadOperations(){
     opsActions($("#opsAlerts"),d.rules);
     const taskForm=$("#opsTaskForm");
     taskForm.elements.assignee.innerHTML=opsOptions(d.staff||[],r=>r.email+" · "+r.role);
-    $("#opsTasks").innerHTML=(d.tasks||[]).map(t=>'<article class="ops-record"><div><b>'+opsEsc(t.reference)+'</b> · '+opsEsc(t.workspace)+'<p>'+opsEsc(t.note)+'</p><small>'+opsEsc(t.assigned_email)+' · '+opsEsc(date(t.due_at))+' · '+(t.completed_at?"Completed":new Date(t.due_at)<new Date()?"Overdue":"Open")+'</small>'+(t.completed_at?'<p>'+opsEsc(t.completion_note)+'</p>':'')+'</div><div><button class="row-action" data-task-go="'+opsEsc(t.workspace)+'">Open workspace ↗</button>'+(!t.completed_at?'<form data-task-id="'+opsEsc(t.id)+'"><label>Completion note<input name="note" required maxlength="500"></label><button class="row-action">Complete</button></form>':'')+'</div></article>').join("")||"<p>No assigned tasks.</p>";
+    $("#opsTasks").innerHTML=(d.tasks||[]).map(t=>'<article class="ops-record"><div><b>'+opsEsc(t.reference)+'</b> · '+opsEsc(t.workspace)+'<p>'+opsEsc(t.note)+'</p><small>'+opsEsc(t.assigned_email)+' · '+opsEsc(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",dateStyle:"medium",timeStyle:"short"}).format(new Date(t.due_at))+" PKT")+' · '+(t.completed_at?"Completed":new Date(t.due_at)<new Date()?"Overdue":"Open")+'</small>'+(t.completed_at?'<p>'+opsEsc(t.completion_note)+'</p>':'')+'</div><div><button class="row-action" data-task-go="'+opsEsc(t.workspace)+'">Open workspace ↗</button>'+(!t.completed_at?'<form data-task-id="'+opsEsc(t.id)+'"><label>Completion note<input name="note" required maxlength="500"></label><button class="row-action">Complete</button></form>':'')+'</div></article>').join("")||"<p>No assigned tasks.</p>";
     $("#opsTasks").querySelectorAll("[data-task-go]").forEach(b=>b.onclick=()=>setView(b.dataset.taskGo));
     $("#opsTasks").querySelectorAll("form").forEach(f=>f.onsubmit=e=>{e.preventDefault();void opsSubmit(f.querySelector("button"),()=>opsRequest("/task/"+f.dataset.taskId,"PATCH",{note:f.elements.note.value}));});
     if(manager){
       $("#opsRules").innerHTML=d.rules.map(r=>'<form class="ops-record" data-rule="'+opsEsc(r.key)+'"><div><strong>'+opsEsc(r.label)+'</strong><p>'+number(r.count)+' currently eligible</p></div><div class="ops-rule-controls"><label class="check-label"><input name="enabled" type="checkbox" '+(r.enabled?"checked":"")+(owner?"":" disabled")+'> Enabled</label><label>'+(['replacement','campaign'].includes(r.key)?"Hours ahead":"Hours elapsed")+'<input type="number" name="hours" min="1" max="2160" value="'+number(r.hours).replaceAll(",","")+'" '+(!owner||r.key==="stock"?"disabled":"")+' required></label>'+(owner?'<button class="row-action">Save rule</button>':'')+'</div></form>').join("");
       $("#opsRules").querySelectorAll("form").forEach(f=>f.onsubmit=e=>{e.preventDefault();const r=d.rules.find(r=>r.key===f.dataset.rule);void opsSubmit(f.querySelector("button"),()=>opsRequest("/rule","PATCH",{key:r.key,revision:r.revision,enabled:f.elements.enabled.checked,hours:Number(f.elements.hours.value)}));});
-      $("#opsHistory").innerHTML=opsTable(["Hour (UTC)","State","Attempts","Failure code"],(d.history||[]).map(h=>[opsEsc(new Date(h.bucket).toISOString().slice(0,16).replace("T"," ")),status(h.state),number(h.attempts),opsEsc(h.failure_code||"—")]));
+      $("#opsHistory").innerHTML=opsTable(["Hour (UTC)","State","Attempts","Failure code","Snapshot"],(d.history||[]).map(h=>[opsEsc(new Date(h.bucket).toISOString().slice(0,16).replace("T"," ")),status(h.state),number(h.attempts),opsEsc(h.failure_code||"—"),h.state==="success"?'<details><summary>Rule counts</summary>'+Object.entries(h.counts||{}).map(([key,value])=>'<p>'+opsEsc(d.rules.find(r=>r.key===key)?.label||key)+': '+number(value)+'</p>').join("")+'</details>':"—"]));
       const tax=$("#opsTaxForm");if(!tax.elements.from.value){tax.elements.from.value=monthStart();tax.elements.to.value=pakistanDate();}
       const results=await Promise.allSettled([api("/admin/operations/insights"),api("/admin/operations/finance?"+new URLSearchParams(new FormData(tax)))]);
       if(!current())return;

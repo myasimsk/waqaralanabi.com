@@ -76,6 +76,11 @@ try{
   const guard=async label=>{
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,label);
     assert.deepEqual(faults,[]);
+    if(process.env.WA_AXE_PATH){
+      if(!await page.evaluate(()=>!!window.axe))await page.addScriptTag({path:process.env.WA_AXE_PATH});
+      const violations=await page.evaluate(async()=> (await window.axe.run("#view-operations",{runOnly:["wcag2a","wcag2aa","wcag21aa"]})).violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)})));
+      assert.deepEqual(violations,[],label);
+    }
   };
   await page.setViewportSize({width,height:920});
   const open=name=>width<=720?by("#mobileWorkspace").selectOption(name):by('[data-view="'+name+'"]').click();

@@ -66,14 +66,17 @@ const uuid=z.uuid();
 export async function operationsRoutes(app:FastifyInstance){
  app.get("/admin/operations",async(req,reply)=>{
   const admin=await requireAdmin(req,reply);if(!admin)return;
+  const summary=(req.query as {scope?:string})?.scope==="summary";
   const c=await db.connect();try{
    const result=await counts(c);
    const rules=(await c.query("SELECT * FROM preview_operation_rules ORDER BY key")).rows.filter(r=>permitted(admin.role,definitions[r.key as Key][0])).map(r=>({...r,workspace:definitions[r.key as Key][0],label:definitions[r.key as Key][1],count:result[r.key as Key]}));
-   const tasks=(await c.query(`SELECT t.*,a.email AS assigned_email FROM preview_tasks t JOIN admin_users a ON a.id=t.assignee
+   const tasks=summary?[]:(await c.query(`SELECT t.*,a.email AS assigned_email FROM preview_tasks t JOIN admin_users a ON a.id=t.assignee
     WHERE ($1 OR assignee=$2) ORDER BY completed_at NULLS FIRST,due_at LIMIT 100`,[management(admin.role),admin.id])).rows.filter(t=>permitted(admin.role,t.workspace));
+   const taskScope=["orders","warehouse","inventory","returns","support","finance","marketing"].filter(view=>permitted(admin.role,view));
    const today=(await c.query(`SELECT (SELECT count(*)::int FROM orders WHERE order_number LIKE 'WAT-%' AND (placed_at AT TIME ZONE 'Asia/Karachi')::date=(now() AT TIME ZONE 'Asia/Karachi')::date) AS orders,
     (SELECT count(*)::int FROM orders WHERE order_number LIKE 'WAT-%' AND status='processing') AS packing,
-    (SELECT count(*)::int FROM orders WHERE order_number LIKE 'WAT-%' AND status='pending_payment') AS pending`)).rows[0];
+    (SELECT count(*)::int FROM orders WHERE order_number LIKE 'WAT-%' AND status='pending_payment') AS pending,
+    (SELECT count(*)::int FROM preview_tasks WHERE completed_at IS NULL AND due_at<=now() AND ($1 OR assignee=$2) AND workspace=ANY($3::text[])) AS overdue_tasks`,[management(admin.role),admin.id,taskScope])).rows[0];
    if(management(admin.role)){
     const finance=(await c.query(`SELECT coalesce(sum(amount) FILTER(WHERE metric='merchandise'),0)-coalesce(sum(amount) FILTER(WHERE metric='discounts'),0)+coalesce(sum(amount) FILTER(WHERE metric='shipping'),0)-coalesce(sum(amount) FILTER(WHERE metric='returned'),0) AS sales,
      coalesce(sum(amount) FILTER(WHERE metric LIKE 'expense_%'),0) AS expenses,
@@ -81,8 +84,8 @@ export async function operationsRoutes(app:FastifyInstance){
      FROM preview_finance_events WHERE day=(now() AT TIME ZONE 'Asia/Karachi')::date`)).rows[0];
     Object.assign(today,finance);
    }
-   return {today,rules,tasks,staff:management(admin.role)?(await c.query("SELECT id,email,role FROM admin_users WHERE is_active ORDER BY email")).rows:[],
-    history:management(admin.role)?(await c.query("SELECT * FROM preview_operation_runs ORDER BY bucket DESC LIMIT 24")).rows:[]};
+   return {today,rules,tasks,staff:!summary&&management(admin.role)?(await c.query("SELECT id,email,role FROM admin_users WHERE is_active ORDER BY email")).rows:[],
+    history:!summary&&management(admin.role)?(await c.query("SELECT * FROM preview_operation_runs ORDER BY bucket DESC LIMIT 24")).rows:[]};
   }finally{c.release();}
  });
  app.patch("/admin/operations/rule",async(req,reply)=>{
