@@ -1,3 +1,4 @@
+import {warehouseJourney} from "./warehouse-journey.mjs";
 import assert from "node:assert/strict";
 
 // Reuse the delivered synthetic order and the isolated PostgreSQL browser server.
@@ -59,6 +60,7 @@ export async function verifyControlRoom({browser,engine,width,localOrigin,adminP
   const {content}= (await test("GET","/storefront/content")).json();
   assert.equal(content.editorial.looks[0].product,polo.id);
   assert.equal(content.policyDrafts,undefined);
+  await warehouseJourney({page,polo,test,open,check});
   await by("#logoutButton").click();
   await by("#loginEmail").waitFor();
   await page.goto(localOrigin+"/?store=pk");

@@ -1,3 +1,4 @@
+import {pack} from "../packing.mjs";
 import {verifyControlRoom} from "./control-journey.mjs";
 import assert from "node:assert/strict";
 import {randomUUID,randomBytes} from "node:crypto";
@@ -22,6 +23,7 @@ export async function verifyReturnJourney({browser,engine,localOrigin,app}){
   const polo=products.find(p=>p.slug==="polo");
   const delivery=async number=>{
     for(const status of ["processing","shipped","delivered"]){
+      if(status==="shipped")await pack(app,cookies,number);
       await test("PATCH","/admin/orders/"+number+"/status",{status,reason:"Synthetic fulfilment"},cookies);
     }
   };

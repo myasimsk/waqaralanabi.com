@@ -33,8 +33,8 @@ async function readSummary(from: string, to: string) {
       WHERE o.order_number LIKE 'WAT-%' AND o.currency='PKR' AND r.status='completed'
       AND (r.completed_at AT TIME ZONE 'Asia/Karachi')::date BETWEEN $1 AND $2
     ), recovered AS (
-      SELECT COALESCE(sum(i.unit_cost_minor*l.quantity),0) AS recovered_cost,
-        COALESCE(sum(l.quantity) FILTER(WHERE i.unit_cost_minor IS NULL),0) AS missing_recovered
+      SELECT COALESCE(sum(i.unit_cost_minor*(l.quantity-l.damaged_units)),0) AS recovered_cost,
+        COALESCE(sum(l.quantity-l.damaged_units) FILTER(WHERE i.unit_cost_minor IS NULL),0) AS missing_recovered
       FROM order_return_items l JOIN order_items i ON l.order_item_id=i.id JOIN orders o ON o.id=i.order_id
       WHERE o.order_number LIKE 'WAT-%' AND o.currency='PKR' AND EXISTS(
         SELECT 1 FROM admin_audit_logs a WHERE a.entity_id=l.request_id AND a.action='return.inspect_pass'

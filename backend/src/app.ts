@@ -1,3 +1,4 @@
+import { warehouseRoutes } from "./routes/warehouse.js";
 import Fastify from "fastify";
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
@@ -149,6 +150,7 @@ export async function buildApp() {
 
   if (env.PREVIEW_CHECKOUT_ENABLED) {
     await app.register(storefrontContentRoutes);
+    await app.register(warehouseRoutes, { prefix:"/admin/warehouse" });
     await app.register(storeCreditRoutes);
     await app.register(replacementExpiryRoutes, { prefix: "/admin/replacement-expiry" });
     await app.register(circleRoutes, { prefix: "/admin/circle" });

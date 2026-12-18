@@ -215,7 +215,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
       SELECT
         (SELECT count(*) FROM orders)::int AS total,
         (SELECT count(*) FROM orders WHERE status='pending_payment')::int AS pending,
-        (SELECT count(*) FROM orders WHERE status IN ('confirmed','processing','shipped'))::int AS fulfilment,
+        (SELECT count(*) FROM orders WHERE status IN ('confirmed','processing','shipped') AND warehouse_stage IS DISTINCT FROM 'review')::int AS fulfilment,
         (SELECT count(*) FROM customers)::int AS customers,
         (SELECT count(*) FROM customers WHERE (created_at AT TIME ZONE 'Asia/Karachi')::date BETWEEN today-29 AND today)::int AS joined,
         (SELECT count(*) FROM customers WHERE (created_at AT TIME ZONE 'Asia/Karachi')::date BETWEEN today-59 AND today-30)::int AS previous,
@@ -389,7 +389,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     const order = await db.query(
       `SELECT o.id,o.order_number,o.customer_id,o.guest_email,o.currency,o.subtotal_minor,o.discount_minor,
               o.shipping_minor,o.tax_minor,o.total_minor,o.store_credit_minor,o.payment_method,o.payment_status,
-              o.status,o.delivery_estimate,o.shipping_quote_required,o.placed_at,o.shipped_at,o.delivered_at,
+              o.status,o.warehouse_stage,o.delivery_estimate,o.shipping_quote_required,o.placed_at,o.shipped_at,o.delivered_at,
               o.courier_name,o.tracking_number,o.shipping_address_snapshot,o.discount_code,
               (SELECT COALESCE(sum(r.refund_minor),0)::text FROM order_return_requests r WHERE r.order_id=o.id AND r.status='completed') AS refunded_minor, (SELECT COALESCE(sum(r.store_credit_issued_minor),0)::text FROM order_return_requests r WHERE r.order_id=o.id AND r.status='completed') AS return_credit_minor, c.email AS customer_email, c.full_name AS customer_name,
               (SELECT p.review_status FROM bank_transfer_proofs p

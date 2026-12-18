@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=control-33">
+<link rel="stylesheet" href="admin.css?v=warehouse-34">
 <link rel="stylesheet" href="returns.css?v=dispatch-tracking-1">
 </head>
 <body>
@@ -21,6 +21,7 @@
       <button class="nav-item active" data-view="overview"><span>◫</span>Overview</button>
       <button class="nav-item" data-view="customers"><span>♙</span>Customers</button>
       <button class="nav-item" data-view="inventory"><span>▦</span>Inventory</button>
+      <button class="nav-item" data-view="warehouse" hidden><span aria-hidden="true">▥</span>Warehouse</button>
       <button class="nav-item" data-view="orders"><span>▤</span>Orders</button>
       <button class="nav-item" data-view="returns"><span aria-hidden="true">↶</span>Returns &amp; exchanges</button>
       <button class="nav-item" data-view="support"><span aria-hidden="true">✉</span>Client Services</button>
@@ -71,7 +72,7 @@
         </div>
       <div class="dashboard-grid">
         <section class="panel"><div class="panel-heading"><div><p class="eyebrow">LATEST RECORDS</p><h3>Recent orders</h3></div><button class="text-action" data-go="orders">View all ↗</button></div><div class="table-wrap"><table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>STATUS</th><th>TOTAL</th></tr></thead><tbody id="recentOrders"><tr><td colspan="4" class="empty-cell">Loading records…</td></tr></tbody></table></div></section>
-        <section class="panel quick-panel"><p class="eyebrow">QUICK ACCESS</p><h3>Shortcuts</h3><button data-go="customers">Find a customer <span>↗</span></button><button data-go="orders">Review an order <span>↗</span></button><button data-go="activity">Review admin activity <span>↗</span></button><div class="loyalty-note"><b>LOYALTY PROGRAM</b><p>Points earning and redemption remain inactive until the programme rules are approved.</p></div></section>
+        <section class="panel quick-panel"><p class="eyebrow">QUICK ACCESS</p><h3>Shortcuts</h3><button data-go="warehouse">Warehouse queue <span>↗</span></button><button data-go="customers">Find a customer <span>↗</span></button><button data-go="orders">Review an order <span>↗</span></button><button data-go="activity">Review admin activity <span>↗</span></button><div class="loyalty-note"><b>LOYALTY PROGRAM</b><p>Points earning and redemption remain inactive until the programme rules are approved.</p></div></section>
       </div>
       </div>
     </section>
@@ -155,6 +156,14 @@
       <div class="toolbar"><input id="customerSearch" type="search" placeholder="Search customers…" autocomplete="off"><button id="customerSearchButton" class="primary-button">Search</button></div>
       <div class="panel"><div class="table-wrap"><table><thead><tr><th>CUSTOMER</th><th>EMAIL</th><th>ORDERS</th><th>LIFETIME VALUE</th><th>POINTS</th><th>STATUS</th><th></th></tr></thead><tbody id="customerRows"><tr><td colspan="7" class="empty-cell">Search or load customers to begin.</td></tr></tbody></table></div><div class="pagination"><span id="customerPageInfo">—</span><div><button id="customerPrev" disabled>Previous</button><button id="customerNext" disabled>Next</button></div></div></div>
       <div class="panel detail-panel" id="customerDetail" hidden></div>
+    </section>
+    <section class="view" id="view-warehouse">
+      <div class="ops-bar"><div><p class="eyebrow">TEST OPERATIONS · NO SHIPMENTS</p><h2>Stock &amp; fulfilment</h2></div>
+        <button type="button" id="whRefresh" class="row-action">Refresh</button></div>
+      <p role="status" id="whMessage"></p>
+      <div id="whDashboard"></div>
+      <nav id="whTabs" aria-label="Warehouse tools"></nav>
+      <div id="whWorkspace"></div>
     </section>
     <section class="view" id="view-orders">
       <div class="section-intro"><div><p class="eyebrow">COMMERCE OPERATIONS</p><h2>Orders</h2><p>Search by order number or customer email.</p></div></div>
@@ -320,6 +329,7 @@
   </form>
 </section>
 <dialog id="controlReview" aria-labelledby="reviewTitle"><form method="dialog"><button class="row-action">Close review</button></form><p class="eyebrow">PREVIEW · UNSAVED</p><h2 id="reviewTitle"></h2><div id="reviewBody"></div></dialog>
-<script src="admin.js?v=control-33"></script>
+<script src="warehouse.js?v=warehouse-34"></script>
+<script src="admin.js?v=warehouse-34"></script>
 </body>
 </html>

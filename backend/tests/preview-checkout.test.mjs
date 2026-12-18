@@ -1,3 +1,4 @@
+import {pack} from "./packing.mjs";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import test from "node:test";
@@ -417,12 +418,22 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal((await update("processing", tracking)).statusCode, 400);
       assert.equal((await update("processing")).statusCode, 200);
       assert.equal((await update("shipped", { courier: tracking.courier })).statusCode, 400);
+      assert.equal((await update("shipped", tracking)).statusCode, 409);
+      await pack(app,adminCookies,registration.orderNumber);
+      const customerTracking=async()=> (await app.inject({url:"/account/orders/"+registration.orderNumber,cookies:customerCookies,remoteAddress:"192.0.2.188"})).json().order;
+      assert.equal((await customerTracking()).warehouse_stage,"packed");
       assert.equal((await update("shipped", tracking)).statusCode, 200);
       const tracked = await app.inject({ url: "/account/orders/" + registration.orderNumber, cookies: customerCookies });
       assert.equal(tracked.statusCode, 200);
       assert.equal(tracked.json().order.tracking_number, tracking.number);
       assert.equal(tracked.json().order.courier_name, tracking.courier);
       assert.ok(tracked.json().order.shipped_at);
+      for(const [action,stage] of [["fail","failed_attempt"],["retry",null]]){
+        const outcome=await app.inject({method:"POST",url:"/admin/warehouse",cookies:adminCookies,
+          remoteAddress:"192.0.2.189",payload:{action,id:randomUUID(),number:registration.orderNumber,note:"Synthetic carrier update"}});
+        assert.equal(outcome.statusCode,200);
+        assert.equal((await customerTracking()).warehouse_stage,stage);
+      }
       assert.equal((await update("delivered")).statusCode, 200);
       const delivered = await app.inject({ url: "/account/orders", cookies: customerCookies });
       assert.ok(delivered.json().orders[0].delivered_at);
@@ -546,6 +557,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(mixed.statusCode, 201);
       const originalNumber = mixed.json().order.orderNumber;
       for (const status of ["processing", "shipped", "delivered"]) {
+        if(status==="shipped")await pack(app,adminCookies,originalNumber);
         const updated = await app.inject({
           method: "PATCH", url: "/admin/orders/" + originalNumber + "/status", cookies: adminCookies,
           payload: { status, reason: "Synthetic returns test" },
@@ -728,6 +740,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       };
       const financeBeforeReplacement = await readExchangeFinance();
       for (const status of ["processing", "shipped", "delivered"]) {
+        if(status==="shipped")await pack(app,adminCookies,replacementNumber);
         const updated = await app.inject({
           method: "PATCH", url: "/admin/orders/" + replacementNumber + "/status", cookies: adminCookies,
           payload: { status, reason: "Synthetic replacement fulfilment", tracking: status === "shipped" ? replacementTracking : undefined },
@@ -1073,6 +1086,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(covered.json().payment.bankInstructionsAvailable, false);
       const coveredNumber = covered.json().order.orderNumber;
       for (const status of ["processing", "shipped", "delivered"]) {
+        if(status==="shipped")await pack(app,adminCookies,coveredNumber);
         const result = await app.inject({method:"PATCH",url:"/admin/orders/"+coveredNumber+"/status",
           cookies:adminCookies,remoteAddress:"192.0.2.73",payload:{status,reason:"Synthetic fully credited order"}});
         assert.equal(result.statusCode, 200, result.body);
@@ -1107,6 +1121,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(mixedRefundPurchase.statusCode, 201, mixedRefundPurchase.body);
       const mixedNumber = mixedRefundPurchase.json().order.orderNumber;
       for (const status of ["processing", "shipped", "delivered"]) {
+        if(status==="shipped")await pack(app,adminCookies,mixedNumber);
         const result = await app.inject({method:"PATCH",url:"/admin/orders/"+mixedNumber+"/status",
           cookies:adminCookies,remoteAddress:"192.0.2.74",payload:{status,reason:"Synthetic mixedRefundPurchase payment order"}});
         assert.equal(result.statusCode, 200, result.body);
@@ -1143,6 +1158,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(splitPurchase.statusCode,201,splitPurchase.body);
       const splitNumber = splitPurchase.json().order.orderNumber;
       for (const status of ["processing","shipped","delivered"]) {
+        if(status==="shipped")await pack(app,adminCookies,splitNumber);
         const result = await app.inject({method:"PATCH",url:"/admin/orders/"+splitNumber+"/status",
           cookies:adminCookies,remoteAddress:"192.0.2.76",payload:{status,reason:"Synthetic partial refund order"}});
         assert.equal(result.statusCode,200,result.body);
@@ -1178,11 +1194,16 @@ test("preview checkout advertises test mode and rejects real contact and payment
           const result = await operate(claim.requestId,action);
           assert.equal(result.statusCode,200,result.body);
         }
-        const inspect = () => operate(claim.requestId,"inspect_pass",undefined,adminCookies,true);
+        const grade=units=>app.inject({method:"PATCH",url:"/admin/returns/"+claim.requestId,cookies:adminCookies,
+          remoteAddress:"192.0.2.194",payload:{action:"inspect_pass",restock:true,note:"Mixed condition",
+            damage:[{line:secondLine.id,units}]}});
+        const mixed=selection.length===2;
+        if(mixed)assert.equal((await grade(3)).statusCode,409);
+        const inspect = () => mixed?grade(1):operate(claim.requestId,"inspect_pass",undefined,adminCookies,true);
         assert.deepEqual((await Promise.all([inspect(),inspect()])).map(r=>r.statusCode).sort(),[200,409]);
         for (const [line,quantity] of selection) {
           const id=lineVariant[line.id];
-          accumulatedStock.set(id,(accumulatedStock.get(id)||0)+quantity);
+          accumulatedStock.set(id,(accumulatedStock.get(id)||0)+quantity-(line.id===secondLine.id?1:0));
         }
         const expectedStock=initialStock.map(row=>({...row,stock_on_hand:row.stock_on_hand+(accumulatedStock.get(row.id)||0)}));
         assert.deepEqual(await stockSnapshot(),expectedStock);
@@ -1223,6 +1244,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
         assert.equal(purchase.statusCode,201);
         const number=purchase.json().order.orderNumber;
         for(const status of ["processing","shipped","delivered"]){
+          if(status==="shipped")await pack(app,adminCookies,number);
           assert.equal((await send("PATCH","/admin/orders/"+number+"/status",adminCookies,
             {status,reason:"Synthetic full exchange"})).statusCode,200);
         }
@@ -1256,6 +1278,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
         assert.equal((await review(exchange.requestId,"complete")).statusCode,409);
         const replacement=(await view(customerCookies)).requests.find(r=>r.id===exchange.requestId);
         for(const status of ["processing","shipped","delivered"]){
+          if(status==="shipped")await pack(app,adminCookies,replacement.replacement_order_number);
           assert.equal((await send("PATCH","/admin/orders/"+replacement.replacement_order_number+"/status",adminCookies,
             {status,reason:"Synthetic full replacement delivery"})).statusCode,200);
         }
@@ -1272,6 +1295,7 @@ test("preview checkout advertises test mode and rejects real contact and payment
         assert.equal(second.statusCode,201);
         const refundNumber=second.json().order.orderNumber;
         for(const status of ["processing","shipped","delivered"]){
+          if(status==="shipped")await pack(app,adminCookies,refundNumber);
           assert.equal((await send("PATCH","/admin/orders/"+refundNumber+"/status",adminCookies,
             {status,reason:"Synthetic full refund"})).statusCode,200);
         }

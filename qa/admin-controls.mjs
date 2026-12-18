@@ -8,10 +8,10 @@ const browser=await engines[engine].launch(engine==="chromium"?{
   executablePath:process.env.CHROMIUM_EXECUTABLE_PATH,args:["--no-sandbox"],
 }:{});
 const origin="https://waqar-al-anabi-preview.pages.dev";
-const views=["overview","customers","inventory","orders","returns","support","circle","commercial","content","finance","staff","activity","newsletter"];
+const views=["overview","customers","inventory","warehouse","orders","returns","support","circle","commercial","content","finance","staff","activity","newsletter"];
 const restricted={
   manager:["circle","commercial","staff"],
-  support:["circle","commercial","content","finance","staff","activity"],
+  support:["warehouse","circle","commercial","content","finance","staff","activity"],
   fulfilment:["returns","support","circle","commercial","content","finance","staff","activity","newsletter"],
 };
 const payloads={
@@ -19,6 +19,7 @@ const payloads={
   orders:{orders:[],pagination:{total:0}},
   overview:{orders:{total:0},revenue:{paidMinor:0,currency:"PKR"},inventory:{availableUnits:0}},
   inventory:{inventory:[]},
+  warehouse:{stock:[],lines:[],receipts:[],suppliers:[],queue:[]},
   returns:{requests:[]},
   support:{tickets:[]},
   circle:{tiers:[],revision:1},

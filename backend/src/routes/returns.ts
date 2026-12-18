@@ -38,6 +38,7 @@ const reviewSchema = z.object({
   note: z.string().trim().min(5).max(500),
   shippingMinor: z.number().int().min(0).max(1_000_000).optional(),
   restock: z.boolean().default(false),
+  damage:z.array(z.object({line:z.uuid(),units:z.number().int().nonnegative()})).max(100).default([]),
   bankRevision: z.uuid().optional(),
   settleAsCredit: z.boolean().default(false),
 });
@@ -131,7 +132,7 @@ const requestsQuery = `
     replacement.total_minor AS replacement_total_minor, replacement.status AS replacement_status, r.replacement_items,
     COALESCE((
       SELECT jsonb_agg(jsonb_build_object('name', i.product_name_snapshot, 'size', i.size_snapshot,
-        'colour', i.color_snapshot, 'quantity', l.quantity, 'creditMinor', l.credit_minor::text))
+        'colour', i.color_snapshot, 'line',l.order_item_id, 'quantity', l.quantity, 'creditMinor', l.credit_minor::text))
       FROM order_return_items l JOIN order_items i ON i.id=l.order_item_id WHERE l.request_id=r.id
     ), '[]'::jsonb) AS items
   , CASE WHEN $1::uuid IS NULL THEN COALESCE((
@@ -392,7 +393,8 @@ export async function adminReturnRoutes(app: FastifyInstance) {
         hasRefund && !record.refund_authorized_at ? { authorize_refund: "received" } :
         { complete: "completed" };
       const status = (next as Partial<Record<typeof action, string>>)[action];
-      if (!status || (restock && action !== "inspect_pass")) {
+      await client.query("SELECT set_config('wa.stock_reason',$1,true)",["Return "+action+" · "+record.id]);
+      if (!status || (restock && action !== "inspect_pass") || (parsed.data.damage.length&&!restock)) {
         await rollback(client);
         return reply.code(409).send({ message: "This action is unavailable at the current request stage." });
       }
@@ -455,17 +457,24 @@ export async function adminReturnRoutes(app: FastifyInstance) {
         }
       }
       if (restock) {
-        const inventory = await client.query<{ variant_id: string | null; quantity: string }>(
-          `SELECT i.variant_id, sum(l.quantity)::text AS quantity
+        const inventory = await client.query<{ variant_id: string | null; quantity: number; line:string }>(
+          `SELECT i.variant_id,l.quantity,l.order_item_id AS line
            FROM order_return_items l JOIN order_items i ON i.id=l.order_item_id
-           WHERE l.request_id=$1 GROUP BY i.variant_id ORDER BY i.variant_id`, [record.id],
+           WHERE l.request_id=$1 ORDER BY i.variant_id`, [record.id],
         );
+        const damage=new Map(parsed.data.damage.map(row=>[row.line,row.units]));
+        if(damage.size!==parsed.data.damage.length||parsed.data.damage.some(d=>!inventory.rows.some(r=>r.line===d.line&&d.units<=r.quantity))){
+          await rollback(client);
+          return reply.code(409).send({message:"Match damage counts to the inspected return lines."});
+        }
         if (inventory.rows.some(({ variant_id }) => !variant_id)) {
           await rollback(client);
           return reply.code(409).send({ message: "A returned item is missing its inventory variant. Record inspection without restocking and review inventory separately." });
         }
-        for (const { variant_id, quantity } of inventory.rows) {
-          await client.query("UPDATE product_variants SET stock_on_hand=stock_on_hand+$2, updated_at=now() WHERE id=$1", [variant_id, quantity]);
+        for (const { variant_id, quantity,line } of inventory.rows) {
+          const damaged=damage.get(line)||0;
+          await client.query("UPDATE order_return_items SET damaged_units=$3 WHERE request_id=$1 AND order_item_id=$2",[record.id,line,damaged]);
+          await client.query("UPDATE product_variants SET stock_on_hand=stock_on_hand+$2, damaged_units=damaged_units+$3,updated_at=now() WHERE id=$1", [variant_id, quantity-damaged,damaged]);
         }
       }
       if (action === "approve") {
@@ -546,7 +555,7 @@ export async function adminReturnRoutes(app: FastifyInstance) {
       );
       await client.query(
         "INSERT INTO admin_audit_logs (admin_user_id,action,entity_type,entity_id,reason,metadata) VALUES ($1,$2,'order_return_request',$3,$4,$5)",
-        [admin.id, "return." + action, record.id, note, JSON.stringify({ status, restocked: restock, issuedCreditMinor: issued.toString(), restoredCreditMinor: restored.toString(), cancelledReplacementId: action === "inspect_fail" ? record.replacement_order_id : null })],
+        [admin.id, "return." + action, record.id, note, JSON.stringify({ status, restocked: restock, damage:parsed.data.damage, issuedCreditMinor: issued.toString(), restoredCreditMinor: restored.toString(), cancelledReplacementId: action === "inspect_fail" ? record.replacement_order_id : null })],
       );
       await client.query("COMMIT");
       return { status, replacementOrderId: replacement?.orderId ?? record.replacement_order_id, testOnly: true };

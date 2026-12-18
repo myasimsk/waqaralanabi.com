@@ -70,12 +70,21 @@ function discardEditorChanges(forms=editForms()){
   return true;
 }
 window.addEventListener("beforeunload",event=>{
-  if(!state.admin||(!editForms().some(editorHasChanges)&&!hasNewEdits&&!queuedPhotos.length&&!contentDirty))return;
+  if(!state.admin||(!editForms().some(editorHasChanges)&&!hasNewEdits&&!queuedPhotos.length&&!contentDirty&&!warehouse?.dirty()))return;
   event.preventDefault();
   event.returnValue="";
 });
 
+const warehouse=window.waStockroom?.({api,API,$,esc:escapeHtml,management:()=>management(),money,date,
+  order(number){
+    $("#orderSearch").value=state.orderSearch=number;
+    $("#orderStatus").value=state.orderStatus="";
+    state.orderOffset=0;
+    setView("orders");void loadOrderDetail(number);
+  }
+});
 function setView(name) {
+  if(state.currentView==="warehouse"&&!warehouse?.leave()){syncMobileWorkspace();return;}
   if(state.currentView==="inventory"&&name!=="inventory"&&!discardEditorChanges()){
     syncMobileWorkspace();
     return;
@@ -89,11 +98,12 @@ function setView(name) {
   syncMobileWorkspace();
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
   document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===name));
-  const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",orders:"Orders",returns:"Returns & exchanges",support:"Client Services",content:"Storefront copy",circle:"WA Circle",commercial:"Delivery & discounts",finance:"Finance",staff:"Staff access","activity":"Activity log",newsletter:"Newsletter"};
+  const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",warehouse:"Warehouse",orders:"Orders",returns:"Returns & exchanges",support:"Client Services",content:"Storefront copy",circle:"WA Circle",commercial:"Delivery & discounts",finance:"Finance",staff:"Staff access","activity":"Activity log",newsletter:"Newsletter"};
   $("#pageTitle").textContent=titles[name] || "Overview";
   notice("");
   if(name==="overview")void loadOverview();
   if(name==="inventory") loadInventory();
+  if(name==="warehouse")void warehouse?.open();
   if(name==="customers") loadCustomers();
   if(name==="orders") loadOrders();
   if(name==="returns") void loadReturns();
@@ -203,7 +213,7 @@ $("#reviewLow").onclick=()=>{
 };
 let inventoryCache=[];
 async function loadInventory(){ $("#inventoryRows").innerHTML='<tr><td colspan="9" class="empty-cell">Loading inventory…</td></tr>';try{const d=await api("/admin/inventory");inventoryCache=d.inventory||[];populateRecommendations($("#productForm"));const p=new Map();inventoryCache.forEach(x=>p.set(x.product_id,{id:x.product_id,name:x.name}));$("#inventoryProducts").textContent=number(p.size);$("#inventoryVariants").textContent=number(inventoryCache.filter(x=>x.variant_id).length);$("#inventoryAvailable").textContent=number(inventoryCache.filter(x=>x.product_active&&x.variant_active).reduce((n,x)=>n+Number(x.available_quantity||0),0));$("#inventoryReserved").textContent=number(inventoryCache.reduce((n,x)=>n+Number(x.reserved_quantity||0),0));$("#inventoryLow").textContent=number(inventoryCache.filter(x=>x.product_active&&x.variant_active&&x.low_stock).length);$("#variantProduct").innerHTML=p.size?[...p.values()].map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join(""):'<option value="">Create a product first</option>';renderInventory();}catch(e){$("#inventoryRows").innerHTML='<tr><td colspan="9" class="empty-cell">'+escapeHtml(e.message)+'</td></tr>';}}
-function renderInventory(){const term=$("#inventorySearch").value.trim().toLowerCase(),f=$("#inventoryFilter").value;const rows=inventoryCache.filter(x=>[x.name,x.slug,x.sku,x.colour,x.size].some(v=>String(v||"").toLowerCase().includes(term))&&(f==="all"||(f==="published-low"&&x.product_active&&x.variant_active&&x.low_stock)||(f==="low"&&x.low_stock)||(f==="out"&&x.variant_id&&Number(x.available_quantity||0)===0)||(f==="reserved"&&x.variant_id&&Number(x.reserved_quantity||0)>0)||(f==="inactive"&&!x.product_active)));const displayedProducts=new Set();$("#inventoryRows").innerHTML=rows.length?rows.map(x=>{const firstRow=!displayedProducts.has(x.product_id);displayedProducts.add(x.product_id);if(!x.variant_id)return '<tr><td><b>'+escapeHtml(x.name)+'</b><small class="table-subline">No variants yet</small><button class="row-action" data-edit-product="'+escapeHtml(x.product_id)+'">Edit</button></td><td colspan="7">—</td><td><button class="row-action" data-product-status="'+escapeHtml(x.product_id)+'" data-active="'+String(!x.product_active)+'">'+(x.product_active?'Deactivate':'Activate')+'</button></td></tr>';const a=Number(x.available_quantity||0),s=!x.product_active?'Inactive':(!x.variant_active?'Variant inactive':(a===0?'Out of stock':(x.low_stock?'Low stock':'In stock')));return '<tr class="'+(x.low_stock?'low-stock-row':'')+'"><td><b>'+escapeHtml(x.name)+'</b><small class="table-subline">'+escapeHtml(x.sku)+'</small>'+(firstRow?'<button class="row-action" data-edit-product="'+escapeHtml(x.product_id)+'">Edit product</button> ':'')+'<button class="row-action" data-edit-variant="'+escapeHtml(x.variant_id)+'">Edit variant</button></td><td>'+escapeHtml(x.colour)+'</td><td>'+escapeHtml(x.size)+'</td><td>'+number(x.stock_on_hand)+'</td><td>'+number(x.reserved_quantity)+'</td><td><b>'+number(a)+'</b></td><td>'+number(x.low_stock_threshold)+'</td><td><span class="stock-pill '+(x.low_stock?'warning':(a===0?'danger':'good'))+'">'+escapeHtml(s)+'</span></td><td><form class="stock-adjust" data-stock-form="'+escapeHtml(x.variant_id)+'"><input name="stockOnHand" aria-label="New total stock quantity" title="New total units on hand; cannot be below reserved units" type="number" min="'+String(x.reserved_quantity)+'" value="'+String(x.stock_on_hand)+'" required><input name="reason" aria-label="Reason for stock adjustment" placeholder="Reason required (e.g. received 12)" minlength="5" maxlength="500" required><button>Save</button></form></td></tr>';}).join(""):'<tr><td colspan="9" class="empty-cell">No matching inventory records.</td></tr>';$("#inventoryRows").querySelectorAll("[data-stock-form]").forEach(form=>form.addEventListener("submit",async e=>{e.preventDefault();const v=new FormData(form),b=form.querySelector("button");b.disabled=true;try{await api("/admin/inventory/variants/"+encodeURIComponent(form.dataset.stockForm)+"/stock",{method:"PATCH",body:JSON.stringify({stockOnHand:Number(v.get("stockOnHand")),reason:String(v.get("reason")).trim()})});notice("Stock updated and recorded in the admin activity log.");await loadInventory();}catch(err){notice(err.message);b.disabled=false;}}));$("#inventoryRows").querySelectorAll("[data-edit-product]").forEach(b=>b.addEventListener("click",()=>{const p=inventoryCache.find(x=>x.product_id===b.dataset.editProduct);if(!p||!discardEditorChanges())return;const f=$("#editProductForm");f.elements.productId.value=p.product_id;f.elements.name.value=p.name||"";f.elements.slug.value=p.slug||"";f.elements.category.value=p.category||"Unisex";f.elements.price.value=(Number(p.price_minor||0)/100).toFixed(2);f.elements.description.value=p.description||"";f.elements.imageUrls.value=(p.image_urls|| (p.image_url?[p.image_url]:[])).join("\n");f.elements.isActive.checked=Boolean(p.product_active);f.dataset.published=String(p.product_active);loadEditableProductFields(f,p);editSnapshots.set(f,editorSnapshot(f));f.hidden=false;showProductPhotos(p.product_id);f.scrollIntoView({behavior:"smooth",block:"center"});}));
+function renderInventory(){const term=$("#inventorySearch").value.trim().toLowerCase(),f=$("#inventoryFilter").value;const rows=inventoryCache.filter(x=>[x.name,x.slug,x.sku,x.colour,x.size].some(v=>String(v||"").toLowerCase().includes(term))&&(f==="all"||(f==="published-low"&&x.product_active&&x.variant_active&&x.low_stock)||(f==="low"&&x.low_stock)||(f==="out"&&x.variant_id&&Number(x.available_quantity||0)===0)||(f==="reserved"&&x.variant_id&&Number(x.reserved_quantity||0)>0)||(f==="inactive"&&!x.product_active)));const displayedProducts=new Set();$("#inventoryRows").innerHTML=rows.length?rows.map(x=>{const firstRow=!displayedProducts.has(x.product_id);displayedProducts.add(x.product_id);if(!x.variant_id)return '<tr><td><b>'+escapeHtml(x.name)+'</b><small class="table-subline">No variants yet</small><button class="row-action" data-edit-product="'+escapeHtml(x.product_id)+'">Edit</button></td><td colspan="7">—</td><td><button class="row-action" data-product-status="'+escapeHtml(x.product_id)+'" data-active="'+String(!x.product_active)+'">'+(x.product_active?'Deactivate':'Activate')+'</button></td></tr>';const a=Number(x.available_quantity||0),s=!x.product_active?'Inactive':(!x.variant_active?'Variant inactive':(a===0?'Out of stock':(x.low_stock?'Low stock':'In stock')));return '<tr class="'+(x.low_stock?'low-stock-row':'')+'"><td><b>'+escapeHtml(x.name)+'</b><small class="table-subline">'+escapeHtml(x.sku)+'</small>'+(firstRow?'<button class="row-action" data-edit-product="'+escapeHtml(x.product_id)+'">Edit product</button> ':'')+'<button class="row-action" data-edit-variant="'+escapeHtml(x.variant_id)+'">Edit variant</button></td><td>'+escapeHtml(x.colour)+'</td><td>'+escapeHtml(x.size)+'</td><td>'+number(x.stock_on_hand)+'</td><td>'+number(x.reserved_quantity)+'</td><td><b>'+number(a)+'</b></td><td>'+number(x.low_stock_threshold)+'</td><td><span class="stock-pill '+(x.low_stock?'warning':(a===0?'danger':'good'))+'">'+escapeHtml(s)+'</span></td><td><form class="stock-adjust" data-stock-form="'+escapeHtml(x.variant_id)+'"><input name="stockOnHand" aria-label="New total stock quantity" title="New total units on hand; cannot be below reserved units" type="number" min="'+String(x.reserved_quantity)+'" value="'+String(x.stock_on_hand)+'" required><input name="reason" aria-label="Reason for stock adjustment" placeholder="Reason required (e.g. received 12)" minlength="5" maxlength="500" required><button>Save</button></form></td></tr>';}).join(""):'<tr><td colspan="9" class="empty-cell">No matching inventory records.</td></tr>';$("#inventoryRows").querySelectorAll("[data-stock-form]").forEach(form=>form.addEventListener("submit",async e=>{e.preventDefault();const v=new FormData(form),b=form.querySelector("button");b.disabled=true;try{await api("/admin/inventory/variants/"+encodeURIComponent(form.dataset.stockForm)+"/stock",{method:"PATCH",body:JSON.stringify({stockOnHand:Number(v.get("stockOnHand")),expectedStockOnHand:Number(form.elements.stockOnHand.defaultValue),reason:String(v.get("reason")).trim()})});notice("Stock updated and recorded in the admin activity log.");await loadInventory();}catch(err){notice(err.message);b.disabled=false;}}));$("#inventoryRows").querySelectorAll("[data-edit-product]").forEach(b=>b.addEventListener("click",()=>{const p=inventoryCache.find(x=>x.product_id===b.dataset.editProduct);if(!p||!discardEditorChanges())return;const f=$("#editProductForm");f.elements.productId.value=p.product_id;f.elements.name.value=p.name||"";f.elements.slug.value=p.slug||"";f.elements.category.value=p.category||"Unisex";f.elements.price.value=(Number(p.price_minor||0)/100).toFixed(2);f.elements.description.value=p.description||"";f.elements.imageUrls.value=(p.image_urls|| (p.image_url?[p.image_url]:[])).join("\n");f.elements.isActive.checked=Boolean(p.product_active);f.dataset.published=String(p.product_active);loadEditableProductFields(f,p);editSnapshots.set(f,editorSnapshot(f));f.hidden=false;showProductPhotos(p.product_id);f.scrollIntoView({behavior:"smooth",block:"center"});}));
 if(management())$("#inventoryRows").querySelectorAll("[data-edit-product]").forEach(edit=>{
   const copy=document.createElement("button");
   copy.type="button";copy.className="row-action";copy.textContent="Duplicate";
@@ -840,6 +850,16 @@ async function loadOrderDetail(orderNumber) {
       delivery.append(summary);
     }
     panel.querySelector(".detail-grid").after(delivery);
+    if(warehouse&&state.admin.role!=="support"&&"warehouse_stage" in o&&["processing","shipped"].includes(o.status)){
+      const stage=o.warehouse_stage;
+      if(o.status==="processing"&&stage!=="packed")panel.querySelector('[data-order-status="shipped"]')?.remove();
+      if(o.status==="shipped"&&stage)panel.querySelector('[data-order-status="delivered"]')?.remove();
+      const button=document.createElement("button");
+      button.className="row-action";
+      button.textContent="Open warehouse · "+(stage||o.status).replaceAll("_"," ")+" ↗";
+      button.onclick=()=>{warehouse.focus(orderNumber);setView("warehouse");};
+      delivery.prepend(button);
+    }
     if(o.status==="processing"){
       const dispatch=panel.querySelector('[data-order-status="shipped"]');
       if(dispatch){
@@ -956,7 +976,7 @@ async function loadReturns(){
         (item.admin_note?'<p>'+escapeHtml(item.admin_note)+'</p>':"")+
         (editable&&available.length?'<form data-return-review="'+escapeHtml(item.id)+'"><label>Action<select name="action">'+available.map(action=>'<option value="'+action+'">'+escapeHtml(labels[action])+'</option>').join("")+'</select></label>'+
           (exchange&&item.status==="requested"?'<label data-return-shipping>Exchange shipping charge (PKR)<input name="shipping" type="number" min="0" max="10000" step="0.01" required></label>':"")+
-          (available.includes("inspect_pass")?'<label data-return-restock><input type="checkbox" name="restock"> Return all inspected items to sellable stock</label>':"")+
+          (available.includes("inspect_pass")?'<label data-return-restock><input type="checkbox" name="restock"> Classify inspected items for stock</label><div data-grade hidden><p>Enter damaged units. Remaining units go back on sale.</p>'+item.items.filter(l=>l.line).map(l=>'<label>Damaged · '+escapeHtml(l.name+" "+l.colour+" "+l.size+" / "+l.quantity)+'<input data-grade-line="'+escapeHtml(l.line)+'" type="number" min="0" max="'+Number(l.quantity)+'" value="0" required></label>').join("")+'</div>':"")+
           (canSettleCredit&&available.includes("complete")?'<label><input type="checkbox" name="settleAsCredit"> Settle as store credit with customer consent</label>':"")+
           '<label>Note for customer<input name="note" minlength="5" maxlength="500" required></label><button class="row-action" type="submit">Save review</button><p role="status"></p></form>':"")+'</article>';
     }).join(""):"<p>No return or exchange requests yet.</p>";
@@ -993,8 +1013,13 @@ async function loadReturns(){
       const {action,shipping,restock}=form.elements;
       const updateFields=()=>{
         if(shipping){shipping.disabled=action.value!=="approve";shipping.closest("label").hidden=shipping.disabled;}
-        if(restock){restock.disabled=action.value!=="inspect_pass";restock.closest("label").hidden=restock.disabled;}
+        if(restock){restock.disabled=action.value!=="inspect_pass";restock.closest("label").hidden=restock.disabled;
+          const grade=$("[data-grade]",form);
+          grade.hidden=restock.disabled||!restock.checked;
+          grade.querySelectorAll("input").forEach(input=>input.disabled=grade.hidden);
+        }
       };
+      restock?.addEventListener("change",updateFields);
       action.addEventListener("change",updateFields);
       updateFields();
       form.addEventListener("submit",async event=>{
@@ -1003,6 +1028,7 @@ async function loadReturns(){
         button.disabled=true;
         try{
           await api("/admin/returns/"+encodeURIComponent(form.dataset.returnReview),{method:"PATCH",body:JSON.stringify({
+            damage:[...form.querySelectorAll("[data-grade-line]:enabled")].map(input=>({line:input.dataset.gradeLine,units:input.valueAsNumber})),
             bankRevision:form.dataset.bankRevision,action:fields.get("action"),note:fields.get("note"),restock:fields.has("restock"),settleAsCredit:fields.has("settleAsCredit"),
             shippingMinor:fields.has("shipping")?Math.round(Number(fields.get("shipping"))*100):undefined
           })});
@@ -1563,6 +1589,7 @@ async function enterAdmin(admin) {
   state.admin=admin; $("#adminEmail").textContent=admin.email; $("#adminRole").textContent=admin.role.toUpperCase();
   $("#view-inventory").classList.toggle("inventory-read-only",!["owner","manager"].includes(admin.role));
   const permissions={
+    warehouse:["owner","manager","fulfilment"],
     returns:["owner","manager","support"],
     support:["owner","manager","support"],
     circle:["owner"],
@@ -1587,7 +1614,7 @@ $("#loginForm").addEventListener("submit",async e=>{
   finally { button.disabled=false; }
 });
 $("#logoutButton").addEventListener("click",async()=>{
-if((hasNewEdits||queuedPhotos.length||contentDirty||editForms().some(editorHasChanges))&&!confirm("Sign out and discard unsaved changes?"))return;
+if((hasNewEdits||queuedPhotos.length||contentDirty||warehouse?.dirty()||editForms().some(editorHasChanges))&&!confirm("Sign out and discard unsaved changes?"))return;
 try{await api("/admin/logout",{method:"POST"});}catch(error){if(error.status!==401){notice("Sign-out could not be confirmed. Please try again.");return;}} endSession();});
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.go)));

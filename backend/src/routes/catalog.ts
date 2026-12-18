@@ -51,6 +51,7 @@ const productEdit = productSchema.extend({
 });
 class EditConflict extends Error {}
 const stockSchema = z.object({
+  expectedStockOnHand:z.number().int().nonnegative().optional(),
   stockOnHand: z.number().int().min(0).max(1_000_000),
   reason: z.string().trim().min(5).max(500),
 });
@@ -326,6 +327,7 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
     const client = await db.connect();
     try {
       await client.query("BEGIN");
+      await client.query("SELECT set_config('wa.stock_reason',$1,true)",[reason]);
       const locked = await client.query(
         "SELECT id, sku, stock_on_hand, reserved_quantity FROM product_variants WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE",
         [rows.map(row => row.id)],
@@ -369,6 +371,11 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
         await client.query("ROLLBACK");
         return reply.code(404).send({ error: "VARIANT_NOT_FOUND" });
       }
+      if(parsed.data.expectedStockOnHand!==undefined&&current.rows[0]!.stock_on_hand!==parsed.data.expectedStockOnHand){
+        await client.query("ROLLBACK");
+        return reply.code(409).send({message:"Stock changed since this view loaded. Refresh inventory and try again."});
+      }
+      await client.query("SELECT set_config('wa.stock_reason',$1,true)",[parsed.data.reason]);
       if (parsed.data.stockOnHand < current.rows[0]!.reserved_quantity) {
         await client.query("ROLLBACK");
         return reply.code(409).send({ error: "STOCK_BELOW_RESERVED", message: "Available stock cannot be reduced below the quantity already reserved." });

@@ -158,6 +158,7 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
       }
 
       const number = orderNumber(preview);
+      await client.query("SELECT set_config('wa.stock_reason',$1,true)",["Checkout · "+number]);
       if (input.expectedSubtotalMinor !== undefined && input.expectedSubtotalMinor !== subtotal) {
         await client.query("ROLLBACK");
         return reply.code(409).send({error:"PRICE_CHANGED",message:"A price has changed. Review the updated bag before placing your order."});
@@ -368,6 +369,7 @@ export async function orderAdminRoutes(app: FastifyInstance): Promise<void> {
       if(!proof.rowCount){await client.query("ROLLBACK");return reply.code(409).send({error:"PENDING_PROOF_NOT_FOUND"});}
       if(parsed.data.decision==="approve"){
         await client.query("UPDATE bank_transfer_proofs SET review_status='approved',review_reason=$1,reviewed_by_admin_id=$2,reviewed_at=now() WHERE id=$3",[parsed.data.reason,admin.id,proof.rows[0]!.id]);
+        await client.query("SELECT set_config('wa.stock_reason',$1,true)",["Payment approved · "+request.params.orderNumber]);
         const payment=await client.query(
           "UPDATE payments SET status='paid',paid_at=now() WHERE order_id=$1 AND provider='bank_transfer' AND status='pending' RETURNING id",
           [row.id],
@@ -427,11 +429,17 @@ export async function orderAdminRoutes(app: FastifyInstance): Promise<void> {
           `SELECT r.id,r.status,r.inspection_passed FROM order_return_requests r
            JOIN orders o ON o.id=r.replacement_order_id WHERE o.order_number=$1 FOR UPDATE OF r`, [number],
         )).rows[0] : undefined;
-      const result=await client.query<{id:string;status:string;payment_status:string;payment_method:string;customer_id:string|null;total_minor:string}>(
-        "SELECT id,status,payment_status,payment_method,customer_id,total_minor::text FROM orders WHERE order_number=$1 FOR UPDATE",[number]);
+      const result=await client.query<{id:string;status:string;payment_status:string;payment_method:string;customer_id:string|null;total_minor:string;warehouse_stage:string|null}>(
+        "SELECT id,status,payment_status,payment_method,customer_id,warehouse_stage,total_minor::text FROM orders WHERE order_number=$1 FOR UPDATE",[number]);
       const order=result.rows[0];
       if(!order){await client.query("ROLLBACK");return reply.code(404).send({error:"ORDER_NOT_FOUND"});}
       const next=parsed.data.status;
+      if((next==="shipped"&&env.PREVIEW_CHECKOUT_ENABLED&&order.warehouse_stage!=="packed")||
+          (next==="delivered"&&order.warehouse_stage!==null)){
+        await client.query("ROLLBACK");
+        return reply.code(409).send({message:next==="shipped"?"Finish picking and packing before dispatch.":"Resolve the delivery exception first."});
+      }
+      await client.query("SELECT set_config('wa.stock_reason',$1,true)",[next+" · "+number]);
       const allowed =
         (order.status==="pending_payment" && next==="cancelled") ||
         (order.status==="confirmed" && (next==="processing" || next==="cancelled")) ||
@@ -531,7 +539,7 @@ export async function orderAdminRoutes(app: FastifyInstance): Promise<void> {
         );
       }
       await client.query(
-        `UPDATE orders SET status=$1::order_status,
+        `UPDATE orders SET status=$1::order_status,warehouse_stage=NULL,
           delivered_at=CASE WHEN $1::order_status='delivered' THEN now() ELSE delivered_at END,
           shipped_at=CASE WHEN $1::order_status='shipped' THEN now() ELSE shipped_at END,
           courier_name=COALESCE($3,courier_name), tracking_number=COALESCE($4,tracking_number),
