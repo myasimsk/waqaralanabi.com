@@ -1,5 +1,7 @@
 # Launch readiness
 
+**Current preview gate (Phase 4):** [verified runtime and remaining final-review items](#phase-4-preview-verification--19-december-2026). Public launch remains blocked; the historical entries below retain prior evidence and do not authorize activation.
+
 ## Prompt 18 decision
 
 **Owner acceptance pending signed-in record verification. Public launch is blocked.** Owner sign-off is pending. This table and the [current evidence](qa-report.md#prompt-18-current-evidence) supersede earlier open-item lists. Use the [device checklist](owner-acceptance-checklist.md) and [operating guide](owner-operating-guide.md).
@@ -331,3 +333,5 @@ Preview reminder rules never send external messages or automatically settle mone
 ### Phase 4 preview verification — 19 December 2026
 
 Runtime checkpoint [9e4477c](https://github.com/myasimsk/waqaralanabi.com/commit/9e4477c4747e0f2f7eceb4c7c1fb453ce7366fdb). Render and Pages matched this runtime at readiness verification, PostgreSQL connected, commercial launch false, checkout simulated. Both HTML entry points and six assets matched byte for byte; nine protected paths denied anonymous requests with no-store. The isolated public-baseline PostgreSQL suite passed 13/13, and the Operations journey passed in three browser engines at desktop, tablet and 320px phone widths in both themes (automated accessibility checks, no physical device claim). Hosted customer membership, order history, return history and notifications were checked with a pre-existing synthetic session. Hosted staff sign-in was unavailable; preserve that outstanding acceptance step and the production checklist above. See [the tracker](implementation-tracker.md#phase-4-verified-preview-runtime) for Actions details and exact follow-up checkpoints.
+
+Final QA checkpoint [0eb7eef](https://github.com/myasimsk/waqaralanabi.com/commit/0eb7eef): [all four GitHub Actions jobs passed](https://github.com/myasimsk/waqaralanabi.com/actions/runs/50386971996), including public-baseline PostgreSQL tests, synthetic restore rehearsal, Operations browser accessibility and Chromium/Firefox/WebKit regression. The subsequent read-only integrity check passed with the identical Render runtime and the Pages test/documentation update. Physical review, hosted staff acceptance, real provider sandboxes and production policy/security/backup checks remain separate launch gates.
