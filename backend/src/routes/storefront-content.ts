@@ -12,6 +12,10 @@ const copy = z.object({
   accent: singleLine(2, 14),
 });
 const editorial = z.object({
+  seoTitle:z.string().trim().max(70).optional(),
+  seoDescription:z.string().trim().max(160).optional(),
+  rackLead:z.enum(["polo","pleated-trousers"]).optional(),
+  looks:z.array(z.object({title:z.string().trim().max(22),product:z.uuid().nullable(),photo:z.uuid().nullable()})).length(3).optional(),
   story:z.string().trim().max(900), footer:z.string().trim().max(150), contact:z.union([z.email(),z.literal("")]),
   social:z.union([z.url({protocol:/^https$/}),z.literal("")]), banner:z.string().trim().max(140),
   collection:z.enum(["All","Men","Women","Unisex"]), heroPhoto:z.uuid().nullable(),
@@ -32,7 +36,7 @@ export async function storefrontContentRoutes(app: FastifyInstance) {
     if(!admin)return;
     if(!["owner","manager"].includes(admin.role))return reply.code(403).send({message:"Content editing access is required."});
     const {rows}=await db.query("SELECT "+fields+', policy_drafts AS "policyDrafts" FROM storefront_content WHERE id');
-    return {content:rows[0]};
+    return {content:rows[0],editorVersion:2};
   });
   app.patch("/admin/storefront/content", async (request, reply) => {
     const admin = await requireAdmin(request, reply);
@@ -43,6 +47,17 @@ export async function storefrontContentRoutes(app: FastifyInstance) {
     const parsed = copy.extend({ editorial:editorial.optional(),policyDrafts:drafts.optional(), revisedAt: z.iso.datetime({ offset: true }) }).safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ message: "Check the text lengths and reload the editor if needed." });
     const { announcement, firstLine, secondLine, accent, revisedAt } = parsed.data;
+    const looks=parsed.data.editorial?.looks;
+    if(looks){
+      for(const look of looks){
+        if(!look.product&&!look.photo)continue;
+        const valid=await db.query(
+          `SELECT p.id FROM catalog_products p WHERE p.id=$1 AND p.is_active
+           AND ($2::uuid IS NULL OR EXISTS(SELECT 1 FROM catalog_photos f WHERE f.product_id=p.id AND f.id=$2))`,
+          [look.product,look.photo]);
+        if(!valid.rowCount)return reply.code(400).send({message:"Choose a published piece and a photograph from its own gallery."});
+      }
+    }
     if (parsed.data.editorial?.heroPhoto) {
       const valid=await db.query("SELECT 1 FROM catalog_photos f JOIN catalog_products p ON p.id=f.product_id WHERE f.id=$1 AND p.is_active",[parsed.data.editorial.heroPhoto]);
       if(!valid.rowCount)return reply.code(400).send({message:"Select a photograph from a published product."});
@@ -50,7 +65,7 @@ export async function storefrontContentRoutes(app: FastifyInstance) {
     const { rows } = await db.query(
       `WITH updated AS (
         UPDATE storefront_content SET announcement=$1,hero_first_line=$2,hero_second_line=$3,
-          hero_accent=$4,editorial=COALESCE($7::jsonb,editorial),policy_drafts=COALESCE($8::jsonb,policy_drafts),revised_at=GREATEST(date_trunc('milliseconds',clock_timestamp()),
+          hero_accent=$4,editorial=editorial || COALESCE($7::jsonb,'{}'::jsonb),policy_drafts=COALESCE($8::jsonb,policy_drafts),revised_at=GREATEST(date_trunc('milliseconds',clock_timestamp()),
             date_trunc('milliseconds',revised_at)+interval '1 millisecond')
         WHERE id AND date_trunc('milliseconds',revised_at)=$5::timestamptz
         RETURNING *

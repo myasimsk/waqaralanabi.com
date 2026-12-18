@@ -146,6 +146,32 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(staffLogin.statusCode,200,staffLogin.body);
       const staffCookie=staffLogin.cookies.find(cookie=>cookie.name==="wa_admin_session");
       const staffCookies={[staffCookie.name]:staffCookie.value};
+      const dashboard=async(cookies=adminCookies)=>{
+        const result=await app.inject({url:"/admin/overview",cookies,remoteAddress:"192.0.2.220"});
+        assert.equal(result.statusCode,200,result.body);
+        return result.json();
+      };
+      const limited=await dashboard(staffCookies);
+      assert.equal(limited.revenue,undefined);
+      assert.equal(limited.leaders,undefined);
+      const firstReport=await dashboard();
+      assert.equal(firstReport.customers.joined,1);
+      assert.equal(firstReport.orders.total,1);
+      assert.equal(firstReport.revenue.paidMinor,"0");
+      assert.equal(firstReport.inventory.availableUnits,"1039");
+      const orderPath="/admin/orders/"+registration.orderNumber;
+      const note={method:"POST",url:orderPath+"/notes",payload:{id:randomUUID(),body:"Synthetic management note"},remoteAddress:"192.0.2.220"};
+      for(const [cookies,status] of [[customerCookies,401],[staffCookies,403],[adminCookies,201],[adminCookies,409]]){
+        assert.equal((await app.inject({...note,cookies})).statusCode,status);
+      }
+      for(const cookies of [staffCookies,adminCookies]){
+        const result=await app.inject({url:orderPath,cookies,remoteAddress:"192.0.2.220"});
+        assert.equal(result.statusCode,200,result.body);
+        assert.equal("checkout_token_hash" in result.json().order,false);
+        if(cookies===staffCookies)assert.equal(result.json().notes,undefined);
+        else assert.deepEqual(result.json().notes.map(row=>row.body),[note.payload.body]);
+      }
+      assert.equal((await app.inject({url:"/account/orders/"+registration.orderNumber,cookies:customerCookies})).body.includes(note.payload.body),false);
       assert.equal((await app.inject({method:"POST",url:"/admin/returns/"+randomUUID()+"/bank-details",cookies:staffCookies})).statusCode,403);
       assert.equal((await app.inject({url:"/admin/staff",cookies:staffCookies})).statusCode,403);
       assert.equal((await app.inject({url:"/admin/finance/summary.csv?from=2000-01-01&to=2099-12-31",cookies:staffCookies})).statusCode,403);
@@ -195,7 +221,9 @@ test("preview checkout advertises test mode and rejects real contact and payment
         }))),
       };
       const createProduct = (payload) => app.inject({ method: "POST", url: "/admin/inventory/products", cookies: adminCookies, payload });
+      const beforeDraft=await dashboard();
       const createdProduct = await createProduct(newProduct);
+      assert.deepEqual((await dashboard()).inventory,beforeDraft.inventory);
       assert.equal(createdProduct.statusCode, 201, createdProduct.body);
       assert.equal(createdProduct.json().product.variant_count, 12);
       assert.equal(createdProduct.json().product.photo_count, 3);
@@ -336,6 +364,12 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const proposedCopy = { ...copy, firstLine: "Preview headline",editorial:{story:"Our preview story",footer:"",contact:"",social:"",banner:"",collection:"All",heroPhoto:null,faqs:[]},policyDrafts:{privacy:"Private draft",terms:"Pending review"} };
       assert.equal((await updateCopy(customerCookies, proposedCopy)).statusCode, 401);
       assert.equal((await updateCopy(adminCookies, { ...proposedCopy, accent: "a".repeat(15) })).statusCode, 400);
+      const blankLook={title:"",product:null,photo:null};
+      proposedCopy.editorial.looks=[blankLook,blankLook,{title:"New cut",product:randomUUID(),photo:null}];
+      assert.equal((await updateCopy(adminCookies,proposedCopy)).statusCode,400);
+      proposedCopy.editorial.looks[2].product=catalogue.json().products[0].id;
+      proposedCopy.editorial.seoTitle="Synthetic preview";
+      proposedCopy.editorial.rackLead="pleated-trousers";
       const published = await updateCopy(adminCookies, proposedCopy);
       assert.equal(published.statusCode, 200, published.body);
       assert.equal((await app.inject("/storefront/content")).json().content.firstLine, proposedCopy.firstLine);
@@ -343,6 +377,8 @@ test("preview checkout advertises test mode and rejects real contact and payment
       const publicCopy=(await app.inject("/storefront/content")).json().content;
       assert.equal(publicCopy.editorial.story,"Our preview story");
       assert.equal(publicCopy.policyDrafts,undefined);
+      assert.equal(publicCopy.editorial.rackLead,"pleated-trousers");
+      assert.deepEqual(publicCopy.editorial.looks,proposedCopy.editorial.looks);
       assert.equal((await app.inject({remoteAddress:"192.0.2.103",url:"/admin/storefront/content",cookies:adminCookies})).json().content.policyDrafts.privacy,"Private draft");
 
       const support = (method, url, cookies, payload) => app.inject({ method, url, cookies, payload });
@@ -1267,6 +1303,10 @@ test("preview checkout advertises test mode and rejects real contact and payment
         assert.equal(reset.statusCode,503);
         assert.equal(reset.json().error,"EMAIL_DELIVERY_UNAVAILABLE");
       }
+      const finalReport=await dashboard();
+      assert.ok(finalReport.leaders.length>0&&finalReport.leaders.length<=5);
+      assert.ok(finalReport.leaders.every(row=>row.units>0));
+      assert.ok(Number(finalReport.revenue.paidMinor)>0);
       const remoteAddress = "192.0.2.115";
       for (const [prefix,cookies] of [["auth",customerCookies],["admin",adminCookies]]) {
         const logout = {method:"POST",url:"/"+prefix+"/logout",cookies,remoteAddress};

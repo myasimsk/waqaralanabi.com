@@ -201,30 +201,57 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
   app.get("/overview", async (request, reply) => {
     const admin = await requireAdmin(request, reply);
     if (!admin) return;
-    const [orders, revenue, stock] = await Promise.all([
-      db.query<{ total: string; pending_payment: string; fulfilment: string }>(
-        `SELECT count(*)::text AS total,
-                count(*) FILTER (WHERE status='pending_payment')::text AS pending_payment,
-                count(*) FILTER (WHERE status IN ('confirmed','processing','shipped'))::text AS fulfilment
-           FROM orders`),
-      db.query<{ paid_minor: string }>(
-        "SELECT COALESCE(sum(amount_minor),0)::text AS paid_minor FROM payments WHERE status='paid'"),
-      db.query<{ available: string; reserved: string }>(
-        `SELECT COALESCE(sum(stock_on_hand-reserved_quantity),0)::text AS available,
-                COALESCE(sum(reserved_quantity),0)::text AS reserved
-           FROM product_variants WHERE is_active=true`),
-    ]);
+    const financial = ["owner","manager"].includes(admin.role);
+    // Keep the operating counts separate from monetary measures and from
+    // historical stock attached to unpublished products.
+    const { rows: [totals] } = await db.query(`
+      WITH inventory AS (
+        SELECT v.stock_on_hand-v.reserved_quantity AS available, v.reserved_quantity, v.low_stock_threshold
+        FROM product_variants v JOIN catalog_products p ON p.id=v.product_id
+        WHERE p.is_active AND v.is_active
+      ), dates AS (
+        SELECT (now() AT TIME ZONE 'Asia/Karachi')::date AS today
+      )
+      SELECT
+        (SELECT count(*) FROM orders)::int AS total,
+        (SELECT count(*) FROM orders WHERE status='pending_payment')::int AS pending,
+        (SELECT count(*) FROM orders WHERE status IN ('confirmed','processing','shipped'))::int AS fulfilment,
+        (SELECT count(*) FROM customers)::int AS customers,
+        (SELECT count(*) FROM customers WHERE (created_at AT TIME ZONE 'Asia/Karachi')::date BETWEEN today-29 AND today)::int AS joined,
+        (SELECT count(*) FROM customers WHERE (created_at AT TIME ZONE 'Asia/Karachi')::date BETWEEN today-59 AND today-30)::int AS previous,
+        (SELECT count(*) FROM inventory WHERE available<=low_stock_threshold)::int AS low,
+        (SELECT count(*) FROM inventory WHERE available<=0)::int AS sold_out,
+        (SELECT coalesce(sum(available),0) FROM inventory)::text AS available,
+        (SELECT coalesce(sum(reserved_quantity),0) FROM inventory)::text AS reserved,
+        (today-29)::text AS start, today::text AS finish
+      FROM dates`);
+    const returns = admin.role==="fulfilment" ? undefined : (await db.query(`
+      SELECT count(*) FILTER(WHERE kind='refund')::int AS refunds,
+             count(*) FILTER(WHERE kind='exchange')::int AS exchanges,
+             count(*) FILTER(WHERE status='requested')::int AS review,
+             count(*) FILTER(WHERE status='received' AND inspection_passed IS NULL)::int AS inspection
+        FROM order_return_requests WHERE status IN ('requested','approved','received')`)).rows[0];
+    const revenue = financial ? (await db.query(`
+      SELECT coalesce(sum(amount_minor),0)::text AS "paidMinor",'PKR' AS currency
+      FROM payments WHERE status='paid' AND currency='PKR'`)).rows[0] : undefined;
+    const leaders = financial ? (await db.query(`
+      SELECT i.product_id,(array_agg(i.product_name_snapshot ORDER BY o.delivered_at DESC))[1] AS name,
+        sum(i.quantity-coalesce(r.units,0))::int AS units
+      FROM order_items i JOIN orders o ON o.id=i.order_id
+      LEFT JOIN (
+        SELECT line.order_item_id,sum(line.quantity) AS units
+        FROM order_return_items line JOIN order_return_requests req ON req.id=line.request_id
+        WHERE req.status='completed' GROUP BY line.order_item_id
+      ) r ON r.order_item_id=i.id
+      WHERE o.order_number LIKE 'WAT-%' AND o.currency='PKR' AND o.payment_status='paid'
+        AND (o.delivered_at AT TIME ZONE 'Asia/Karachi')::date BETWEEN $1 AND $2
+      GROUP BY i.product_id HAVING sum(i.quantity-coalesce(r.units,0))>0
+      ORDER BY units DESC,name,i.product_id LIMIT 5`,[totals.start,totals.finish])).rows : undefined;
     return {
-      orders: {
-        total: Number(orders.rows[0]?.total ?? 0),
-        pendingPayment: Number(orders.rows[0]?.pending_payment ?? 0),
-        inFulfilment: Number(orders.rows[0]?.fulfilment ?? 0),
-      },
-      revenue: { paidMinor: revenue.rows[0]?.paid_minor ?? "0", currency: "PKR" },
-      inventory: {
-        availableUnits: Number(stock.rows[0]?.available ?? 0),
-        reservedUnits: Number(stock.rows[0]?.reserved ?? 0),
-      },
+      orders:{total:totals.total,pendingPayment:totals.pending,inFulfilment:totals.fulfilment},
+      inventory:{availableUnits:totals.available,reservedUnits:totals.reserved,low:totals.low,soldOut:totals.sold_out},
+      customers:{total:totals.customers,joined:totals.joined,previous:totals.previous},
+      period:{from:totals.start,to:totals.finish},returns,revenue,leaders,
     };
   });
 
@@ -360,7 +387,11 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     const orderNumber = z.string().trim().min(3).max(64).safeParse(request.params.orderNumber);
     if (!orderNumber.success) return reply.code(400).send({ error: "INVALID_ORDER_NUMBER" });
     const order = await db.query(
-      `SELECT o.*, (SELECT COALESCE(sum(r.refund_minor),0)::text FROM order_return_requests r WHERE r.order_id=o.id AND r.status='completed') AS refunded_minor, (SELECT COALESCE(sum(r.store_credit_issued_minor),0)::text FROM order_return_requests r WHERE r.order_id=o.id AND r.status='completed') AS return_credit_minor, c.email AS customer_email, c.full_name AS customer_name,
+      `SELECT o.id,o.order_number,o.customer_id,o.guest_email,o.currency,o.subtotal_minor,o.discount_minor,
+              o.shipping_minor,o.tax_minor,o.total_minor,o.store_credit_minor,o.payment_method,o.payment_status,
+              o.status,o.delivery_estimate,o.shipping_quote_required,o.placed_at,o.shipped_at,o.delivered_at,
+              o.courier_name,o.tracking_number,o.shipping_address_snapshot,o.discount_code,
+              (SELECT COALESCE(sum(r.refund_minor),0)::text FROM order_return_requests r WHERE r.order_id=o.id AND r.status='completed') AS refunded_minor, (SELECT COALESCE(sum(r.store_credit_issued_minor),0)::text FROM order_return_requests r WHERE r.order_id=o.id AND r.status='completed') AS return_credit_minor, c.email AS customer_email, c.full_name AS customer_name,
               (SELECT p.review_status FROM bank_transfer_proofs p
                WHERE p.order_id=o.id ORDER BY p.uploaded_at DESC, p.id DESC LIMIT 1) AS receipt_status
          FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
@@ -370,7 +401,25 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
       db.query("SELECT id,order_id,product_id,variant_id,product_name_snapshot,sku_snapshot,size_snapshot,color_snapshot,quantity,unit_price_minor,line_total_minor FROM order_items WHERE order_id = $1 ORDER BY id", [order.rows[0]!.id]),
       db.query("SELECT id, provider, amount_minor, currency, status, paid_at, created_at FROM payments WHERE order_id = $1 ORDER BY created_at DESC", [order.rows[0]!.id]),
     ]);
-    return { order: order.rows[0], items: items.rows, payments: payments.rows };
+    const notes=["owner","manager"].includes(admin.role) ? (await db.query(
+      `SELECT reason AS body,created_at FROM admin_audit_logs
+       WHERE action='order.internal_note' AND entity_type='order' AND entity_id=$1
+       ORDER BY created_at DESC LIMIT 50`,[order.rows[0]!.id])).rows : undefined;
+    return { order: order.rows[0], items: items.rows, payments: payments.rows, notes };
+  });
+
+  app.post<{Params:{orderNumber:string}}>("/orders/:orderNumber/notes",async(request,reply)=>{
+    const admin=await requireAdmin(request,reply);
+    if(!admin)return;
+    if(!["owner","manager"].includes(admin.role))return reply.code(403).send({message:"Management access required."});
+    const note=z.object({id:z.uuid(),body:z.string().trim().min(2).max(500)}).safeParse(request.body);
+    if(!note.success)return reply.code(400).send({message:"Enter a note of 2–500 characters."});
+    const result=await db.query(`
+      INSERT INTO admin_audit_logs(id,admin_user_id,action,entity_type,entity_id,reason)
+      SELECT $1,$2,'order.internal_note','order',id,$3 FROM orders WHERE order_number=$4
+      ON CONFLICT(id) DO NOTHING RETURNING id`,[note.data.id,admin.id,note.data.body,request.params.orderNumber]);
+    if(!result.rowCount)return reply.code(409).send({message:"Note already recorded or order unavailable. Reopen the order to check."});
+    return reply.code(201).send({saved:true});
   });
 
   app.get("/audit-logs", async (request, reply) => {
