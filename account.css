@@ -382,7 +382,7 @@ html[data-theme="dark"] .wa-account-loyalty{background:linear-gradient(135deg,rg
 #waAccountContent .is-current .wa-order-step-dot{background:var(--wine);outline:1px solid var(--wine);outline-offset:3px}
 #waAccountContent :is(.circle-membership,.circle-record,.circle-recovery,#waReturnEstimate){font:400 14px/1.55 "DM Sans",sans-serif}
 #waAccountContent summary{cursor:pointer;padding-block:12px}
-.circle-card{background:#641a32;color:#fff8ee;padding:clamp(22px,4vw,32px);outline:1px solid #d8bb896b;outline-offset:-9px;display:grid;gap:22px;transition:background-color .28s,color .28s}
+.circle-card{background:#641a32;color:#fff8ee;padding:clamp(22px,4vw,32px);outline:1px solid #d8bb896b;outline-offset:-9px;display:grid;gap:22px}
 .circle-card[data-finish="signature"]{background:#e1cba8;color:#401729;outline-color:#704b3266}
 .circle-card[data-finish="signature"] img{filter:brightness(.2)}
 .circle-card[data-finish="prive"]{background:#201c1d;color:#efdaaf;outline-color:#d8bb8999}
@@ -418,8 +418,16 @@ html[data-theme="dark"] #waAccountRoot .wa-account-feedback.error{color:#ffb5ac}
   #waAccountContent .wa-account-order{padding:14px 12px}
   #waAccountContent .wa-account-order-lines b{white-space:normal}
 }
-@media(prefers-reduced-motion:reduce){.circle-card{transition:none}}
+@media(prefers-reduced-motion:no-preference){
+  .circle-card h4{animation:circle-name-in .22s ease-out}
+  @keyframes circle-name-in{from{opacity:.7;transform:translateY(4px)}}
+}
+#waAccountRoot .wa-account-layout{align-content:start}
+#waAccountTabs button.active{background:rgba(124,43,65,.08)}
+html[data-theme="dark"] #waAccountTabs button.active{background:#302327;color:#edd4aa}
 #waAccountTabs button:hover{transform:none}
 #waSignOut{white-space:nowrap;min-height:44px}
 #waReturnOrder{display:block;margin-top:8px}
 #waAccountContent>label:has(#waReturnOrder){display:block;margin:16px 0;font-size:14px}
+html[data-theme="light"] #waAccountRoot :is(.wa-account-security,.wa-account-muted,.wa-account-form small,.wa-account-loyalty-grid small,.wa-account-tabs button:not(.active)){color:#594b48}
+html[data-theme="dark"] #waAccountRoot :is(.wa-account-security,.wa-account-muted,.wa-account-form small,.wa-account-loyalty-grid small,.wa-account-tabs button:not(.active)){color:#cfc2bc}

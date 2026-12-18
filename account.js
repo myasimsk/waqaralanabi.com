@@ -105,7 +105,7 @@
     if(state.busy)return;state.busy=true;
     const started=generation;
     const buttons=content.querySelectorAll("form button:not([type=button]):enabled");buttons.forEach(b=>{b.disabled=true;b.dataset.oldText=b.textContent;b.textContent="Please wait…";});
-    try{await task();}catch(error){if(started===generation)feedback(error.message,"error");}
+    try{return await task();}catch(error){if(started===generation)feedback(error.message,"error");}
     finally{if(started===generation)state.busy=false;buttons.forEach(b=>{b.disabled=false;if(b.dataset.oldText)b.textContent=b.dataset.oldText;});}
   }
   async function loadAccount(knownProfile) {
@@ -171,7 +171,7 @@
         if(o.receipt_status==="pending")receipt='<p class="wa-order-pending">Receipt uploaded. Awaiting admin review.</p>';
         else receipt='<form class="wa-account-form" data-transfer-order="'+safe(o.order_number)+'"><p class="wa-order-pending">'+(o.receipt_status==="rejected"?"The receipt was rejected. You can upload a replacement.":"Upload a payment screenshot for admin review.")+'</p><label>Payment screenshot<input type="file" name="receipt" accept="image/png,image/jpeg,image/webp,application/pdf" required></label><button class="wa-account-primary" type="submit">Upload receipt</button><p role="status" aria-live="polite"></p></form>';
       }
-      return '<article class="wa-account-order"><div class="wa-account-order-head"><div><b>'+safe(o.order_number)+'</b><small>'+safe(date(o.placed_at))+'</small></div><span class="wa-account-status">'+safe(String(o.status).replace(/_/g," "))+'</span></div>'+progress+tracking+dates+receipt+'<div class="wa-account-order-lines">'+(o.items||[]).map(i=>'<div><span>'+safe(i.productName)+' · '+safe(i.color||"")+' / '+safe(i.size||"")+' × '+safe(i.quantity)+'</span><b>'+money(i.lineTotalMinor,o.currency)+'</b></div>').join("")+'</div>'+'<p>Delivery: '+money(o.shipping_minor,o.currency)+(o.delivery_estimate?' · '+safe(o.delivery_estimate):'')+'</p>'+(Number(o.discount_minor)?'<p>Discount: '+money(o.discount_minor,o.currency)+'</p>':'')+(Number(o.store_credit_minor)>0?'<p>Store credit applied: '+money(o.store_credit_minor,o.currency)+'</p>':'')+'<div class="wa-account-order-total"><span>'+safe(String(o.payment_status||"pending").replace(/_/g," "))+'</span><b>'+money(o.total_minor,o.currency)+'</b></div>'+
+      return '<article class="wa-account-order"><div class="wa-account-order-head"><div><b>'+safe(o.order_number)+'</b><small>'+safe(date(o.placed_at))+'</small></div><span class="wa-account-status">'+safe(String(o.status).replace(/_/g," "))+'</span></div>'+progress+tracking+dates+receipt+'<div class="wa-account-order-lines">'+(o.items||[]).map(i=>'<div><span>'+safe(i.productName)+' · '+safe(i.color||"")+' / '+safe(i.size||"")+' × '+safe(i.quantity)+'</span><b>'+money(i.lineTotalMinor,o.currency)+'</b></div>').join("")+'</div>'+'<p>Delivery: '+money(o.shipping_minor,o.currency)+(o.delivery_estimate?' · '+safe(o.delivery_estimate):'')+'</p>'+(Number(o.discount_minor)?'<p>Discount: '+money(o.discount_minor,o.currency)+'</p>':'')+(Number(o.store_credit_minor)>0?'<p>Store credit applied: '+money(o.store_credit_minor,o.currency)+'</p>':'')+'<div class="wa-account-order-total"><span>Payment · '+safe(String(o.payment_status||"pending").replace(/_/g," "))+'</span><b>'+money(o.total_minor,o.currency)+'</b></div>'+
         (Number(o.refunded_minor)>0?'<p>'+(Number(o.refunded_minor)<Number(o.total_minor)?'Partial refund recorded: ':'Refund recorded: ')+money(o.refunded_minor,o.currency)+'</p>':'')+
         (Number(o.return_credit_minor)>0?'<p>Return settled to WA Circle: '+money(o.return_credit_minor,o.currency)+'</p>':'')+
         '<a class="wa-order-help" href="'+safe(API+"/account/orders/"+encodeURIComponent(o.order_number)+"/invoice")+'">Download invoice</a> <a class="wa-order-help" href="#help" data-order-support>NEED HELP WITH THIS ORDER? ↗</a></article>';
@@ -299,13 +299,15 @@
           (update.read_at?"":"New · ")+safe(date(update.created_at))+'</p>'+
           '<button class="wa-account-primary" type="button" data-update-target="'+safe(update.category)+'" data-update-id="'+safe(update.id)+'">View '+safe(update.category)+'</button></article>').join(""):
           '<div class="wa-account-empty"><h4>You’re up to date.</h4><p>Your order, return, and support updates will appear here.</p></div>')+'<p id="waAccountFeedback" role="status"></p>';
-      content.querySelectorAll("[data-update-id]").forEach(button=>button.onclick=()=>void run(async()=>{
-        await api("/account/notifications/"+encodeURIComponent(button.dataset.updateId),{method:"PATCH"});
-        if(state.active==="updates"&&state.customer){
-          const tab=Array.from(tabs.querySelectorAll("[data-tab]")).find(item=>item.dataset.tab===button.dataset.updateTarget);
-          tab?.click();
-        }
-      }));
+      content.querySelectorAll("[data-update-id]").forEach(button=>button.onclick=async()=>{
+        const saved=await run(async()=>{
+          await api("/account/notifications/"+encodeURIComponent(button.dataset.updateId),{method:"PATCH"});
+          return true;
+        });
+        if(!saved||!button.isConnected)return;
+        const tab=Array.from(tabs.querySelectorAll("[data-tab]")).find(item=>item.dataset.tab===button.dataset.updateTarget);
+        tab?.click();
+      });
     }catch(error){if(loading.isConnected)loading.textContent=error.message;}
   }
 
