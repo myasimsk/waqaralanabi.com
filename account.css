@@ -433,3 +433,12 @@ html[data-theme="light"] #waAccountRoot :is(.wa-account-security,.wa-account-mut
 html[data-theme="dark"] #waAccountRoot :is(.wa-account-security,.wa-account-muted,.wa-account-form small,.wa-account-loyalty-grid small,.wa-account-tabs button:not(.active)){color:#cfc2bc}
 html[data-theme="dark"] #waAccountContent :is(.circle-tiers [aria-pressed="true"],.wa-order-help,.wa-account-status,.wa-address-default,.wa-address-actions button,.wa-account-auth-links button,.wa-order-progress li.is-complete){color:#edd4aa}
 html[data-theme="dark"] #waAccountContent :is(.wa-order-progress,.circle-membership progress){--wine:#edd4aa}
+.wa-preferences form{display:grid;gap:8px;margin-top:12px}
+.wa-preferences label{display:flex;align-items:center;gap:12px;min-height:44px;font-size:14px;cursor:pointer}
+.wa-preferences input[type=checkbox]{appearance:auto;accent-color:#741f2b;flex:0 0 19px;width:19px;height:19px;margin:0}
+.wa-preferences label:has(input:disabled){cursor:default;opacity:.75}
+.wa-preferences .wa-unsubscribe,#newsletterMessage button{font:inherit;text-decoration:underline;min-height:44px;cursor:pointer;border:0;background:transparent;color:inherit}
+.wa-preferences [role=status]{font-weight:600}
+.editorial-banner button{display:inline-block;margin-inline-start:8px;background:none;font:inherit;font-weight:600;cursor:pointer;color:inherit;text-decoration:underline;border:none;min-height:42px;max-width:100%;overflow-wrap:anywhere}
+.wa-account-order.wa-preferences{animation:none}
+.wa-preferences .wa-account-primary{margin-top:8px}

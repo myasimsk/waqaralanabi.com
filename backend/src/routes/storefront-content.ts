@@ -28,7 +28,14 @@ const fields = `announcement, hero_first_line AS "firstLine",
 export async function storefrontContentRoutes(app: FastifyInstance) {
   app.get("/storefront/content", async () => {
     const { rows } = await db.query("SELECT " + fields + " FROM storefront_content WHERE id");
-    return { content: rows[0] };
+    const active=(await db.query(`SELECT a.banner,a.collection,p.id AS product,p.name FROM preview_campaigns a
+      LEFT JOIN catalog_products p ON p.id=a.product_id AND p.is_active AND (a.collection='All' OR a.collection=p.category)
+      WHERE a.enabled AND (now() AT TIME ZONE 'Asia/Karachi')::date BETWEEN a.starts AND a.ends
+      AND (a.code IS NULL OR EXISTS(SELECT FROM preview_discounts d WHERE d.code=a.code AND d.enabled AND d.uses<d.max_uses
+        AND (now() AT TIME ZONE 'Asia/Karachi')::date BETWEEN d.starts AND d.ends))`)).rows[0];
+    const content=rows[0];
+    if(active&&content)content.editorial={...content.editorial,banner:active.banner,collection:active.collection,featured:active.product,featuredName:active.name};
+    return { content };
   });
 
   app.get("/admin/storefront/content", async (request,reply)=>{

@@ -258,42 +258,32 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
   app.get("/customers", async (request, reply) => {
     const admin = await requireAdmin(request, reply);
     if (!admin) return;
-    const parsed = searchSchema.safeParse(request.query);
+    if(admin.role==="fulfilment")return reply.code(403).send({message:"Customer directory access is restricted."});
+    const parsed = searchSchema.extend({segment:z.enum(["all","prospect","new","returning","inactive"]).default("all")}).safeParse(request.query);
     if (!parsed.success) return reply.code(400).send({ error: "INVALID_QUERY" });
-    const { search = "", limit, offset } = parsed.data;
-    const term = search.trim();
-    const pattern = `%${term}%`;
-    const result = await db.query(
-      `SELECT c.id, c.email, c.full_name, c.phone, c.status, c.email_verified_at, c.created_at,
-              COUNT(DISTINCT o.id)::int AS order_count,
-              COALESCE(SUM(o.total_minor), 0)::text AS lifetime_order_value_minor,
-              COALESCE(la.points_balance, 0)::text AS loyalty_points
-         FROM customers c
-         LEFT JOIN orders o ON o.customer_id = c.id
-         LEFT JOIN loyalty_accounts la ON la.customer_id = c.id
-        WHERE ($1 = '' OR c.email ILIKE $2 OR c.full_name ILIKE $2
-               OR EXISTS (SELECT 1 FROM orders ox WHERE ox.customer_id = c.id AND ox.order_number ILIKE $2))
-        GROUP BY c.id, la.points_balance
-        ORDER BY c.created_at DESC
-        LIMIT $3 OFFSET $4`,
-      [term, pattern, limit, offset],
-    );
-    const count = await db.query<{ total: string }>(
-      `SELECT count(*)::text AS total FROM customers c
-        WHERE ($1 = '' OR c.email ILIKE $2 OR c.full_name ILIKE $2
-               OR EXISTS (SELECT 1 FROM orders ox WHERE ox.customer_id = c.id AND ox.order_number ILIKE $2))`,
-      [term, pattern],
-    );
+    const { search = "", limit, offset, segment } = parsed.data;
+    const term=search.trim(), params=[term,"%"+term+"%",segment];
+    const filter=` FROM customers c JOIN preview_customer_metrics m ON m.id=c.id
+      LEFT JOIN loyalty_accounts la ON la.customer_id=c.id
+      WHERE ($1='' OR c.email ILIKE $2 OR c.full_name ILIKE $2 OR EXISTS
+        (SELECT FROM orders ox WHERE ox.customer_id=c.id AND ox.order_number ILIKE $2))
+      AND ($3='all' OR m.segment=$3)`;
+    const result=await db.query(`SELECT c.id,c.email,c.full_name,c.status,c.created_at,m.frequency AS order_count,
+      m.segment,m.lifetime::text AS lifetime_order_value_minor,COALESCE(la.points_balance,0)::text AS loyalty_points`+
+      filter+" ORDER BY c.created_at DESC,c.id LIMIT $4 OFFSET $5",[...params,limit,offset]);
+    const count=await db.query("SELECT count(*) AS total"+filter,params);
     return { customers: result.rows, pagination: { limit, offset, total: Number(count.rows[0]?.total ?? 0) } };
   });
 
   app.get<{ Params: { customerId: string } }>("/customers/:customerId", async (request, reply) => {
     const admin = await requireAdmin(request, reply);
     if (!admin) return;
+    if(admin.role==="fulfilment")return reply.code(403).send({message:"Customer directory access is restricted."});
+    const manager=["owner","manager"].includes(admin.role);
     const id = z.string().uuid().safeParse(request.params.customerId);
     if (!id.success) return reply.code(400).send({ error: "INVALID_CUSTOMER_ID" });
 
-    const [customer, orders, addresses, loyalty] = await Promise.all([
+    const [customer, orders, service, loyalty, metrics, notes] = await Promise.all([
       db.query(
         `SELECT id, email, full_name, phone, status, email_verified_at, account_activated_at, created_at, updated_at
            FROM customers WHERE id = $1`, [id.data]),
@@ -301,13 +291,17 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         `SELECT id, order_number, currency, total_minor, status, payment_status, placed_at
            FROM orders WHERE customer_id = $1 ORDER BY placed_at DESC LIMIT 100`, [id.data]),
       db.query(
-        `SELECT id, label, recipient_name, phone, address_line_1, address_line_2, city, region, postal_code, country_code, is_default
-           FROM customer_addresses WHERE customer_id = $1 ORDER BY is_default DESC, created_at DESC`, [id.data]),
+        `SELECT subject,status,updated_at FROM support_tickets WHERE customer_id=$1 ORDER BY updated_at DESC LIMIT 10`,[id.data]),
       db.query(
         `SELECT points_balance, lifetime_earned FROM loyalty_accounts WHERE customer_id = $1`, [id.data]),
+      db.query(`SELECT m.frequency,m.lifetime::text,m.segment,m.last_day::text,
+        (SELECT count(*) FROM customer_wishlist WHERE customer_id=m.id)::int AS saved
+        FROM preview_customer_metrics m WHERE m.id=$1`,[id.data]),
+      manager?db.query(`SELECT reason,created_at FROM admin_audit_logs WHERE entity_id=$1 AND action='customer.note'
+        ORDER BY created_at DESC LIMIT 20`,[id.data]):Promise.resolve({rows:[]}),
     ]);
     if (customer.rowCount !== 1) return reply.code(404).send({ error: "CUSTOMER_NOT_FOUND" });
-    return { customer: customer.rows[0], orders: orders.rows, addresses: addresses.rows, loyalty: loyalty.rows[0] ?? null };
+    return { customer: customer.rows[0], orders: orders.rows, service: service.rows,metrics:metrics.rows[0],...(manager?{notes:notes.rows}:{}), loyalty: loyalty.rows[0] ?? null };
   });
 
   app.patch<{ Params: { customerId: string } }>("/customers/:customerId/status", async (request, reply) => {

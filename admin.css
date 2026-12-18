@@ -312,3 +312,26 @@ html[data-theme=dark] #view-warehouse :is(details,#whDashboard article){border-c
  #statement .finance-cols dl>div{padding:2pt}
  #statement .ops-bar{margin:0}
 }
+
+/* Marketing and client history */
+#view-marketing,#marketReport .panel,.crm-record{min-width:0;overflow-wrap:anywhere}
+#marketReport .panel,#marketDates,.crm-record{margin-bottom:16px}
+#marketReport h3,.crm-record h3{margin:0 0 14px;font-size:17px}
+#view-marketing p,.crm-record p{color:var(--muted);line-height:1.6}
+#marketReport summary{padding:14px 0;font-weight:600;cursor:pointer}
+#marketReport details,.crm-record{border-top:1px solid var(--line);margin-top:10px}
+#marketReport details{margin-bottom:8px}
+#marketReport .finance-grid,#marketReport table{font-variant-numeric:tabular-nums}
+#marketReport .segment-links{display:flex;flex-wrap:wrap;gap:10px}
+#marketReport .row-action{min-height:42px;white-space:normal}
+#marketReport .campaign-sample{background:#59182a;color:#fff8ef;padding:18px;text-align:center;border:1px solid var(--line);font-weight:600}
+#marketDates label,.crm-record label{display:grid;gap:6px;min-width:0}
+#marketDates input,#crmSegment,.crm-record textarea{max-width:100%;min-width:0;padding:11px;border:1px solid var(--line);background:var(--white);color:var(--ink);font:inherit}
+#campaignEditor :is(input,select){max-width:100%;min-width:0}
+.crm-record{padding-top:16px}
+.crm-record h3{margin-top:10px}
+.crm-record textarea{width:100%;resize:vertical}
+@media(max-width:900px){#view-customers .toolbar{display:grid;grid-template-columns:minmax(0,1fr)}#view-customers .toolbar>*{width:100%}}
+#marketDates label,.crm-record label{font-size:12px;color:var(--muted)}
+#marketDates input{color:var(--ink);font-size:14px}
+@media(min-width:1000px){#marketDates{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end}}

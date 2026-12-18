@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { PoolClient } from "pg";
 import { z } from "zod";
@@ -12,11 +13,12 @@ const zone=z.object({region:z.string().trim().toLowerCase().refine(value=>region
 const discount=z.object({code:z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{3,32}$/),
   kind:z.enum(["fixed","percent"]),amount:amount.positive(),minimum:amount,starts:z.iso.date(),ends:z.iso.date(),
   maxUses:z.number().int().min(1).max(1_000_000),collection:z.enum(["Men","Women","Unisex"]).nullable(),
+  audience:z.enum(["all","member","first","returning"]).default("all"),perCustomer:z.number().int().min(1).max(1000000).nullable().default(null),
   productIds:z.array(z.uuid()).max(100),enabled:z.boolean(),revision
 }).refine(x=>x.starts<=x.ends && (x.kind!=="percent"||x.amount<=10000));
 export class QuoteConflict extends Error {}
 type Line={id:string;product_id:string;category:string;value:number};
-export async function calculateQuote(client:PoolClient,region:string,code:string,lines:Line[],lock:boolean){
+export async function calculateQuote(client:PoolClient,region:string,code:string,lines:Line[],lock:boolean,customer:string|null=null){
   const subtotal=lines.reduce((sum,line)=>sum+line.value,0);
   if (!regions.has(region.trim().toLowerCase())) {
     const active=await client.query("SELECT 1 FROM preview_delivery_zones WHERE enabled LIMIT 1");
@@ -29,10 +31,19 @@ export async function calculateQuote(client:PoolClient,region:string,code:string
     const {rows:[rule]}=await client.query(`SELECT * FROM preview_discounts WHERE code=$1 AND enabled AND uses<max_uses
       AND (now() AT TIME ZONE 'Asia/Karachi')::date BETWEEN starts AND ends`+(lock?" FOR UPDATE":""),[code]);
     if(!rule || subtotal<rule.minimum)throw new QuoteConflict("This code is unavailable for this bag.");
+    if(rule.audience!=="all"||rule.per_customer){
+      if(!customer)throw new QuoteConflict("Sign in to WA Circle and use your account email for this code.");
+      // Order placement holds the rule lock. A subsequent count sees the last committed redemption.
+      const {rows:[history]}=await client.query(`SELECT
+        EXISTS(SELECT FROM preview_purchases WHERE customer_id=$1) AS returning,
+        (SELECT count(*)::int FROM orders WHERE customer_id=$1 AND discount_code=$2) AS used`,[customer,code]);
+      if((rule.per_customer && history.used>=rule.per_customer)||(rule.audience==="first"&&history.returning)||
+        (rule.audience==="returning"&&!history.returning))throw new QuoteConflict("This code is unavailable for this account.");
+    }
     const eligible=lines.filter(line=>(!rule.collection||rule.collection===line.category)&&
       (!rule.product_ids.length||rule.product_ids.includes(line.product_id))).sort((a,b)=>a.id.localeCompare(b.id));
     const base=eligible.reduce((sum,line)=>sum+line.value,0);
-    savings=rule.kind==="fixed"?Math.min(base,rule.amount):Number(BigInt(base)*BigInt(rule.amount)/10000n);
+    savings=rule.kind==="fixed"?Math.min(base,rule.amount):Math.min(base,Number(BigInt(base)*BigInt(rule.amount)/10000n));
     if(!savings)throw new QuoteConflict("This code does not apply to the selected pieces.");
     let running=0,allocated=0;
     for(const line of eligible){
@@ -72,11 +83,11 @@ export async function commercialRoutes(app:FastifyInstance){
         saved=data.revision?await client.query("UPDATE preview_delivery_zones SET fee=$2,free_from=$3,eta=$4,enabled=$5,revision=revision+1 WHERE region=$1 AND revision=$6", [...values,data.revision]):
           await client.query("INSERT INTO preview_delivery_zones(region,fee,free_from,eta,enabled) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",values);
       }else{
-        const values=[data.code,data.kind,data.amount,data.minimum,data.starts,data.ends,data.maxUses,data.collection,data.productIds,data.enabled];
-        saved=data.revision?await client.query(`UPDATE preview_discounts SET kind=$2,amount=$3,minimum=$4,starts=$5,ends=$6,max_uses=$7,collection=$8,product_ids=$9,enabled=$10,revision=revision+1
-          WHERE code=$1 AND revision=$11 AND uses<=$7`,[...values,data.revision]):
-          await client.query(`INSERT INTO preview_discounts(code,kind,amount,minimum,starts,ends,max_uses,collection,product_ids,enabled)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING`,values);
+        const values=[data.code,data.kind,data.amount,data.minimum,data.starts,data.ends,data.maxUses,data.collection,data.productIds,data.enabled,data.audience,data.audience==="first"?1:data.perCustomer];
+        saved=data.revision?await client.query(`UPDATE preview_discounts SET kind=$2,amount=$3,minimum=$4,starts=$5,ends=$6,max_uses=$7,collection=$8,product_ids=$9,enabled=$10,audience=$11,per_customer=$12,revision=revision+1
+          WHERE code=$1 AND revision=$13 AND uses<=$7`,[...values,data.revision]):
+          await client.query(`INSERT INTO preview_discounts(code,kind,amount,minimum,starts,ends,max_uses,collection,product_ids,enabled,audience,per_customer)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT DO NOTHING`,values);
       }
       if(!saved.rowCount)throw new QuoteConflict("Reload the rule. Its name, revision or redemption count conflicts with this change.");
       await client.query("INSERT INTO admin_audit_logs(admin_user_id,action,entity_type,reason,metadata) VALUES ($1,'commercial.rule_saved',$2,$3,$4)",
@@ -97,7 +108,11 @@ export async function commercialRoutes(app:FastifyInstance){
         FROM product_variants v JOIN catalog_products p ON p.id=v.product_id WHERE p.is_active AND v.is_active AND v.id=ANY($1::uuid[])`,[items.map(i=>i.variantId)]);
       if(rows.length!==items.length)throw new QuoteConflict("Review the available pieces in your bag.");
       const lines=rows.map(row=>({...row,value:Number(row.price)*items.find(item=>item.variantId===row.id)!.quantity}));
-      const {shipping,discount,eta}=await calculateQuote(client,region,code,lines,false);
+      const token=request.cookies.wa_customer_session;
+      const customer=code&&token?(await client.query(`SELECT s.customer_id FROM customer_sessions s JOIN customers c ON c.id=s.customer_id
+        WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now() AND c.status='active'`,
+        [createHash("sha256").update(token).digest("hex")])).rows[0]?.customer_id:null;
+      const {shipping,discount,eta}=await calculateQuote(client,region,code,lines,false,customer);
       return {shipping,discount,eta};
     }catch(error){if(error instanceof QuoteConflict)return reply.code(409).send({message:error.message});throw error;}
     finally{client.release();}

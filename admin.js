@@ -84,6 +84,10 @@ const warehouse=window.waStockroom?.({api,API,$,esc:escapeHtml,management:()=>ma
   }
 });
 function setView(name) {
+  if(state.currentView==="marketing"&&campaignDirty){
+    if(!confirm("Discard unsaved campaign edits?")){syncMobileWorkspace();return;}
+    campaignDirty=false;
+  }
   if(state.currentView==="warehouse"&&!warehouse?.leave()){syncMobileWorkspace();return;}
   if(state.currentView==="inventory"&&name!=="inventory"&&!discardEditorChanges()){
     syncMobileWorkspace();
@@ -98,7 +102,7 @@ function setView(name) {
   syncMobileWorkspace();
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
   document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===name));
-  const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",warehouse:"Warehouse",orders:"Orders",returns:"Returns & exchanges",support:"Client Services",content:"Storefront copy",circle:"WA Circle",commercial:"Delivery & discounts",finance:"Finance",staff:"Staff access","activity":"Activity log",newsletter:"Newsletter"};
+  const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",warehouse:"Warehouse",orders:"Orders",returns:"Returns & exchanges",support:"Client Services",content:"Storefront copy",circle:"WA Circle",marketing:"Marketing",commercial:"Delivery & discounts",finance:"Finance",staff:"Staff access","activity":"Activity log",newsletter:"Newsletter"};
   $("#pageTitle").textContent=titles[name] || "Overview";
   notice("");
   if(name==="overview")void loadOverview();
@@ -110,6 +114,7 @@ function setView(name) {
   if(name==="support") void loadSupportInbox();
   if(name==="content") void loadStorefrontEditor();
   if(name==="circle") void loadCircleSettings();
+  if(name==="marketing")void loadMarketing();
   if(name==="commercial") void loadCommercial();
   if(name==="finance") void loadFinance();
   if(name==="staff") void loadStaff();
@@ -702,10 +707,10 @@ async function loadCustomers() {
   const version=++loadCustomersVersion;
   $("#customerRows").innerHTML='<tr><td colspan="7" class="empty-cell">Loading customers…</td></tr>';
   try {
-    const query=new URLSearchParams({search:state.customerSearch,limit:String(state.limit),offset:String(state.customerOffset)});
+    const query=new URLSearchParams({segment:$("#crmSegment").value,search:state.customerSearch,limit:String(state.limit),offset:String(state.customerOffset)});
     const data=await api("/admin/customers?"+query.toString());
     if(version!==loadCustomersVersion||!state.admin)return;
-    $("#customerRows").innerHTML=data.customers.length?data.customers.map(c=>'<tr><td><b>'+escapeHtml(c.full_name)+'</b></td><td>'+escapeHtml(c.email)+'</td><td>'+number(c.order_count)+'</td><td>'+money(c.lifetime_order_value_minor,"PKR")+'</td><td>'+number(c.loyalty_points)+'</td><td>'+status(c.status)+'</td><td><button class="row-action" data-customer="'+escapeHtml(c.id)+'">View ↗</button></td></tr>').join(""):'<tr><td colspan="7" class="empty-cell">No matching customers found.</td></tr>';
+    $("#customerRows").innerHTML=data.customers.length?data.customers.map(c=>'<tr><td><b>'+escapeHtml(c.full_name)+'</b><br>'+escapeHtml(c.segment||"")+'</td><td>'+escapeHtml(c.email)+'</td><td>'+number(c.order_count)+'</td><td>'+money(c.lifetime_order_value_minor,"PKR")+'</td><td>'+number(c.loyalty_points)+'</td><td>'+status(c.status)+'</td><td><button class="row-action" data-customer="'+escapeHtml(c.id)+'">View ↗</button></td></tr>').join(""):'<tr><td colspan="7" class="empty-cell">No matching customers found.</td></tr>';
     $("#customerPageInfo").textContent=(data.pagination.total?state.customerOffset+1:0)+"–"+Math.min(state.customerOffset+state.limit,data.pagination.total)+" of "+data.pagination.total;
     $("#customerPrev").disabled=state.customerOffset===0;
     $("#customerNext").disabled=state.customerOffset+state.limit>=data.pagination.total;
@@ -755,6 +760,28 @@ async function loadCustomerDetail(id) {
       wallet.className="return-request";
       panel.append(wallet);
       void loadCustomerWallet(wallet,id);
+    }
+    if(data.metrics){
+      const m=data.metrics,crm=document.createElement("section");
+      crm.className="crm-record";
+      crm.innerHTML='<h3>Purchase history</h3><p>'+escapeHtml(m.segment)+' · '+number(m.frequency)+' delivered · '+money(m.lifetime)+' lifetime value · Last purchase '+escapeHtml(m.last_day||"—")+' · '+number(m.saved)+' saved pieces</p>'+
+        '<h3>Recent service requests</h3>'+((data.service||[]).map(t=>'<p>'+escapeHtml(t.subject)+' · '+escapeHtml(t.status)+' · '+escapeHtml(date(t.updated_at))+'</p>').join("")||'<p>No service requests.</p>');
+      if(data.notes){
+        crm.innerHTML+='<h3>Private management notes</h3>'+data.notes.map(n=>'<p>'+escapeHtml(n.reason)+' · '+escapeHtml(date(n.created_at))+'</p>').join("")+
+          '<form class="inventory-form"><label>Internal note · exclude sensitive details<textarea maxlength="400" minlength="3" required></textarea></label><button class="row-action">Save note</button><p role="status"></p></form>';
+        let key=crypto.randomUUID();
+        const form=$("form",crm);
+        $("textarea",form).oninput=()=>{key=crypto.randomUUID();};
+        form.onsubmit=async e=>{
+          e.preventDefault();const button=$("button",form);button.disabled=true;
+          try{
+            await api("/admin/customers/"+encodeURIComponent(id)+"/notes",{method:"POST",body:JSON.stringify({id:key,note:$("textarea",form).value})});
+            if(version===loadCustomerDetailVersion&&!panel.hidden)await loadCustomerDetail(id);
+          }catch(error){$('[role="status"]',form).textContent=error.message;}
+          finally{button.disabled=false;}
+        };
+      }
+      $(".detail-grid",panel).after(crm);
     }
     $("#closeCustomerDetail").addEventListener("click",()=>panel.hidden=true);
   } catch(e) { if(version!==loadCustomerDetailVersion||!state.admin)return;panel.innerHTML='<p class="empty-cell">'+escapeHtml(e.message)+'</p>'; }
@@ -1103,6 +1130,7 @@ function addCircleTier(tier={}){
     '<label>Lifetime points required<input name="minimumPoints" type="number" min="0" max="1000000000" required></label>'+
     '<label class="form-wide">Customer benefits<textarea name="benefits" maxlength="500"></textarea></label>'+
     '<button type="button" class="row-action">Remove tier</button>';
+  row.querySelector('[name="tierName"]').placeholder=["WA Classic","WA Signature","WA Privé"][circleRows.children.length]||"";
   row.querySelector('[name="tierName"]').value=tier.name??"";
   row.querySelector('[name="minimumPoints"]').value=tier.minimumPoints??(circleRows.children.length? "":"0");
   row.querySelector('[name="benefits"]').value=tier.benefits??"";
@@ -1139,6 +1167,8 @@ circleForm.addEventListener("submit",async event=>{
     minimumPoints:Number(row.querySelector('[name="minimumPoints"]').value),
     benefits:row.querySelector('[name="benefits"]').value,
   }));
+  if(["refundRewardEnabled","refundToCredit","exchangeToCredit"].some(k=>circleForm.elements[k].checked)&&
+    !confirm("Save these simulated credit settings for preview orders? No live benefits will be enabled."))return;
   button.disabled=true;
   try{
     const updated=await api("/admin/circle",{method:"PATCH",body:JSON.stringify({
@@ -1372,6 +1402,112 @@ photoForm.addEventListener("submit",async event=>{
   finally{button.disabled=false;}
 });
 
+const marketDates=$("#marketDates"),marketReport=$("#marketReport"),marketStatus=$("#marketStatus");
+let marketVersion=0,campaignDirty=false;
+marketDates.onsubmit=e=>{e.preventDefault();void loadMarketing();};
+async function loadMarketing(){
+  if(campaignDirty&&!confirm("Discard unsaved campaign edits?"))return;
+  campaignDirty=false;
+  const v=++marketVersion,owner=state.admin?.role==="owner";
+  if(!marketDates.elements.from.value)marketDates.elements.from.value=monthStart();
+  if(!marketDates.elements.to.value)marketDates.elements.to.value=pakistanDate();
+  const params=new URLSearchParams(new FormData(marketDates));
+  marketStatus.textContent="Loading campaign records…";
+  marketReport.replaceChildren();
+  try{
+    const data=await api("/admin/marketing?"+params);
+    if(v!==marketVersion||!state.admin)return;
+    const {summary:s,trend,categories,codes,campaigns,audience,wishes,reminders:r}=data;
+    const grid=rows=>'<div class="finance-grid">'+rows.map(([label,value])=>'<div><small>'+label+'</small><strong>'+escapeHtml(value)+'</strong></div>').join("")+'</div>';
+    const table=(labels,rows)=>!rows.length?'<p>No records yet.</p>':'<div class="table-wrap"><table><thead><tr>'+labels.map(l=>'<th>'+l+'</th>').join("")+
+      '</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(val=>'<td>'+escapeHtml(val)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+    const box=(title,body)=>'<section class="panel"><h3>'+title+'</h3>'+body+'</section>';
+    const drafts=[
+      ["Wishlist",r.wishlist,"A piece you saved is available. Revisit your wishlist in WA Circle."],
+      ["Restocked",r.restock,"A saved style is back in stock. Check your colour and size in WA Circle."],
+      ["Checkout",r.checkout,"Still considering your selection? Revisit your bag when you’re ready."],
+      ["After delivery",r.followup,"How was the fit? WA Client Services can help with your order."]
+    ];
+    marketReport.innerHTML=box("Delivered purchases",grid([["Merchandise sales",money(s.sales)],["Orders",number(s.orders)],
+      ["Average order value",s.orders?money(s.average):"—"],["New buyers",number(s.new_buyers)],["Returning buyers",number(s.returning)],
+      ["Prior buyers retained",s.previous?s.retained+" / "+s.previous+" · "+(100*s.retained/s.previous).toFixed(1)+"%":"No prior buyers"]])+
+      '<p>Pakistan dates · Merchandise after discounts, before refunds and shipping. Replacement orders excluded. Buyer counts use linked accounts and their first delivery. '+number(s.guests)+' guest orders are excluded from buyer counts. Retention compares with the preceding period of equal length.</p>')+
+      box("Homepage campaigns",table(["Campaign","State","Dates","Code","Orders","Sales"],campaigns.map(a=>[a.title,a.state,a.starts+" – "+a.ends,a.code||"—",a.code?a.orders:"—",a.code?money(a.sales):"—"]))+
+        '<p>Sales require a matching code captured during the scheduled dates. Banner views, ad spend and conversion are unavailable.</p>'+(owner?'<div id="campaignEditor"></div>':""))+
+      box("Discount performance",table(["Code","All uses / limit","Delivered","Discounts","Sales"],codes.map(d=>[d.code,d.uses+" / "+d.max_uses,d.orders,money(d.savings),money(d.sales)]))+
+        '<p>Usage counts placed orders across all dates. Delivered sales and discounts follow the selected period.</p>'+(owner?'<button class="row-action" id="marketingCodes">Manage discount rules</button>':""))+
+      box("Monthly purchases",table(["Month","Orders","Discounts","Sales"],trend.map(m=>[m.month,m.orders,money(m.savings),money(m.sales)])))+
+      box("Category demand",table(["Category at checkout","Units","Merchandise"],categories.map(c=>[c.category,c.units,money(c.sales)])))+
+      box("Customer groups · today",'<div class="segment-links">'+[["prospect","No purchases"],["new","New"],["returning","Returning"],["inactive","Inactive · 90+ days"]].map(([id,name])=>
+        '<button class="row-action" data-segment="'+id+'">'+name+' · '+number(audience.find(a=>a.segment===id)?.buyers)+'</button>').join("")+'</div>')+
+      box("Saved pieces · today",table(["Style","Accounts"],wishes.map(w=>[w.name,w.saves])))+
+      box("Reminder previews",'<p>'+number(r.subscribers)+' newsletter signups. Topic counts require active, opted-in accounts. Drafts only. No recipients are exported or contacted.</p>'+
+        drafts.map(([title,count,copy])=>'<details><summary>'+title+' · '+number(count)+' eligible</summary><p>'+copy+'</p></details>').join("")+
+        '<p>Wishlist counts available styles. Restock uses SKU availability changes in the past week. Checkout means an opted-in checkout opened 1 hour to 7 days ago without a later linked order. After delivery covers the last 30 days without a return request.</p>'+
+        '<button class="row-action" id="marketingFollowup">Open Client Services · '+number(r.overdue)+' awaiting reply over 24 hours</button>');
+    marketStatus.textContent=params.get("from")+" – "+params.get("to")+" · Simulated results";
+    $("#marketingCodes")?.addEventListener("click",()=>setView("commercial"));
+    $("#marketingFollowup").onclick=()=>setView("support");
+    marketReport.querySelectorAll("[data-segment]").forEach(b=>b.onclick=()=>{
+      state.customerSearch=$("#customerSearch").value="";state.customerOffset=0;$("#customerDetail").hidden=true;
+      $("#crmSegment").value=b.dataset.segment;setView("customers");
+    });
+    if(owner)campaignEditor(data);
+  }catch(error){if(v===marketVersion)marketStatus.textContent=error.message;}
+}
+function campaignEditor({products,campaigns,codes}){
+  const host=$("#campaignEditor");
+  host.innerHTML=`<details><summary>Plan or edit a campaign</summary>
+    <form class="inventory-form">
+      <label>Campaign<select name="existing"></select></label>
+      <div class="form-grid">
+        <label>Internal title<input name="title" required maxlength="65" minlength="2"></label>
+        <label>Discount for attribution<select name="code"></select></label>
+        <label>Starts in Pakistan<input name="starts" type="date" required></label>
+        <label>Ends inclusive<input name="ends" type="date" required></label>
+        <label>Featured collection<select name="collection"><option>All</option><option>Men</option><option>Women</option><option>Unisex</option></select></label>
+        <label>Featured product<select name="product"></select></label>
+      </div>
+      <label>Homepage banner<input name="banner" required maxlength="140" minlength="3"></label>
+      <div class="campaign-sample" aria-live="polite"></div>
+      <p>One banner at a time. Outside its dates the saved homepage returns. A linked code must be enabled for the full period. Code rules remain independent.</p>
+      <label><input type="checkbox" name="enabled"> Schedule on preview</label>
+      <button class="primary-button">Save campaign</button><p role="status"></p>
+    </form></details>`;
+  const form=$("form",host),f=form.elements,feedback=$('[role="status"]',form);
+  f.existing.replaceChildren(new Option("New campaign",""),...campaigns.map(c=>new Option(c.title,c.id)));
+  f.code.replaceChildren(new Option("No attribution",""),...codes.map(c=>new Option(c.code,c.code)));
+  let current,key;
+  const preview=()=>{
+    $(".campaign-sample",form).textContent=[f.banner.value||"Banner preview",f.product.value?f.product.selectedOptions[0]?.text:""].filter(Boolean).join(" · ");
+  };
+  function select(){
+    if(campaignDirty&&!confirm("Discard unsaved campaign edits?")){f.existing.value=current?.id||"";return;}
+    current=campaigns.find(c=>c.id===f.existing.value);
+    key=current?.id||crypto.randomUUID();
+    f.product.replaceChildren(new Option("Collection only",""),...products.map(p=>new Option(p.name+" · "+p.category,p.id)));
+    if(current?.product_id&&!products.some(p=>p.id===current.product_id))f.product.add(new Option("Unpublished piece",current.product_id));
+    for(const name of ["title","code","starts","ends","banner"])f[name].value=current?.[name]||"";
+    f.collection.value=current?.collection||"All";f.product.value=current?.product_id||"";f.enabled.checked=!!current?.enabled;
+    feedback.textContent="";campaignDirty=false;preview();
+  }
+  f.existing.onchange=select;select();
+  form.oninput=e=>{if(e.target!==f.existing){campaignDirty=true;preview();}};
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const fields=Object.fromEntries(new FormData(form));
+    if((current?.enabled||f.enabled.checked)&&!confirm(f.enabled.checked?"Schedule this banner on the preview?":"Remove this banner from the preview?"))return;
+    const button=$("button",form);button.disabled=true;
+    try{
+      await api("/admin/marketing/campaign",{method:"PUT",body:JSON.stringify({...fields,id:key,revision:current?.revision||0,
+        enabled:f.enabled.checked,product:fields.product||null,code:fields.code||null})});
+      campaignDirty=false;await loadMarketing();marketStatus.textContent="Campaign saved. "+marketStatus.textContent;
+    }catch(error){feedback.textContent=error.message;}
+    finally{button.disabled=false;}
+  };
+}
+window.addEventListener("beforeunload",event=>{if(campaignDirty&&state.admin){event.preventDefault();event.returnValue="";}});
+
 async function loadCommercial(){
   const feedback=$("#commercialFeedback");
   const forms=[$("#zoneRule"),$("#discountRule")];
@@ -1402,6 +1538,13 @@ async function loadCommercial(){
           form.elements.amount.value=row?row.amount/100:"";
           form.elements.minimum.value=(row?.minimum||0)/100;
           form.elements.maxUses.value=row?.max_uses||"";
+          form.elements.audience.value=row?.audience||"all";
+          form.elements.perCustomer.value=row?.per_customer||"";
+          form.elements.audience.onchange=()=>{
+            form.elements.perCustomer.disabled=form.elements.audience.value==="first";
+            if(form.elements.perCustomer.disabled)form.elements.perCustomer.value="1";
+          };
+          form.elements.audience.onchange();
           form.querySelector("[data-uses]").textContent=row?row.uses+" redemptions recorded.":"";
           const selectedIds=new Set(row?.product_ids||[]);
           const choices=new Map(products.map(p=>[p.id,p.name]));
@@ -1421,7 +1564,7 @@ async function loadCommercial(){
         const common={enabled:data.has("enabled"),revision:Number(form.dataset.revision)};
         const payload=isZone?{...common,region:form.elements.region.value,fee:optionalMinor(data.get("fee")),freeFrom:optionalMinor(data.get("freeFrom")),eta:data.get("eta")}:
           {...common,code:data.get("code"),kind:data.get("kind"),amount:optionalMinor(data.get("amount")),minimum:optionalMinor(data.get("minimum")),starts:data.get("starts"),
-          ends:data.get("ends"),maxUses:Number(data.get("maxUses")),collection:data.get("collection")||null,productIds:data.getAll("products")};
+          ends:data.get("ends"),audience:data.get("audience"),perCustomer:Number(data.get("perCustomer"))||null,maxUses:Number(data.get("maxUses")),collection:data.get("collection")||null,productIds:data.getAll("products")};
         save.disabled=true;
         try{
           await api("/admin/commercial/"+(isZone?"zone":"discount"),{method:"PUT",body:JSON.stringify(payload)});
@@ -1676,11 +1819,13 @@ async function enterAdmin(admin) {
     support:["owner","manager","support"],
     circle:["owner"],
     content:["owner","manager"],
+    customers:["owner","manager","support"],
+    marketing:["owner","manager"],
     commercial:["owner"],
     finance:["owner","manager"],
     staff:["owner"],
     activity:["owner","manager"],
-    newsletter:["owner","manager","support"],
+    newsletter:["owner","manager"],
   };
   for(const [view,roles] of Object.entries(permissions)){
     const hidden=!roles.includes(admin.role);
@@ -1700,6 +1845,7 @@ if((hasNewEdits||queuedPhotos.length||contentDirty||warehouse?.dirty()||editForm
 try{await api("/admin/logout",{method:"POST"});}catch(error){if(error.status!==401){notice("Sign-out could not be confirmed. Please try again.");return;}} endSession();});
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.go)));
+$("#crmSegment").onchange=()=>{$("#customerDetail").hidden=true;$("#customerSearchButton").click();};
 $("#customerSearchButton").addEventListener("click",()=>{state.customerSearch=$("#customerSearch").value.trim();state.customerOffset=0;loadCustomers();});
 $("#customerSearch").addEventListener("keydown",e=>{if(e.key==="Enter")$("#customerSearchButton").click();});
 $("#customerPrev").addEventListener("click",()=>{state.customerOffset=Math.max(0,state.customerOffset-state.limit);loadCustomers();});
@@ -1714,7 +1860,7 @@ $("#newsletterPrev").addEventListener("click",()=>{state.newsletterOffset=Math.m
 $("#newsletterNext").addEventListener("click",()=>{state.newsletterOffset+=state.limit;loadNewsletter();});
 $("#refreshNewsletter").addEventListener("click",loadNewsletter);
 function labelMobileRows(){
-  for (const table of document.querySelectorAll("#view-overview .table-wrap table,#view-inventory .inventory-panel table,#view-orders .table-wrap table,#view-customers .table-wrap table,#view-finance .table-wrap table")){
+  for (const table of document.querySelectorAll("#view-overview .table-wrap table,#view-inventory .inventory-panel table,#view-orders .table-wrap table,#view-customers .table-wrap table,#view-finance .table-wrap table,#marketReport .table-wrap table")){
     if(!table.tHead||table.tHead.rows.length!==1)continue;
     const labels=Array.from(table.tHead.rows[0].cells,cell=>cell.textContent.trim());
     table.classList.add("mobile-card-table");

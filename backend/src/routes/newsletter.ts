@@ -1,3 +1,4 @@
+import { createHash,randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { db } from "../db/pool.js";
@@ -27,26 +28,22 @@ export async function newsletterRoutes(app: FastifyInstance): Promise<void> {
       });
     }
     const email = parsed.data.email.toLowerCase();
+    // A public retry must never restore withdrawn consent or reveal list membership.
+    const token=randomBytes(32).toString("hex");
     await db.query(
-      `INSERT INTO newsletter_subscribers (email, email_normalized, consented_at, status, updated_at)
-       VALUES ($1, $2, now(), 'active', now())
-       ON CONFLICT (email_normalized) DO UPDATE
-         SET email = EXCLUDED.email,
-             consented_at = now(),
-             status = 'active',
-             updated_at = now()`,
-      [parsed.data.email, email],
+      `INSERT INTO newsletter_subscribers(email,email_normalized,consented_at,unsubscribe_hash)
+       VALUES($1,$2,now(),$3) ON CONFLICT(email_normalized) DO NOTHING`,
+      [parsed.data.email,email,createHash("sha256").update(token).digest("hex")],
     );
-    return reply.code(201).send({
-      status: "recorded",
-      message: "Thank you. Your email has been added to WA updates.",
+    return reply.header("Cache-Control","no-store").code(201).send({
+      status:"recorded",unsubscribeToken:token,message:"Request received. Manage existing preferences in WA Circle.",
     });
   });
 
   app.get("/admin/newsletter", async (request, reply) => {
     const admin = await requireAdmin(request, reply);
     if (!admin) return;
-    if (admin.role !== "owner" && admin.role !== "manager" && admin.role !== "support") {
+    if (admin.role !== "owner" && admin.role !== "manager") {
       return reply.code(403).send({ error: "INSUFFICIENT_PERMISSIONS" });
     }
     const parsed = pageSchema.safeParse(request.query);

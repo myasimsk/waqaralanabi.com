@@ -545,7 +545,7 @@ async function reviewQuote(){
  const version=++quoteSequence,feedback=$("#waQuoteFeedback");
  try{
   const input=quoteInput();
-  const response=await fetch(WA_API_BASE+"/checkout/quote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(input),signal:AbortSignal.timeout(15000)});
+  const response=await fetch(WA_API_BASE+"/checkout/quote",{credentials:"include",method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(input),signal:AbortSignal.timeout(15000)});
   const result=await response.json();
   if(version!==quoteSequence||JSON.stringify(input)!==JSON.stringify(quoteInput()))return;
   if(!response.ok)throw new Error(result.message||"Unable to price this bag.");
@@ -558,6 +558,15 @@ async function reviewQuote(){
  }
 }
 $("#waReviewQuote").onclick=reviewQuote;
+function invalidateOffer(){
+ ++quoteSequence;
+ if(!checkoutQuote.discount)return;
+ checkoutQuote={shipping:0,discount:0,eta:""};
+ $("#waQuoteFeedback").textContent="Review delivery and discounts again.";
+ syncCheckoutReceipt();
+}
+$("#waCheckoutForm").elements.discountCode.addEventListener("input",invalidateOffer);
+window.addEventListener("wa:checkout-identity-changed",invalidateOffer);
 $("#waCheckoutForm").elements.region.addEventListener("change",()=>{if(!previewCheckoutAttempt)void reviewQuote();});
 let checkoutCreditMinor=0;
 let checkoutCreditRequest=0;
@@ -574,7 +583,11 @@ async function refreshCheckoutCredit(){
   const response=await fetch(WA_API_BASE+"/account/store-credit",{credentials:"include",signal:AbortSignal.timeout(5000)});
   if(!response.ok)return;
   const wallet=await response.json();
-  if(version!==checkoutCreditRequest||!wallet.enabled)return;
+  if(version!==checkoutCreditRequest)return;
+  if(wallet.checkoutReminders&&!previewCheckoutAttempt&&$("#checkoutPreviewModal").classList.contains("open")){
+    void fetch(WA_API_BASE+"/account/checkout-interest",{method:"POST",credentials:"include",signal:AbortSignal.timeout(5000)}).catch(()=>{});
+  }
+  if(!wallet.enabled)return;
   checkoutCreditMinor=Math.min(Number(wallet.balanceMinor),Math.round(currentBagSubtotal()*100));
   if(checkoutCreditMinor<=0)return;
   $("#waCheckoutCreditAmount").textContent=money(checkoutCreditMinor/100)+" can be applied to this order.";
@@ -721,7 +734,7 @@ $("#waCheckoutForm").addEventListener("submit",async event=>{
  button.disabled=true;button.textContent="Placing order…";error.textContent="";
  try{
   const bankTransfer=data.get("paymentMethod")==="bank_transfer";
-  const receiptFile=bankTransfer?$("#waCheckoutReceiptFile").files?.[0]:null;
+  const receiptFile=bankTransfer&&!$("#waCheckoutReceiptFile").disabled?$("#waCheckoutReceiptFile").files?.[0]:null;
   if(receiptFile)validateTransferReceipt(receiptFile);
   if(!WA_DATABASE_PREVIEW)throw new Error("Checkout is unavailable. Your bag is saved. Reconnect and try again.");
   if(bag.some(item=>item.qty>10)||bag.length>20)throw new Error("Please review your bag. Each order allows up to 20 options and 10 units per option.");
@@ -747,6 +760,7 @@ $("#waCheckoutForm").addEventListener("submit",async event=>{
   const response=await fetch(WA_API_BASE+"/checkout/orders",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)});
   const payload=await response.json().catch(()=>({}));
   if(!response.ok){
+   if(payload.error==="CODE_UNAVAILABLE")invalidateOffer();
    if(payload.error==="QUOTE_CHANGED"&&payload.quote){
     ++quoteSequence;checkoutQuote=payload.quote;syncCheckoutReceipt();previewCheckoutAttempt=null;
     $("#waQuoteFeedback").textContent=checkoutQuote.eta||"Updated totals are shown below.";
@@ -856,7 +870,20 @@ $("#searchInput").addEventListener("keydown",event=>{
   $("#shop").scrollIntoView();
  }
 });
-$("#newsletterForm").onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,email=form.elements.email.value.trim(),consent=form.elements.consent.checked,website=form.elements.website.value,button=form.querySelector("button[type=submit]"),message=$("#newsletterMessage");if(!consent){message.textContent="Please confirm consent to receive updates.";return;}button.disabled=true;button.textContent="Joining…";message.textContent="Saving your signup…";try{const response=await fetch(WA_API_BASE+"/newsletter",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({email,consent,website})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.message||"We could not save your signup. Please try again.");message.textContent="You’re signed up for collection updates.";form.reset();toast("You’re on the WA list.");}catch(error){message.textContent=error.message||"Signup is temporarily unavailable. Please try again.";toast("We couldn’t complete your signup.");}finally{button.disabled=false;button.textContent="Sign up ↗";}};$("#backTop").onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"})};renderProducts();renderBag();
+$("#newsletterForm").onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,email=form.elements.email.value.trim(),consent=form.elements.consent.checked,website=form.elements.website.value,button=form.querySelector("button[type=submit]"),message=$("#newsletterMessage");if(!consent){message.textContent="Please confirm consent to receive updates.";return;}button.disabled=true;button.textContent="Joining…";message.textContent="Saving your signup…";try{const response=await fetch(WA_API_BASE+"/newsletter",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({email,consent,website})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.message||"We could not save your signup. Please try again.");message.textContent="New addresses are signed up. Existing preferences stay unchanged. Manage your choices in WA Circle.";
+ if(result.unsubscribeToken){
+  const undo=document.createElement("button");undo.type="button";undo.textContent="Undo this signup";
+  undo.onclick=async()=>{
+   undo.disabled=true;
+   try{
+    const response=await fetch(WA_API_BASE+"/newsletter/unsubscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:result.unsubscribeToken})});
+    if(!response.ok)throw Error();
+    message.textContent="Any subscription linked to this signup has been removed.";
+   }catch{undo.disabled=false;toast("Please try again.");}
+  };
+  message.append(" ",undo);
+ }
+ form.reset();toast("Signup request received.");}catch(error){message.textContent=error.message||"Signup is temporarily unavailable. Please try again.";toast("We couldn’t complete your signup.");}finally{button.disabled=false;button.textContent="Sign up ↗";}};$("#backTop").onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"})};renderProducts();renderBag();
 
 /* Mobile app navigation actions and active destination state */
 const mobileSearchAction=$("#mobileSearchAction"),mobileBagAction=$("#mobileBagAction"),mobileBagCount=$("#mobileBagCount");
@@ -923,6 +950,14 @@ async function loadStorefrontCopy(){
   }
   if(editorial.banner){
     const banner=document.createElement("p");banner.className="editorial-banner";banner.textContent=editorial.banner;
+    if(editorial.featured&&editorial.featuredName){
+      const link=document.createElement("button");link.type="button";link.textContent=editorial.featuredName+" ↗";
+      link.onclick=()=>{
+        if(products.some(p=>p.id===editorial.featured))openProductOptions(editorial.featured);
+        else toast("This piece is temporarily unavailable.");
+      };
+      banner.append(link);
+    }
     $(".storefront-categories").before(banner);
   }
   for(const faq of editorial.faqs||[]){

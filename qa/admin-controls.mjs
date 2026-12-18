@@ -8,11 +8,11 @@ const browser=await engines[engine].launch(engine==="chromium"?{
   executablePath:process.env.CHROMIUM_EXECUTABLE_PATH,args:["--no-sandbox"],
 }:{});
 const origin="https://waqar-al-anabi-preview.pages.dev";
-const views=["overview","customers","inventory","warehouse","orders","returns","support","circle","commercial","content","finance","staff","activity","newsletter"];
+const views=["overview","customers","inventory","warehouse","orders","returns","support","circle","marketing","commercial","content","finance","staff","activity","newsletter"];
 const restricted={
   manager:["circle","commercial","staff"],
-  support:["warehouse","circle","commercial","content","finance","staff","activity"],
-  fulfilment:["returns","support","circle","commercial","content","finance","staff","activity","newsletter"],
+  support:["warehouse","circle","marketing","commercial","content","finance","staff","activity","newsletter"],
+  fulfilment:["customers","returns","support","circle","marketing","commercial","content","finance","staff","activity","newsletter"],
 };
 const payloads={
   customers:{customers:[],pagination:{total:0}},
@@ -23,6 +23,7 @@ const payloads={
   returns:{requests:[]},
   support:{tickets:[]},
   circle:{tiers:[],revision:1},
+  marketing:{summary:{},reminders:{},products:[],campaigns:[],codes:[],trend:[],categories:[],audience:[],wishes:[]},
   commercial:{zones:[],discounts:[]},
   "storefront/content":{content:{announcement:"Synthetic announcement",editorial:{},policyDrafts:{}}},
   finance:{summary:{},expenses:[]},

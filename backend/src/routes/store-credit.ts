@@ -64,6 +64,8 @@ const operation = z.object({
 async function wallet(customerId: string, offset: number) {
   const result = await db.query(
     `SELECT COALESCE((SELECT balance_minor::text FROM store_credit_wallets WHERE customer_id=$1),'0') AS "balanceMinor",
+       EXISTS(SELECT FROM customers c JOIN newsletter_subscribers n USING(email_normalized)
+         WHERE c.id=$1 AND n.status='active' AND n.checkout) AS "checkoutReminders",
        COALESCE((
          SELECT jsonb_agg(to_jsonb(history) ORDER BY history.created_at DESC,history.id DESC) FROM (
            SELECT e.id,e.kind,e.source,e.delta_minor::text AS "deltaMinor",e.reason,e.created_at,o.order_number
@@ -73,7 +75,7 @@ async function wallet(customerId: string, offset: number) {
        ),'[]'::jsonb) AS entries`, [customerId, offset],
   );
   const { balanceMinor, entries } = result.rows[0];
-  return { balanceMinor, entries: entries.slice(0, 50), hasMore: entries.length > 50, enabled: creditEnabled };
+  return { balanceMinor, checkoutReminders:result.rows[0].checkoutReminders, entries: entries.slice(0, 50), hasMore: entries.length > 50, enabled: creditEnabled };
 }
 
 export async function storeCreditRoutes(app: FastifyInstance) {

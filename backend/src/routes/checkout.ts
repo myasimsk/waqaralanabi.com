@@ -167,7 +167,7 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
         const v=byId.get(item.variantId)!;
         return {id:v.id,category:v.category,product_id:v.product_id,value:Number(v.price_minor)*item.quantity};
       });
-      const quote=preview?await calculateQuote(client,input.region,input.discountCode||"",lines,true):
+      const quote=preview?await calculateQuote(client,input.region,input.discountCode||"",lines,true,customerId):
         {shipping:0,discount:0,eta:"",allocations:new Map<string,number>()};
       if ((!preview&&input.discountCode)||quote.shipping!==(input.expectedShippingMinor??0)||quote.discount!==(input.expectedDiscountMinor??0)){
         await client.query("ROLLBACK");
@@ -184,7 +184,7 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
         }
       }
       const due = merchandise + quote.shipping - credit;
-      const method = credit && due === 0 ? "cod" : input.paymentMethod;
+      const method = preview && due === 0 ? "cod" : input.paymentMethod;
       const status = method === "cod" ? "confirmed" : "pending_payment";
       const address = preview ? {
         recipientName: "Preview Test Customer", phone: "03000000000",
@@ -204,14 +204,19 @@ export async function checkoutRoutes(app: FastifyInstance): Promise<void> {
         [number,customerId,input.email.toLowerCase(),subtotal,status,JSON.stringify(address),method,hash(accessToken),input.idempotencyKey,requestFingerprint,due,credit,quote.discount,quote.shipping,input.discountCode??null,quote.eta],
       );
       const order = inserted.rows[0]!;
-      if(input.discountCode)await client.query("UPDATE preview_discounts SET uses=uses+1 WHERE code=$1",[input.discountCode]);
+      if(preview&&customerId)await client.query("DELETE FROM preview_checkout_interest WHERE customer_id=$1",[customerId]);
+      if(input.discountCode){
+        await client.query("UPDATE preview_discounts SET uses=uses+1 WHERE code=$1",[input.discountCode]);
+        await client.query(`UPDATE orders SET campaign_id=a.id FROM preview_campaigns a WHERE orders.id=$1 AND a.code=$2
+          AND a.enabled AND (now() AT TIME ZONE 'Asia/Karachi')::date BETWEEN a.starts AND a.ends`,[order.id,input.discountCode]);
+      }
       for (const item of input.items) {
         const variant = byId.get(item.variantId)!;
         const unit = Number(variant.price_minor);
         await client.query(
-          `INSERT INTO order_items (order_id,product_id,variant_id,product_name_snapshot,sku_snapshot,size_snapshot,color_snapshot,quantity,unit_price_minor,line_total_minor,unit_cost_minor,promotion_minor)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-          [order.id,variant.product_id,variant.id,variant.product_name,variant.sku,variant.size,variant.colour,item.quantity,unit,unit*item.quantity,variant.cost_minor,quote.allocations.get(variant.id)??0],
+          `INSERT INTO order_items (order_id,product_id,variant_id,product_name_snapshot,sku_snapshot,size_snapshot,color_snapshot,quantity,unit_price_minor,line_total_minor,unit_cost_minor,promotion_minor,category_snapshot)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+          [order.id,variant.product_id,variant.id,variant.product_name,variant.sku,variant.size,variant.colour,item.quantity,unit,unit*item.quantity,variant.cost_minor,quote.allocations.get(variant.id)??0,variant.category],
         );
         await client.query("UPDATE product_variants SET reserved_quantity=reserved_quantity+$1,updated_at=now() WHERE id=$2",[item.quantity,variant.id]);
       }

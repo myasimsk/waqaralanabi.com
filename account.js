@@ -306,13 +306,14 @@
     const sample=!member&&!next;
     const progress=next?`<p>Next tier: ${safe(next.name)} · ${safe(Math.max(0,next.minimumPoints-earned))} points to go</p>
       <progress aria-label="Lifetime points towards ${safe(next.name)}" max="${safe(next.minimumPoints)}" value="${earned}"></progress>
-      <small>${earned} of ${safe(next.minimumPoints)} lifetime points</small>`:"";
+      <small>${earned} of ${safe(next.minimumPoints)} lifetime points</small>`:member?"<p>You’re at the highest configured tier.</p>":"";
     content.innerHTML=`<p class="eyebrow">WA CIRCLE</p><h3>Membership</h3>
       <section class="circle-membership">
         <div class="circle-card" aria-live="polite"></div>
         ${sample?`<div class="circle-tiers" role="group" aria-label="Preview membership cards">
           ${tiers.map((name,i)=>`<button type="button" data-tier="${i}">${safe(name.slice(3))}</button>`).join("")}</div>
           <p>Explore the three cards. Tier benefits and points thresholds haven’t been set for this preview.</p>`:""}
+        ${member&&!member.benefits?"<p>Benefits haven’t been configured for this tier.</p>":""}
         ${member?.benefits?`<p>${safe(member.benefits)}</p>`:""}${progress}
         ${next?.benefits?`<details><summary>${safe(next.name)} benefits</summary><p>${safe(next.benefits)}</p></details>`:""}
       </section>
@@ -351,6 +352,48 @@
   document.addEventListener("wa-preview-account",event=>{
     previewClaim=event.detail;previewEnabled=true;showPanel();authScreen("preview");
   });
+  function preferencePanel() {
+    const section=document.createElement("section");
+    section.className="wa-account-order wa-preferences";
+    section.innerHTML='<h4>Communication preferences</h4><p>Optional collection news and reminders. Your service and order updates stay available.</p><button type="button" class="wa-account-primary">Manage preferences</button><p role="status"></p>';
+    content.append(section);
+    const open=$("button",section),result=$('[role="status"]',section);
+    open.onclick=async()=>{
+      open.disabled=true;
+      try{
+        let settings=await api("/account/preferences");
+        if(!section.isConnected)return;
+        const form=document.createElement("form");
+        const options=[["active","Collection updates"],["wishlist","Saved pieces"],["restock","Back in stock"],
+          ["checkout","Unfinished checkout"],["followup","After delivery"]];
+        form.innerHTML=options.map(([key,name])=>'<label><input type="checkbox" name="'+key+'">'+name+'</label>').join("")+
+          '<p>Preview only. No messages will be sent. Checkout reminders save the time you opened checkout for up to seven days. Unsubscribing clears it.</p>'+
+          '<button class="wa-account-primary">Save preferences</button><button type="button" class="wa-unsubscribe">Unsubscribe from all</button>';
+        open.replaceWith(form);
+        const f=form.elements;
+        function toggle(){
+          for(const [key] of options.slice(1)){
+            f[key].disabled=!f.active.checked;
+            if(f[key].disabled)f[key].checked=false;
+          }
+        }
+        for(const [key] of options)f[key].checked=settings[key];
+        f.active.onchange=toggle;toggle();
+        $(".wa-unsubscribe",form).onclick=()=>{f.active.checked=false;toggle();form.requestSubmit();};
+        form.onsubmit=async e=>{
+          e.preventDefault();
+          if(form.inert)return;
+          form.inert=true;result.textContent="Saving…";
+          try{
+            const payload=Object.fromEntries(options.map(([key])=>[key,f[key].checked]));
+            settings=await api("/account/preferences",{method:"PUT",body:JSON.stringify({...payload,revision:settings.revision})});
+            result.textContent=settings.active?"Preferences saved.":"Unsubscribed from marketing updates.";
+          }catch(error){result.textContent=error.message;}
+          finally{form.inert=false;}
+        };
+      }catch(error){open.disabled=false;result.textContent=error.message;}
+    };
+  }
   async function renderUpdates() {
     content.innerHTML='<h3>Account updates</h3><p role="status">Loading updates…</p>';
     const loading=$('[role="status"]',content);
@@ -362,6 +405,7 @@
           (update.read_at?"":"New · ")+safe(date(update.created_at))+'</p>'+
           '<button class="wa-account-primary" type="button" data-update-target="'+safe(update.category)+'" data-update-id="'+safe(update.id)+'">View '+safe(update.category)+'</button></article>').join(""):
           '<div class="wa-account-empty"><h4>You’re up to date.</h4><p>Your order, return, and support updates will appear here.</p></div>')+'<p id="waAccountFeedback" role="status"></p>';
+      if(previewEnabled)preferencePanel();
       content.querySelectorAll("[data-update-id]").forEach(button=>button.onclick=async()=>{
         const saved=await run(async()=>{
           await api("/account/notifications/"+encodeURIComponent(button.dataset.updateId),{method:"PATCH"});

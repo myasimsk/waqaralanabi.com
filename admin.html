@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=statements-35">
+<link rel="stylesheet" href="admin.css?v=marketing-36">
 <link rel="stylesheet" href="returns.css?v=dispatch-tracking-1">
 </head>
 <body>
@@ -26,6 +26,7 @@
       <button class="nav-item" data-view="returns"><span aria-hidden="true">↶</span>Returns &amp; exchanges</button>
       <button class="nav-item" data-view="support"><span aria-hidden="true">✉</span>Client Services</button>
       <button class="nav-item" data-view="circle" hidden><span aria-hidden="true">◉</span>WA Circle</button>
+      <button class="nav-item" data-view="marketing" hidden><span aria-hidden="true">◎</span>Marketing</button>
       <button class="nav-item" data-view="commercial" hidden><span aria-hidden="true">◇</span>Delivery &amp; discounts</button>
       <button class="nav-item" data-view="content" hidden><span aria-hidden="true">✎</span>Storefront copy</button>
       <button class="nav-item" data-view="finance" hidden><span aria-hidden="true">₨</span>Finance</button>
@@ -152,9 +153,9 @@
 <div class="panel inventory-panel"><div class="panel-heading"><div><p class="eyebrow">PREVIEW STOCK REGISTER</p><h3>Product inventory</h3></div><button class="text-action" id="refreshInventory" type="button">Refresh ↻</button></div><div class="toolbar inventory-toolbar"><input id="inventorySearch" type="search" placeholder="Filter product, SKU or colour…"><select id="inventoryFilter"><option value="all">All stock</option><option value="published-low">Published · low stock</option><option value="low">Low stock</option><option value="out">Out of stock</option><option value="reserved">Has reserved units</option><option value="inactive">Inactive products</option></select></div><form id="bulkStockForm" class="toolbar inventory-toolbar"><label>Reason for stock changes <input name="reason" required minlength="5" maxlength="500" placeholder="New stock delivery"></label><button type="submit" class="row-action">Save all visible stock edits</button></form><div class="table-wrap"><table><thead><tr><th>PRODUCT / SKU</th><th>COLOUR</th><th>SIZE</th><th>ON HAND</th><th>RESERVED</th><th>AVAILABLE</th><th>ALERT AT</th><th>STATUS</th><th>ADJUST STOCK</th></tr></thead><tbody id="inventoryRows"><tr><td colspan="9" class="empty-cell">Loading inventory…</td></tr></tbody></table></div></div>
 </section>
     <section class="view" id="view-customers">
-      <div class="section-intro"><div><p class="eyebrow">CUSTOMER RELATIONSHIPS</p><h2>Customers</h2><p>Search by name, email address or order number.</p></div></div>
-      <div class="toolbar"><input id="customerSearch" type="search" placeholder="Search customers…" autocomplete="off"><button id="customerSearchButton" class="primary-button">Search</button></div>
-      <div class="panel"><div class="table-wrap"><table><thead><tr><th>CUSTOMER</th><th>EMAIL</th><th>ORDERS</th><th>LIFETIME VALUE</th><th>POINTS</th><th>STATUS</th><th></th></tr></thead><tbody id="customerRows"><tr><td colspan="7" class="empty-cell">Search or load customers to begin.</td></tr></tbody></table></div><div class="pagination"><span id="customerPageInfo">—</span><div><button id="customerPrev" disabled>Previous</button><button id="customerNext" disabled>Next</button></div></div></div>
+      <div class="section-intro"><div><p class="eyebrow">CUSTOMER RELATIONSHIPS</p><h2>Customers</h2><p>Search by name, email or order number. Value includes delivered merchandise after discounts and settled refunds. Exchanges count once. Inactive accounts last bought at least 90 days ago.</p></div></div>
+      <div class="toolbar"><select id="crmSegment" aria-label="Customer group"><option value="all">All customers</option><option value="prospect">No purchases</option><option value="new">New · one purchase</option><option value="returning">Returning</option><option value="inactive">Inactive · 90+ days</option></select><input id="customerSearch" type="search" placeholder="Search customers…" autocomplete="off"><button id="customerSearchButton" class="primary-button">Search</button></div>
+      <div class="panel"><div class="table-wrap"><table><thead><tr><th>CUSTOMER</th><th>EMAIL</th><th>DELIVERED</th><th>LIFETIME VALUE</th><th>POINTS</th><th>STATUS</th><th></th></tr></thead><tbody id="customerRows"><tr><td colspan="7" class="empty-cell">Search or load customers to begin.</td></tr></tbody></table></div><div class="pagination"><span id="customerPageInfo">—</span><div><button id="customerPrev" disabled>Previous</button><button id="customerNext" disabled>Next</button></div></div></div>
       <div class="panel detail-panel" id="customerDetail" hidden></div>
     </section>
     <section class="view" id="view-warehouse">
@@ -195,7 +196,7 @@
     <section class="view" id="view-circle">
       <div class="panel">
         <h2>WA Circle membership</h2>
-        <p>Set tiers using lifetime points. Benefit descriptions appear in customer accounts.</p>
+        <p>WA Classic · WA Signature · WA Privé. Add only approved lifetime points thresholds and benefits. Leave tiers empty to show sample cards. Saving these settings cannot activate live rewards.</p>
         <form id="circleSettings" class="inventory-form" hidden>
           <fieldset class="circle-tier-fields form-grid">
             <legend>Draft points rates</legend>
@@ -218,6 +219,15 @@
         <p id="circleFeedback" role="status"></p>
       </div>
     </section>
+    <section class="view" id="view-marketing">
+      <div class="section-intro"><div><p class="eyebrow">TEST ORDERS · PKR</p><h2>Marketing</h2><p>Review delivered purchases, schedule the homepage and check reminder audiences. No messages leave the preview.</p></div></div>
+      <form class="panel form-grid" id="marketDates">
+        <label>From<input name="from" type="date" required></label><label>Through<input name="to" type="date" required></label>
+        <button class="primary-button">Apply dates</button>
+      </form>
+      <p id="marketStatus" role="status"></p>
+      <div id="marketReport"></div>
+    </section>
     <section class="view" id="view-commercial">
       <h2>Delivery &amp; discounts</h2><p>Delivery across Pakistan is free by default. Save a draft or enable a rule for simulated preview orders.</p>
       <form class="panel inventory-form" id="zoneRule"><h3>Delivery zones</h3>
@@ -236,6 +246,8 @@
         <label>Minimum merchandise subtotal (PKR)<input name="minimum" type="number" value="0" min="0" step=".01" required></label>
         <label>Starts (Pakistan date)<input name="starts" type="date" required></label><label>Ends (inclusive)<input name="ends" type="date" required></label>
         <label>Total redemption limit<input name="maxUses" type="number" min="1" max="1000000" required></label>
+        <label>Customer eligibility<select name="audience"><option value="all">Everyone</option><option value="member">Signed-in WA Circle members</option><option value="first">Members without a delivery · once</option><option value="returning">Members with a delivery</option></select></label>
+        <label>Limit per account (optional, requires sign-in)<input name="perCustomer" type="number" min="1" max="1000000"></label>
         <label>Eligible collection<select name="collection"><option value="">All collections</option><option>Men</option><option>Women</option><option>Unisex</option></select></label></div>
         <details><summary>Limit to specific products</summary><p>Leave all unchecked to include every product in the selected collection.</p><div data-products></div></details>
         <label><input name="enabled" type="checkbox"> Enable this code on the preview</label><p data-uses></p>
@@ -331,6 +343,6 @@
 </section>
 <dialog id="controlReview" aria-labelledby="reviewTitle"><form method="dialog"><button class="row-action">Close review</button></form><p class="eyebrow">PREVIEW · UNSAVED</p><h2 id="reviewTitle"></h2><div id="reviewBody"></div></dialog>
 <script src="warehouse.js?v=warehouse-34"></script>
-<script src="admin.js?v=statements-35"></script>
+<script src="admin.js?v=marketing-36"></script>
 </body>
 </html>
