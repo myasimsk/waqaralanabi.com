@@ -358,3 +358,68 @@ html[data-theme="dark"] .wa-account-loyalty{background:linear-gradient(135deg,rg
 @media (max-width: 700px) {
   .wa-account-tabs button { border-radius: 0; font-size: 10px; line-height: 1.2; white-space: normal; }
 }
+
+/* WA Circle */
+#waAccountRoot [hidden]{display:none!important}
+#waAccountRoot .wa-account-panel{background-image:none;overscroll-behavior:contain}
+#waAccountRoot .wa-account-head{flex:none;gap:12px;background:#641a32}
+#waAccountRoot .wa-account-head:before,#waAccountRoot .wa-account-head:after,
+#waAccountRoot .wa-account-preview:after,#waAccountRoot .wa-account-tabs button:before{content:none}
+.circle-identity{display:flex;align-items:center;gap:18px;min-width:0}
+.circle-identity img,.circle-card img{object-fit:contain;flex:none}
+#waAccountTitle{overflow-wrap:anywhere;font-size:clamp(21px,3vw,32px);letter-spacing:-.04em}
+#waAccountNotice{flex:none;text-transform:uppercase;font-size:10px;letter-spacing:.13em}
+#waAccountTabs[hidden]+#waAccountContent{grid-column:1/-1;justify-self:center;width:min(100%,420px)}
+#waAccountContent{overflow-wrap:anywhere}
+#waAccountContent :is(.wa-account-form,.wa-account-form label,.wa-return-replacement,#waReplacement,#waReturnEditor,select,input){min-width:0;max-width:100%}
+#waAccountContent .wa-account-form label{font-size:10px;line-height:1.45;letter-spacing:.075em}
+#waAccountContent :is(.wa-account-muted,.wa-account-order p,.wa-account-order-lines>div,.wa-account-order-total,.wa-account-order-total b,.wa-account-order-head b){font-size:13px;line-height:1.55}
+#waAccountContent .wa-account-order-head{flex-wrap:wrap}
+#waAccountContent .wa-account-order-lines>div{flex-wrap:wrap}
+#waAccountContent .wa-order-help{display:inline-flex;align-items:center;min-height:44px;margin:4px 14px 0 0}
+#waAccountContent .wa-order-progress li{letter-spacing:0;text-transform:none;font-size:11px;align-items:center}
+#waAccountContent .wa-order-progress:before{inset-inline:12.5%;background:var(--line)}
+#waAccountContent .is-current .wa-order-step-dot{background:var(--wine);outline:1px solid var(--wine);outline-offset:3px}
+#waAccountContent :is(.circle-membership,.circle-record,.circle-recovery,#waReturnEstimate){font:400 14px/1.55 "DM Sans",sans-serif}
+#waAccountContent summary{cursor:pointer;padding-block:12px}
+.circle-card{background:#641a32;color:#fff8ee;padding:clamp(22px,4vw,32px);outline:1px solid #d8bb896b;outline-offset:-9px;display:grid;gap:22px;transition:background-color .28s,color .28s}
+.circle-card[data-finish="signature"]{background:#e1cba8;color:#401729;outline-color:#704b3266}
+.circle-card[data-finish="signature"] img{filter:brightness(.2)}
+.circle-card[data-finish="prive"]{background:#201c1d;color:#efdaaf;outline-color:#d8bb8999}
+.circle-card>div{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.circle-card :is(span,small){font:600 10px/1.55 "Space Grotesk",sans-serif;letter-spacing:.16em;text-transform:uppercase}
+#waAccountContent .circle-card h4{margin:0;color:inherit;text-transform:none;font:400 clamp(30px,5vw,42px)/1.1 Georgia,serif;letter-spacing:-.04em}
+.circle-tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.circle-tiers button,.circle-record button,#waReplacement button{background:transparent;color:inherit;min-height:44px;cursor:pointer;border:0;border-bottom:1px solid var(--line);font:600 13px "Space Grotesk",sans-serif}
+.circle-tiers [aria-pressed="true"]{color:var(--wine);border-bottom:2px solid currentColor}
+.circle-membership progress{width:100%;height:8px;accent-color:var(--wine)}
+.circle-record{border-top:1px solid var(--line);padding-top:18px;margin-top:24px;font-variant-numeric:tabular-nums}
+.circle-record h4{margin:0 0 8px;font:600 16px "Space Grotesk",sans-serif}
+.circle-record>strong{font:500 28px "Space Grotesk",sans-serif;letter-spacing:-.04em}
+.circle-record :is(ul,p){list-style:none;padding:0;margin:6px 0}
+.circle-record li{padding-block:8px}
+.circle-record button{margin-right:16px}
+#waAccountRoot #waReturnEstimate{color:var(--ink);background:var(--paper);border-inline-start:2px solid var(--wine)}
+#waAccountRoot .wa-return-replacement{border-block-start:1px solid var(--line);padding-top:14px;grid-template-columns:minmax(0,1fr)}
+#waAccountRoot #waReturnForm fieldset{grid-template-columns:minmax(0,1fr)}
+html[data-theme="dark"] #waAccountRoot :is(.wa-account-order,.wa-address-card,.wa-account-loyalty-grid>div,.wa-account-empty,fieldset,.circle-record){border-color:#d8bb894d}
+html[data-theme="dark"] #waAccountRoot .wa-account-feedback.error{color:#ffb5ac}
+@media(max-width:700px){
+  #waAccountRoot .wa-account-head{padding:20px 16px}
+  .circle-identity{gap:10px}
+  .circle-identity img{width:32px;height:32px}
+  .circle-identity .eyebrow{font-size:8px;letter-spacing:.12em}
+  #waAccountNotice{padding:10px 16px;font-size:9px}
+  #waAccountRoot .wa-account-layout{grid-template-columns:minmax(0,1fr);padding:10px 16px 42px}
+  #waAccountTabs:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;z-index:5}
+  #waAccountTabs button{border:0;border-bottom:1px solid var(--line);min-height:46px;padding:6px 2px;letter-spacing:0;text-transform:none;font-size:clamp(10px,2.95vw,12px);transform:none}
+  #waAccountTabs button.active{box-shadow:inset 0 -2px currentColor}
+  #waAccountContent :is(input,button,select,textarea,summary,a){scroll-margin-top:110px}
+  #waAccountContent .wa-account-order{padding:14px 12px}
+  #waAccountContent .wa-account-order-lines b{white-space:normal}
+}
+@media(prefers-reduced-motion:reduce){.circle-card{transition:none}}
+#waAccountTabs button:hover{transform:none}
+#waSignOut{white-space:nowrap;min-height:44px}
+#waReturnOrder{display:block;margin-top:8px}
+#waAccountContent>label:has(#waReturnOrder){display:block;margin:16px 0;font-size:14px}

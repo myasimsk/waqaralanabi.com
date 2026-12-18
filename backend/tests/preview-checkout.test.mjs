@@ -1176,6 +1176,97 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.equal(principal,paidMinor);
       assert.equal(restoredCredit,checkoutCredit);
       assert.equal((await splitCustomerReturns()).json().orders.some(order=>order.id===splitOrder.id),false);
+      // Claim every unit just inside the seven-day window. Declining releases
+      // eligibility, while retries and parallel submissions must credit only once.
+      {
+        const remoteAddress="192.0.2.119";
+        const send=(method,url,cookies,payload)=>app.inject({method,url,cookies,payload,remoteAddress});
+        const purchase=await send("POST","/checkout/orders",customerCookies,{
+          ...payload,idempotencyKey:randomUUID(),items:[{variantId:products[2].variants[1].id,quantity:2}],
+        });
+        assert.equal(purchase.statusCode,201);
+        const number=purchase.json().order.orderNumber;
+        for(const status of ["processing","shipped","delivered"]){
+          assert.equal((await send("PATCH","/admin/orders/"+number+"/status",adminCookies,
+            {status,reason:"Synthetic full exchange"})).statusCode,200);
+        }
+        await db.query("UPDATE orders SET delivered_at=now()-interval '6 days 23 hours' WHERE order_number=$1",[number]);
+        const view=async cookies=>(await send("GET","/account/returns",cookies)).json();
+        const eligible=async()=> (await view(customerCookies)).orders.find(o=>o.order_number===number);
+        const order=await eligible();
+        const line=order.items[0];
+        assert.equal(line.remainingQuantity,2);
+        const full={...refund,orderId:order.id,requestId:randomUUID(),refundMethod:"money",
+          items:[{id:line.id,quantity:2,photos:[pair,pair]}]};
+        const file=(data,cookies=customerCookies)=>send("POST","/account/returns",cookies,data);
+        assert.equal((await file(full,secondCookies)).statusCode,409);
+        assert.equal((await file(full)).statusCode,201);
+        assert.equal((await view(secondCookies)).requests.some(r=>r.id===full.requestId),false);
+        assert.equal(await eligible(),undefined);
+        const review=(id,action)=>send("PATCH","/admin/returns/"+id,adminCookies,
+          {action,note:"Synthetic full exchange",shippingMinor:action==="approve"?0:undefined});
+        assert.equal((await review(full.requestId,"decline")).statusCode,200);
+        assert.equal((await review(full.requestId,"approve")).statusCode,409);
+        assert.equal((await eligible()).items[0].remainingMinor,line.remainingMinor);
+        const exchange={...full,requestId:randomUUID(),kind:"exchange",refundMethod:undefined,
+          replacement:[{id:products[2].variants[2].id,quantity:2}]};
+        const results=await Promise.all([file(exchange),file(exchange)]);
+        assert.deepEqual(results.map(r=>r.statusCode).sort(),[200,201]);
+        for(const response of results)assert.equal(response.json().creditMinor,line.remainingMinor);
+        assert.equal((await file({...exchange,requestId:randomUUID()})).statusCode,409);
+        for(const action of ["approve","receive","inspect_pass"]){
+          assert.equal((await review(exchange.requestId,action)).statusCode,200,action);
+        }
+        assert.equal((await review(exchange.requestId,"complete")).statusCode,409);
+        const replacement=(await view(customerCookies)).requests.find(r=>r.id===exchange.requestId);
+        for(const status of ["processing","shipped","delivered"]){
+          assert.equal((await send("PATCH","/admin/orders/"+replacement.replacement_order_number+"/status",adminCookies,
+            {status,reason:"Synthetic full replacement delivery"})).statusCode,200);
+        }
+        assert.equal((await review(exchange.requestId,"complete")).statusCode,200);
+        assert.equal((await review(exchange.requestId,"complete")).statusCode,409);
+        const records=(await view(customerCookies)).requests.filter(r=>r.order_number===number);
+        assert.deepEqual(records.map(r=>r.status).sort(),["completed","declined"]);
+        assert.equal(records.filter(r=>r.replacement_order_number).length,1);
+        assert.equal(await eligible(),undefined);
+
+        const second=await send("POST","/checkout/orders",customerCookies,{
+          ...payload,idempotencyKey:randomUUID(),items:[{variantId:products[2].variants[1].id,quantity:2}],
+        });
+        assert.equal(second.statusCode,201);
+        const refundNumber=second.json().order.orderNumber;
+        for(const status of ["processing","shipped","delivered"]){
+          assert.equal((await send("PATCH","/admin/orders/"+refundNumber+"/status",adminCookies,
+            {status,reason:"Synthetic full refund"})).statusCode,200);
+        }
+        const delivered=(await view(customerCookies)).orders.find(o=>o.order_number===refundNumber);
+        const monetary={...full,requestId:randomUUID(),orderId:delivered.id,items:[{...full.items[0],id:delivered.items[0].id}]};
+        await db.query("UPDATE orders SET delivered_at=now()-interval '7 days 1 minute' WHERE id=$1",[delivered.id]);
+        assert.equal((await file(monetary)).statusCode,409);
+        await db.query("UPDATE orders SET delivered_at=now()-interval '6 days 23 hours 59 minutes' WHERE id=$1",[delivered.id]);
+        const submitted=await file(monetary);
+        assert.equal(submitted.statusCode,201);
+        assert.equal(submitted.json().creditMinor,delivered.items[0].remainingMinor);
+        for(const action of ["approve","receive","inspect_pass","authorize_refund"]){
+          assert.equal((await review(monetary.requestId,action)).statusCode,200,action);
+        }
+        const bank="/returns/"+monetary.requestId+"/bank-details";
+        assert.equal((await send("PUT","/account"+bank,customerCookies,bankData)).statusCode,200);
+        const confirmed=await send("POST","/admin"+bank,adminCookies);
+        assert.equal(confirmed.statusCode,200);
+        const settle=()=>send("PATCH","/admin/returns/"+monetary.requestId,adminCookies,
+          {action:"complete",note:"Synthetic settlement",bankRevision:confirmed.json().revision});
+        const before=BigInt((await summary()).refunded);
+        assert.equal((await settle()).statusCode,200);
+        assert.equal((await settle()).statusCode,409);
+        assert.equal(BigInt((await summary()).refunded)-before,BigInt(delivered.items[0].remainingMinor));
+        const done=(await view(customerCookies)).requests.find(r=>r.id===monetary.requestId);
+        assert.equal(done.status,"completed");
+        assert.equal(done.refund_minor,submitted.json().creditMinor);
+        const reset=await send("POST","/auth/password/request-reset-code",{},{email:fixture.email});
+        assert.equal(reset.statusCode,503);
+        assert.equal(reset.json().error,"EMAIL_DELIVERY_UNAVAILABLE");
+      }
       const remoteAddress = "192.0.2.115";
       for (const [prefix,cookies] of [["auth",customerCookies],["admin",adminCookies]]) {
         const logout = {method:"POST",url:"/"+prefix+"/logout",cookies,remoteAddress};

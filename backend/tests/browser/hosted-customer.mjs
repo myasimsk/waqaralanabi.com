@@ -12,7 +12,7 @@ try {
   assert.equal((await config.json()).previewOrdersEnabled,true);
   await page.goto(origin+"/?store=pk",{waitUntil:"domcontentloaded"});
   assert.equal(new URL(page.url()).origin,origin);
-  await page.locator('script[src="account.js?v=acceptance-4"]').waitFor({state:"attached"});
+  await page.locator('script[src^="account.js?"]').waitFor({state:"attached"});
   await verifyCustomerJourney(page,390);
   console.log("Hosted mobile Chromium customer journey passed, including invoice access after sign-out.");
 } finally {
