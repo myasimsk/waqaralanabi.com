@@ -1,6 +1,6 @@
 # Storefront preview implementation tracker
 
-[Permanent development handover](development-handover.md) · [Phase 3.2 evidence](#phase-32--wa-circle) · [Preview](https://waqar-al-anabi-preview.pages.dev/?store=pk)
+[Permanent development handover](development-handover.md) · [Phase 3.3 evidence](#phase-33--wa-control-room) · [Phase 3.2 evidence](#phase-32--wa-circle) · [Preview](https://waqar-al-anabi-preview.pages.dev/?store=pk)
 
 The original baseline and milestone notes are historical. For the current preview, use the latest dated evidence and the handover.
 
@@ -1467,3 +1467,32 @@ After the normal cooldown, signed-in hosted checks at `c0bb73e` passed in Chromi
 ### Remaining boundaries
 
 Hosted email verification and password recovery still require a mail provider. Tier terms need owner approval. This was browser testing with synthetic data, including simulated staff actions and inspection. There was no physical iPhone, actual rider, real shipment, payment, credit issue, points redemption or refund. The domain, launch gates, infrastructure, Rack and Control Room code were unchanged. Phase 3.3 awaits explicit approval.
+
+## Phase 3.3 — WA Control Room
+
+18 December 2026 · `storefront-preview` · [Open Control Room](https://waqar-al-anabi-preview.pages.dev/admin) · [Pakistan preview](https://waqar-al-anabi-preview.pages.dev/?store=pk)
+
+Confirmed the Phase 3.2 checkpoint [e3c710b](https://github.com/myasimsk/waqaralanabi.com/commit/e3c710b), permanent handover and all seven applicable [backend and browser](https://github.com/myasimsk/waqaralanabi.com/actions/runs/50241316778) and [Signature](https://github.com/myasimsk/waqaralanabi.com/actions/runs/50241316658) jobs before continuing.
+
+### Delivered changes
+
+| Area | Behaviour |
+| --- | --- |
+| Owner overview | Simulated receipts, orders, payment and fulfilment queues, published stock after reservations, low and sold-out variants, open returns and inspections, customer growth, recent activity and orders. The 30-day view shows expenses, net revenue, gross profit, an after-expense estimate and net delivered best sellers. Unknown costs suppress the profit estimate. |
+| Catalogue | Duplicate into a zero-stock draft with fresh SKUs. Apply prices and costs across colours or to a single colour. Review before saving, recover tab drafts, protect unsaved changes and confirm archival. Existing gallery tools, sizing, specifications, recommendations and stock adjustments remain in place. |
+| Storefront | Review copy, imagery, FAQs, promotional content and contact settings. Choose the first fitted Rack sample, edit three lookbook captions and link each to a published piece and its gallery. Set homepage metadata. Reject stale revisions and invalid product or photo associations. Legal drafts remain private. |
+| Staff and orders | Server-side management access for aggregate revenue, rankings and internal order notes. Narrower order fields, duplicate note protection, staff change confirmation, stale-response guards and session cleanup. Responsive overview, official monogram, burgundy navigation and subtle champagne borders in dark mode. |
+
+### Evidence
+
+- Render reported [1f5c9a3](https://github.com/myasimsk/waqaralanabi.com/commit/1f5c9a3) live on the existing free service. Pages served [e4bfef5](https://github.com/myasimsk/waqaralanabi.com/commit/e4bfef5). Admin and storefront documents, versioned scripts, styles, Rack module and white logo matched the branch byte for byte. The intervening backend changes were tests only. Later QA and documentation commits leave both application trees unchanged.
+- The hosted API reported a connected database, preview ordering enabled and live commerce false. Anonymous requests to admin identity, overview, staff, finance, editorial content and customer orders returned 401. Hosted Chromium at 390 px, WebKit at 768 px and Firefox at 1440 px verified the locked workspace, missing-password validation, storefront link, Rack navigation and WA Circle entry.
+- Isolated PostgreSQL and browser checks covered management login and sign-out, dashboard totals, order notes, payment and stock filters, bulk prices, product duplication and campaign publication through to the customer-facing lookbook and Rack. The same synthetic journey completed exchange approval, inspection, replacement delivery and a simulated refund. All three engines passed. A separate reload restored eight draft combinations and excluded costs. Sign-out removed the draft.
+- A separate isolated PostgreSQL check verified 13 protected reads for each of owner, manager, support and fulfilment. All 52 results matched the role matrix. Non-management responses withheld unit cost and aggregate revenue. Each staff cookie failed after sign-out.
+- Owner and staff browser fixtures covered both themes at 390, 768 and 1440 px, including product media, order and customer management, support, staff access, finance controls and FAQ discard protection. A 320 px WebKit check caught and verified the fix for recent-order overflow.
+- The initial [workspace run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/50295143912) revealed that the responsive fixture still returned an owner after logout. [e56918c](https://github.com/myasimsk/waqaralanabi.com/commit/e56918c) models session revocation and explicitly requires 401 on reload and an inert workspace. The 430 px case passed locally in all three engines.
+- [Backend and workspace checks](https://github.com/myasimsk/waqaralanabi.com/actions/runs/50295683046) at `e56918c` and [Signature checks](https://github.com/myasimsk/waqaralanabi.com/actions/runs/50295144540) at `e4bfef5` passed all seven applicable jobs across these checkpoints. Ten backend tests passed with no skips, including session revocation, role restrictions, cross-customer isolation, duplicate adjustments, stock conflicts, private bank details and launch guards. The separate opt-in hosted order workflow was skipped.
+
+### Boundaries
+
+Signed-in staff actions ran against isolated synthetic data. No hosted staff session was available. No physical iPhone, real rider or payment verification was performed. The official domain remains disconnected. Live commerce, real payments, loyalty issuance, redemption and wallet settlement remain off. Phase 3.4 awaits owner approval.
