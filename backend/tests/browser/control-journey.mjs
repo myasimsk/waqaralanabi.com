@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+
+// Reuse the delivered synthetic order and the isolated PostgreSQL browser server.
+export async function verifyControlRoom({browser,engine,width,localOrigin,adminPass,test,polo,cookies}){
+  assert.equal(new URL(localOrigin).hostname,"127.0.0.1");
+  const page=await browser.newPage({viewport:{width,height:925},hasTouch:width<1000,reducedMotion:"reduce"});
+  page.setDefaultTimeout(9500);
+  const faults=[],by=s=>page.locator(s);
+  page.on("pageerror",e=>{faults.push(e.message);});
+  await page.addInitScript(()=>{window.WA_API_BASE="/api";});
+  await page.route("**/*",r=>new URL(r.request().url()).origin===localOrigin?r.continue():r.abort());
+  await page.goto(localOrigin+"/admin.html");
+  const open=async name=>width<=720?by("#mobileWorkspace").selectOption(name):by('[data-view="'+name+'"]').click();
+  const check=async label=>{
+    const w=await page.evaluate(()=>document.documentElement.scrollWidth);
+    assert.equal(w,width,label);
+  };
+  const accept=()=>page.once("dialog",d=>d.accept());
+
+  await by("#loginEmail").fill("admin@example.test");
+  await by("#loginPassword").fill(adminPass);
+  await by(".login-submit").click();
+  await by("#overviewBody").waitFor();
+  await check("overview");await by("#adminTheme").click();await check("dark");
+  assert.match(await by("#leaders").textContent(),/2 units/);
+  await by("[data-recent]").first().click();
+  await by(".ops-notes textarea").fill("Check packing");
+  await by(".ops-notes button").click();
+  await by(".ops-notes p").filter({hasText:"Check packing"}).waitFor();
+  await check("note");
+  await open("overview");await by("#reviewPending").click();
+  assert.equal(await by("#orderStatus").inputValue(),"pending_payment");
+  await open("overview");await by("#reviewLow").click();
+  assert.equal(await by("#inventoryFilter").inputValue(),"published-low");
+  await by("#inventoryFilter").selectOption("all");
+  await by("#inventoryRows").getByText("Duplicate",{exact:true}).first().click();
+  const form=by("#productForm");
+  assert.equal(await form.locator("[name=isActive]").isChecked(),false);
+  assert(await form.locator("[data-stock]").evaluateAll(rows=>rows.length>1&&rows.every(r=>r.value==="0")));
+  await form.locator("[data-bulk-price]").fill("7300");
+  accept();await form.getByText("Apply to rows").click();
+  assert(await form.locator("[data-price]").evaluateAll(rows=>rows.every(r=>r.value==="7300")));
+  await form.getByText("Review product").click();
+  await check("product");await by("#controlReview button").click();
+  await by("#productForm [type=submit]").click();
+  await by("#notice").filter({hasText:"Product saved"}).waitFor();
+  const inventory=(await test("GET","/admin/inventory",undefined,cookies)).json().inventory;
+  const draft=inventory.filter(v=>v.slug.endsWith("-copy"));
+  assert(draft.length>1 && draft.every(v=>!v.product_active && Number(v.stock_on_hand)===0 && Number(v.variant_price_minor)===730000));
+  await open("content");
+  await by('[name=seoTitle]').fill("Synthetic capsule");
+  await by('[name=rackLead]').selectOption("pleated-trousers");
+  await by("#lookEditors input").first().fill("Studio");
+  await by("[data-piece]").first().selectOption(polo.id);
+  await by("#previewCopy").click();
+  await check("cms");await by("#controlReview button").click();
+  accept();await by("#storefrontCopy [type=submit]").click();
+  await by("#copyFeedback").getByText("Published to the preview storefront.").waitFor();
+  const {content}= (await test("GET","/storefront/content")).json();
+  assert.equal(content.editorial.looks[0].product,polo.id);
+  assert.equal(content.policyDrafts,undefined);
+  await by("#logoutButton").click();
+  await by("#loginEmail").waitFor();
+  await page.goto(localOrigin+"/?store=pk");
+  await by("wa-rack #count").filter({hasText:"02 / 02"}).waitFor();
+  assert.equal(await page.title(),"Synthetic capsule");
+  await by("[data-look]").filter({hasText:"Studio"}).click();
+  await by("#productOptionsContent").getByText(polo.name,{exact:true}).first().waitFor();
+  assert.deepEqual(faults,[]);
+  console.log(engine,width,"Control Room reporting, note, duplication, bulk prices and campaign round trip passed");
+  await page.close();
+}

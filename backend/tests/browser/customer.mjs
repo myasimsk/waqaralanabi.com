@@ -39,7 +39,8 @@ const server=createServer(async(req,res)=>{
         headers,remoteAddress:testAddress,payload:chunks.length?Buffer.concat(chunks):undefined});
       res.writeHead(result.statusCode,result.headers);res.end(result.rawPayload);return;
     }
-    const name=basename(url.pathname)||"index.html";
+    const name=/^[/]signature[/][a-z]+[.](js|css)$/.test(url.pathname)
+      ? url.pathname.slice(1) : basename(url.pathname)||"index.html";
     if(!Object.hasOwn(mime,name.split(".").at(-1))){res.writeHead(404).end();return;}
     const data=await readFile(new URL("../../../"+name,import.meta.url));
     res.writeHead(200,{"Content-Type":mime[name.split(".").at(-1)]});res.end(data);

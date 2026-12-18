@@ -64,8 +64,8 @@ export async function verifyCustomerJourney(page,width){
   await tab("updates");await content.locator("#waAccountFeedback").waitFor({state:"attached"});
   await page.getByRole("button",{name:"Close account"}).click();
   await page.getByRole("button",{name:"View Signature Polo Shirt in Burgundy"}).click();
-  await page.getByRole("button",{name:"Save to wishlist"}).click();
-  await page.getByRole("button",{name:"Saved to wishlist"}).waitFor();
+  await page.locator("#productOptionsContent").getByRole("button",{name:"Save to wishlist"}).click();
+  await page.locator("#productOptionsContent").getByRole("button",{name:"Saved to wishlist"}).waitFor();
   await page.locator("#productOptionsClose").click();
   await page.locator(".wa-account-trigger:visible, .wa-mobile-account:visible").first().click();
   await tab("wishlist");

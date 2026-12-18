@@ -24,11 +24,24 @@ const notice = message => { const el=$("#notice"); el.textContent=message || "";
 async function api(path, options={}) {
   const headers=new Headers(options.headers);
   if(options.body != null && !headers.has("Content-Type"))headers.set("Content-Type","application/json");
+  const session=state.admin;
   const response=await fetch(API+path,{credentials:"include",...options,headers});
   const body = await response.json().catch(()=>({}));
+  if(session&&session!==state.admin)throw Error("Session closed.");
+  if(session&&response.status===401&&path!=="/admin/logout")endSession();
   if (!response.ok) { const error = new Error(body.message || body.error || "The request could not be completed."); error.status=response.status; throw error; }
   return body;
 }
+function endSession(){
+  clearRecovery();
+  state.admin=null;
+  $(".admin-shell").inert=true;
+  $("#controlReview").close();
+  // Drop rendered records, file references and closures before a different staff sign-in.
+  $(".admin-shell").replaceChildren();
+  location.reload();
+}
+window.addEventListener("pageshow",event=>{if(event.persisted&&state.admin)endSession();});
 function showLogin(show) { if(show)$("#returnRequests").replaceChildren(); $(".admin-shell").inert=show; $("#loginScreen").classList.toggle("hidden",!show); }
 const mobileWorkspace=$("#mobileWorkspace");
 function syncMobileWorkspace(){
@@ -57,7 +70,7 @@ function discardEditorChanges(forms=editForms()){
   return true;
 }
 window.addEventListener("beforeunload",event=>{
-  if(!editForms().some(editorHasChanges))return;
+  if(!state.admin||(!editForms().some(editorHasChanges)&&!hasNewEdits&&!queuedPhotos.length&&!contentDirty))return;
   event.preventDefault();
   event.returnValue="";
 });
@@ -67,6 +80,10 @@ function setView(name) {
     syncMobileWorkspace();
     return;
   }
+  if(state.currentView==="content"&&contentDirty){
+    if(copyForm.inert||!confirm("Discard the unpublished website changes?")){syncMobileWorkspace();return;}
+    contentDirty=false;
+  }
   if(name!=="returns")$("#returnRequests").replaceChildren();
   state.currentView=name;
   syncMobileWorkspace();
@@ -75,6 +92,7 @@ function setView(name) {
   const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",orders:"Orders",returns:"Returns & exchanges",support:"Client Services",content:"Storefront copy",circle:"WA Circle",commercial:"Delivery & discounts",finance:"Finance",staff:"Staff access","activity":"Activity log",newsletter:"Newsletter"};
   $("#pageTitle").textContent=titles[name] || "Overview";
   notice("");
+  if(name==="overview")void loadOverview();
   if(name==="inventory") loadInventory();
   if(name==="customers") loadCustomers();
   if(name==="orders") loadOrders();
@@ -89,31 +107,114 @@ function setView(name) {
   if(name==="newsletter") loadNewsletter();
 }
 function status(value) { const v=String(value || "unknown"); return '<span class="status '+escapeHtml(v)+'">'+escapeHtml(v.replace(/_/g," "))+'</span>'; }
-async function loadOverview() {
-  const [customers,orders,overview] = await Promise.all([
-    api("/admin/customers?limit=1&offset=0"),
-    api("/admin/orders?limit=5&offset=0"),
-    api("/admin/overview")
-  ]);
-  $("#metricCustomers").textContent=number(customers.pagination.total);
-  $("#metricOrders").textContent=number(overview.orders.total);
-  $("#metricRevenue").textContent=money(overview.revenue.paidMinor,overview.revenue.currency);
-  $("#metricPending").textContent=number(overview.orders.pendingPayment);
-  $("#metricFulfilment").textContent=number(overview.orders.inFulfilment);
-  $("#metricStock").textContent=number(overview.inventory.availableUnits);
-  const recent = orders.orders || [];
-  $("#recentOrders").innerHTML=recent.length?recent.map(o=>'<tr><td><b>'+escapeHtml(o.order_number)+'</b></td><td>'+escapeHtml(o.customer_name || o.customer_email || "Guest")+'</td><td>'+status(o.status)+'</td><td>'+money(o.total_minor,o.currency)+'</td></tr>').join(""):'<tr><td colspan="4" class="empty-cell">No orders have been recorded yet.</td></tr>';
-  $("#metricLoyalty").textContent="NOT LIVE";
-  $("#todayStamp").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"}).toUpperCase();
+const management=()=>["owner","manager"].includes(state.admin?.role);
+const visibleNumber=value=>value==null?"—":number(value);
+const visibleMoney=value=>value==null?"—":Number(value)%100?money(value,"PKR"):new Intl.NumberFormat("en-PK").format(Number(value)/100);
+let overviewVersion=0;
+async function loadOverview(){
+  const version=++overviewVersion;
+  const current=()=>version===overviewVersion&&state.currentView==="overview"&&state.admin;
+  const manager=management();
+  const report=$("#reportStatus");
+  report.textContent="Updating from preview records…";
+  $("#refreshOverview").disabled=true;
+  $("#overviewBody").hidden=true;
+  $("#managementReport").hidden=!manager;
+  $("#metricRevenue").closest("article").hidden=!manager;
+  $("#returnsSummary").hidden=state.admin.role==="fulfilment";
+  const get=path=>api("/admin/"+path).catch(()=>null);
+  try{
+    const [summary,latest,audit]=await Promise.all([
+      get("overview"),get("orders?limit=5&offset=0"),manager?get("audit-logs?limit=4&offset=0"):null,
+    ]);
+    if(!current())return;
+    if(!summary)throw Error("Overview unavailable. Refresh to try again.");
+    // During a rolling API deployment, never mislabel partial rankings or stale stock.
+    const legacy=!summary.period;
+    const period=summary.period;
+    const [finance,customers,stock,requests]=await Promise.all([
+      manager?get("finance?from="+(period?.from||monthStart())+"&to="+(period?.to||pakistanDate())):null,
+      legacy?get("customers?limit=1&offset=0"):null,
+      legacy?get("inventory"):null,
+      legacy&&state.admin.role!=="fulfilment"?get("returns"):null
+    ]);
+    if(!current())return;
+    const inventory=stock?.inventory?.filter(v=>v.product_active&&v.variant_active);
+    const count=summary.customers;
+    const stats=summary.orders;
+    const queue=summary.returns;
+    const open=requests?.requests?.filter(r=>["requested","approved","received"].includes(r.status));
+    $("#metricCustomers").textContent=visibleNumber(count?.total??customers?.pagination?.total);
+    $("#growth").textContent=count?number(count.joined)+" joined in 30 days · "+number(count.previous)+" in prior 30":"Registered accounts";
+    $("#metricOrders").textContent=visibleNumber(stats.total);
+    $("#metricRevenue").textContent=visibleMoney(summary.revenue?.paidMinor);
+    $("#metricPending").textContent=visibleNumber(stats.pendingPayment);
+    $("#metricFulfilment").textContent=visibleNumber(stats.inFulfilment);
+    $("#metricStock").textContent=visibleNumber(legacy?inventory?.reduce((n,r)=>n+Number(r.available_quantity),0):summary.inventory.availableUnits);
+    $("#lowCount").textContent=visibleNumber(summary.inventory.low??inventory?.filter(v=>v.low_stock).length);
+    $("#outCount").textContent=visibleNumber(summary.inventory.soldOut??inventory?.filter(v=>Number(v.available_quantity)<=0).length);
+    $("#refundCount").textContent=visibleNumber(queue?.refunds??open?.filter(r=>r.kind==="refund").length);
+    $("#exchangeCount").textContent=visibleNumber(queue?.exchanges??open?.filter(r=>r.kind==="exchange").length);
+    $("#reviewCount").textContent=visibleNumber(queue?.review??open?.filter(r=>r.status==="requested").length);
+    $("#inspectionCount").textContent=visibleNumber(queue?.inspection??open?.filter(r=>r.status==="received"&&r.inspection_passed==null).length);
+    const recent=latest?.orders;
+    $("#recentOrders").innerHTML=recent?.length?recent.map(o=>`<tr><td><button class="text-action" data-recent="${escapeHtml(o.order_number)}">${escapeHtml(o.order_number)}</button></td><td>${escapeHtml(o.customer_name||o.customer_email||"Guest")}</td><td>${status(o.status)}</td><td>${money(o.total_minor,o.currency)}</td></tr>`).join(""):`<tr><td colspan="4" class="empty-cell">${recent?"No orders have been recorded yet.":"Unable to load recent orders."}</td></tr>`;
+    $("#recentOrders").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+      $("#orderSearch").value=state.orderSearch=b.dataset.recent;
+      $("#orderStatus").value=state.orderStatus="";
+      state.orderOffset=0;
+      setView("orders");
+      void loadOrderDetail(b.dataset.recent);
+    });
+    if(manager){
+      const f=finance?.summary;
+      $("#reportPeriod").textContent=(period?period.from+" – "+period.to:"Month to date")+" · Pakistan";
+      $("#netRevenue").textContent=visibleMoney(f?.net_revenue);
+      $("#operatingCost").textContent=visibleMoney(f?.expenses);
+      $("#grossProfit").textContent=f?.gross_profit===null?"Incomplete costs":visibleMoney(f?.gross_profit);
+      $("#netEstimate").textContent=f?.gross_profit==null||f?.expenses==null?"—":visibleMoney(BigInt(f.gross_profit)-BigInt(f.expenses));
+      $("#leaders").innerHTML=summary.leaders?.map(row=>`<li><span>${escapeHtml(row.name)}</span><b>${number(row.units)} units</b></li>`).join("")||`<li>${legacy?"Rankings require the updated preview API.":"No net delivered units in this period."}</li>`;
+      $("#overviewAudit").innerHTML=audit?.auditLogs?.map(row=>`<li><span>${escapeHtml(row.action.replace(/[_.]/g," "))}</span><small>${escapeHtml(date(row.created_at))}</small></li>`).join("")||`<li>${audit?"No activity recorded.":"Activity unavailable."}</li>`;
+      $("#financeShortcut").onclick=()=>{
+        financeFilter.elements.from.value=period?.from||monthStart();
+        financeFilter.elements.to.value=period?.to||pakistanDate();
+        setView("finance");
+      };
+    }
+    $("#overviewBody").hidden=false;
+    const stamp=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",hour:"2-digit",minute:"2-digit"}).format(new Date());
+    report.textContent=(!latest||manager&&(!finance||!audit)?"Some sections are unavailable. ":"")+(legacy?"Limited report · ":"")+"Updated "+stamp+" PKT";
+  }catch(error){if(current())report.textContent=error.message;}
+  finally{if(version===overviewVersion)$("#refreshOverview").disabled=false;}
 }
+const pakistanDate=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Karachi"}).format(new Date());
+const monthStart=()=>pakistanDate().slice(0,8)+"01";
+$("#refreshOverview").onclick=()=>void loadOverview();
+$("#reviewPending").onclick=()=>{
+  state.orderStatus=$("#orderStatus").value="pending_payment";
+  state.orderSearch=$("#orderSearch").value="";
+  state.orderOffset=0;
+  setView("orders");
+};
+$("#reviewLow").onclick=()=>{
+  $("#inventorySearch").value="";
+  $("#inventoryFilter").value="published-low";
+  setView("inventory");
+};
 let inventoryCache=[];
-async function loadInventory(){ $("#inventoryRows").innerHTML='<tr><td colspan="9" class="empty-cell">Loading inventory…</td></tr>';try{const d=await api("/admin/inventory");inventoryCache=d.inventory||[];populateRecommendations($("#productForm"));const p=new Map();inventoryCache.forEach(x=>p.set(x.product_id,{id:x.product_id,name:x.name}));$("#inventoryProducts").textContent=number(p.size);$("#inventoryVariants").textContent=number(inventoryCache.filter(x=>x.variant_id).length);$("#inventoryAvailable").textContent=number(inventoryCache.reduce((n,x)=>n+Number(x.available_quantity||0),0));$("#inventoryReserved").textContent=number(inventoryCache.reduce((n,x)=>n+Number(x.reserved_quantity||0),0));$("#inventoryLow").textContent=number(inventoryCache.filter(x=>x.variant_id&&x.low_stock).length);$("#variantProduct").innerHTML=p.size?[...p.values()].map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join(""):'<option value="">Create a product first</option>';renderInventory();}catch(e){$("#inventoryRows").innerHTML='<tr><td colspan="9" class="empty-cell">'+escapeHtml(e.message)+'</td></tr>';}}
-function renderInventory(){const term=$("#inventorySearch").value.trim().toLowerCase(),f=$("#inventoryFilter").value;const rows=inventoryCache.filter(x=>[x.name,x.slug,x.sku,x.colour,x.size].some(v=>String(v||"").toLowerCase().includes(term))&&(f==="all"||(f==="low"&&x.low_stock)||(f==="out"&&x.variant_id&&Number(x.available_quantity||0)===0)||(f==="reserved"&&x.variant_id&&Number(x.reserved_quantity||0)>0)||(f==="inactive"&&!x.product_active)));const displayedProducts=new Set();$("#inventoryRows").innerHTML=rows.length?rows.map(x=>{const firstRow=!displayedProducts.has(x.product_id);displayedProducts.add(x.product_id);if(!x.variant_id)return '<tr><td><b>'+escapeHtml(x.name)+'</b><small class="table-subline">No variants yet</small><button class="row-action" data-edit-product="'+escapeHtml(x.product_id)+'">Edit</button></td><td colspan="7">—</td><td><button class="row-action" data-product-status="'+escapeHtml(x.product_id)+'" data-active="'+String(!x.product_active)+'">'+(x.product_active?'Deactivate':'Activate')+'</button></td></tr>';const a=Number(x.available_quantity||0),s=!x.product_active?'Inactive':(!x.variant_active?'Variant inactive':(a===0?'Out of stock':(x.low_stock?'Low stock':'In stock')));return '<tr class="'+(x.low_stock?'low-stock-row':'')+'"><td><b>'+escapeHtml(x.name)+'</b><small class="table-subline">'+escapeHtml(x.sku)+'</small>'+(firstRow?'<button class="row-action" data-edit-product="'+escapeHtml(x.product_id)+'">Edit product</button> ':'')+'<button class="row-action" data-edit-variant="'+escapeHtml(x.variant_id)+'">Edit variant</button></td><td>'+escapeHtml(x.colour)+'</td><td>'+escapeHtml(x.size)+'</td><td>'+number(x.stock_on_hand)+'</td><td>'+number(x.reserved_quantity)+'</td><td><b>'+number(a)+'</b></td><td>'+number(x.low_stock_threshold)+'</td><td><span class="stock-pill '+(x.low_stock?'warning':(a===0?'danger':'good'))+'">'+escapeHtml(s)+'</span></td><td><form class="stock-adjust" data-stock-form="'+escapeHtml(x.variant_id)+'"><input name="stockOnHand" aria-label="New total stock quantity" title="New total units on hand; cannot be below reserved units" type="number" min="'+String(x.reserved_quantity)+'" value="'+String(x.stock_on_hand)+'" required><input name="reason" aria-label="Reason for stock adjustment" placeholder="Reason required (e.g. received 12)" minlength="5" maxlength="500" required><button>Save</button></form></td></tr>';}).join(""):'<tr><td colspan="9" class="empty-cell">No matching inventory records.</td></tr>';$("#inventoryRows").querySelectorAll("[data-stock-form]").forEach(form=>form.addEventListener("submit",async e=>{e.preventDefault();const v=new FormData(form),b=form.querySelector("button");b.disabled=true;try{await api("/admin/inventory/variants/"+encodeURIComponent(form.dataset.stockForm)+"/stock",{method:"PATCH",body:JSON.stringify({stockOnHand:Number(v.get("stockOnHand")),reason:String(v.get("reason")).trim()})});notice("Stock updated and recorded in the admin activity log.");await loadInventory();}catch(err){notice(err.message);b.disabled=false;}}));$("#inventoryRows").querySelectorAll("[data-edit-product]").forEach(b=>b.addEventListener("click",()=>{const p=inventoryCache.find(x=>x.product_id===b.dataset.editProduct);if(!p||!discardEditorChanges())return;const f=$("#editProductForm");f.elements.productId.value=p.product_id;f.elements.name.value=p.name||"";f.elements.slug.value=p.slug||"";f.elements.category.value=p.category||"Unisex";f.elements.price.value=(Number(p.price_minor||0)/100).toFixed(2);f.elements.description.value=p.description||"";f.elements.imageUrls.value=(p.image_urls|| (p.image_url?[p.image_url]:[])).join("\n");f.elements.isActive.checked=Boolean(p.product_active);loadEditableProductFields(f,p);editSnapshots.set(f,editorSnapshot(f));f.hidden=false;showProductPhotos(p.product_id);f.scrollIntoView({behavior:"smooth",block:"center"});}));
+async function loadInventory(){ $("#inventoryRows").innerHTML='<tr><td colspan="9" class="empty-cell">Loading inventory…</td></tr>';try{const d=await api("/admin/inventory");inventoryCache=d.inventory||[];populateRecommendations($("#productForm"));const p=new Map();inventoryCache.forEach(x=>p.set(x.product_id,{id:x.product_id,name:x.name}));$("#inventoryProducts").textContent=number(p.size);$("#inventoryVariants").textContent=number(inventoryCache.filter(x=>x.variant_id).length);$("#inventoryAvailable").textContent=number(inventoryCache.filter(x=>x.product_active&&x.variant_active).reduce((n,x)=>n+Number(x.available_quantity||0),0));$("#inventoryReserved").textContent=number(inventoryCache.reduce((n,x)=>n+Number(x.reserved_quantity||0),0));$("#inventoryLow").textContent=number(inventoryCache.filter(x=>x.product_active&&x.variant_active&&x.low_stock).length);$("#variantProduct").innerHTML=p.size?[...p.values()].map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join(""):'<option value="">Create a product first</option>';renderInventory();}catch(e){$("#inventoryRows").innerHTML='<tr><td colspan="9" class="empty-cell">'+escapeHtml(e.message)+'</td></tr>';}}
+function renderInventory(){const term=$("#inventorySearch").value.trim().toLowerCase(),f=$("#inventoryFilter").value;const rows=inventoryCache.filter(x=>[x.name,x.slug,x.sku,x.colour,x.size].some(v=>String(v||"").toLowerCase().includes(term))&&(f==="all"||(f==="published-low"&&x.product_active&&x.variant_active&&x.low_stock)||(f==="low"&&x.low_stock)||(f==="out"&&x.variant_id&&Number(x.available_quantity||0)===0)||(f==="reserved"&&x.variant_id&&Number(x.reserved_quantity||0)>0)||(f==="inactive"&&!x.product_active)));const displayedProducts=new Set();$("#inventoryRows").innerHTML=rows.length?rows.map(x=>{const firstRow=!displayedProducts.has(x.product_id);displayedProducts.add(x.product_id);if(!x.variant_id)return '<tr><td><b>'+escapeHtml(x.name)+'</b><small class="table-subline">No variants yet</small><button class="row-action" data-edit-product="'+escapeHtml(x.product_id)+'">Edit</button></td><td colspan="7">—</td><td><button class="row-action" data-product-status="'+escapeHtml(x.product_id)+'" data-active="'+String(!x.product_active)+'">'+(x.product_active?'Deactivate':'Activate')+'</button></td></tr>';const a=Number(x.available_quantity||0),s=!x.product_active?'Inactive':(!x.variant_active?'Variant inactive':(a===0?'Out of stock':(x.low_stock?'Low stock':'In stock')));return '<tr class="'+(x.low_stock?'low-stock-row':'')+'"><td><b>'+escapeHtml(x.name)+'</b><small class="table-subline">'+escapeHtml(x.sku)+'</small>'+(firstRow?'<button class="row-action" data-edit-product="'+escapeHtml(x.product_id)+'">Edit product</button> ':'')+'<button class="row-action" data-edit-variant="'+escapeHtml(x.variant_id)+'">Edit variant</button></td><td>'+escapeHtml(x.colour)+'</td><td>'+escapeHtml(x.size)+'</td><td>'+number(x.stock_on_hand)+'</td><td>'+number(x.reserved_quantity)+'</td><td><b>'+number(a)+'</b></td><td>'+number(x.low_stock_threshold)+'</td><td><span class="stock-pill '+(x.low_stock?'warning':(a===0?'danger':'good'))+'">'+escapeHtml(s)+'</span></td><td><form class="stock-adjust" data-stock-form="'+escapeHtml(x.variant_id)+'"><input name="stockOnHand" aria-label="New total stock quantity" title="New total units on hand; cannot be below reserved units" type="number" min="'+String(x.reserved_quantity)+'" value="'+String(x.stock_on_hand)+'" required><input name="reason" aria-label="Reason for stock adjustment" placeholder="Reason required (e.g. received 12)" minlength="5" maxlength="500" required><button>Save</button></form></td></tr>';}).join(""):'<tr><td colspan="9" class="empty-cell">No matching inventory records.</td></tr>';$("#inventoryRows").querySelectorAll("[data-stock-form]").forEach(form=>form.addEventListener("submit",async e=>{e.preventDefault();const v=new FormData(form),b=form.querySelector("button");b.disabled=true;try{await api("/admin/inventory/variants/"+encodeURIComponent(form.dataset.stockForm)+"/stock",{method:"PATCH",body:JSON.stringify({stockOnHand:Number(v.get("stockOnHand")),reason:String(v.get("reason")).trim()})});notice("Stock updated and recorded in the admin activity log.");await loadInventory();}catch(err){notice(err.message);b.disabled=false;}}));$("#inventoryRows").querySelectorAll("[data-edit-product]").forEach(b=>b.addEventListener("click",()=>{const p=inventoryCache.find(x=>x.product_id===b.dataset.editProduct);if(!p||!discardEditorChanges())return;const f=$("#editProductForm");f.elements.productId.value=p.product_id;f.elements.name.value=p.name||"";f.elements.slug.value=p.slug||"";f.elements.category.value=p.category||"Unisex";f.elements.price.value=(Number(p.price_minor||0)/100).toFixed(2);f.elements.description.value=p.description||"";f.elements.imageUrls.value=(p.image_urls|| (p.image_url?[p.image_url]:[])).join("\n");f.elements.isActive.checked=Boolean(p.product_active);f.dataset.published=String(p.product_active);loadEditableProductFields(f,p);editSnapshots.set(f,editorSnapshot(f));f.hidden=false;showProductPhotos(p.product_id);f.scrollIntoView({behavior:"smooth",block:"center"});}));
+if(management())$("#inventoryRows").querySelectorAll("[data-edit-product]").forEach(edit=>{
+  const copy=document.createElement("button");
+  copy.type="button";copy.className="row-action";copy.textContent="Duplicate";
+  copy.onclick=()=>duplicateProduct(edit.dataset.editProduct);
+  edit.after(copy);
+});
 $("#inventoryRows").querySelectorAll("[data-edit-variant]").forEach(button=>button.onclick=()=>{
  const row=inventoryCache.find(item=>item.variant_id===button.dataset.editVariant);
  if(row&&discardEditorChanges())openVariantEditor(row);
 });
-$("#inventoryRows").querySelectorAll("[data-product-status]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;try{await api("/admin/inventory/products/"+encodeURIComponent(b.dataset.productStatus)+"/status",{method:"PATCH",body:JSON.stringify({isActive:b.dataset.active==="true"})});notice("Product status updated.");await loadInventory();}catch(e){notice(e.message);b.disabled=false;}}));}
+$("#inventoryRows").querySelectorAll("[data-product-status]").forEach(b=>b.addEventListener("click",async()=>{if(!confirm(b.dataset.active==="true"?"Publish this product to the preview?":"Archive this product and hide it from the catalogue?"))return;b.disabled=true;try{await api("/admin/inventory/products/"+encodeURIComponent(b.dataset.productStatus)+"/status",{method:"PATCH",body:JSON.stringify({isActive:b.dataset.active==="true"})});notice("Product status updated.");await loadInventory();}catch(e){notice(e.message);b.disabled=false;}}));}
 const optionalMinor=value=>value===""||value==null?null:Math.round(Number(value)*100);
 function populateRecommendations(form,product){
   const options=new Map(inventoryCache.map(row=>[row.product_id,row.name]));
@@ -188,10 +289,12 @@ function loadEditableProductFields(form,product){
     const cost=field("Unit cost (PKR)",variant.cost_minor==null?"":Number(variant.cost_minor)/100,currency);
     const read=()=>({id:variant.variant_id,revision:variant.variant_revision,sku:sku.value.trim(),colour:colour.value.trim(),
       size:size.value,stockOnHand:stock.valueAsNumber,priceMinor:optionalMinor(price.value),costMinor:optionalMinor(cost.value)});
-    records.push({read,original:JSON.stringify(read())});
+    records.push({read,original:JSON.stringify(read()),price,cost,colour:()=>colour.value.trim()});
     section.append(fields);
     list.append(section);
   }
+  renderBulk(form,records);
+  form.variantPreview=()=>records.map(item=>item.read());
   const photos=product.uploaded_photos||[];
   for(const photo of photos){
     const label=document.createElement("label");
@@ -315,6 +418,164 @@ function readCataloguePhoto(file){
   });
 }
 let generatedSelection="";
+// New product drafts are private to this tab. Never persist costs, stock, files or staff data.
+let saver, hasNewEdits=false, contentDirty=false;
+const draftFields=["name","slug","description","category","price","fabric","gsm","fit","model","care","sizeGuide"];
+const draftKey=()=>"wa:catalogue:"+state.admin.id;
+function clearRecovery(){
+  clearTimeout(saver);
+  if(state.admin)try{sessionStorage.removeItem(draftKey());}catch{}
+  hasNewEdits=false;
+  $("#restoreDraft").hidden=true;
+  $("#draftStatus").textContent="";
+}
+function recoverable(){
+  if(!management()||!state.admin.id)return;
+  try{$("#restoreDraft").hidden=!sessionStorage.getItem(draftKey());}catch{}
+}
+function saveDraft(){
+  if(!management())return;
+  hasNewEdits=true;
+  const fields=Object.fromEntries(draftFields.map(key=>[key,newProductForm.elements[key].value]));
+  try{
+    if(!state.admin.id)throw Error("Administrator identity missing");
+    sessionStorage.setItem(draftKey(),JSON.stringify({fields,selection:JSON.parse(variantSelection())}));
+    $("#draftStatus").textContent="Product text, price and options saved in this tab. Save a draft to keep photos and variant edits.";
+    $("#restoreDraft").hidden=true;
+  }catch{$("#draftStatus").textContent="Tab storage unavailable. Save a draft before leaving.";}
+}
+function resetNew(){
+  newProductForm.reset();
+  $("[data-bulk-tools]",newProductForm).hidden=true;
+  queuedPhotos.splice(0).forEach(photo=>URL.revokeObjectURL(photo.url));
+  renderPhotoQueue();
+  generatedSelection="";newVariantRows.replaceChildren();
+  $("#newVariantTable").hidden=true;
+  queueFeedback.textContent=variantBuildFeedback.textContent="";
+  clearRecovery();
+}
+$("#discardDraft").onclick=()=>{
+  if(confirm("Clear the new product, its unsaved photos and this tab’s draft?"))resetNew();
+};
+function startDraft(fields,colours,sizes){
+  resetNew();
+  for(const key of draftFields)newProductForm.elements[key].value=fields[key]??"";
+  newProductForm.elements.isActive.checked=false;
+  $("#newProductColours").value=colours;
+  newProductForm.querySelectorAll("[data-new-size]").forEach(box=>box.checked=sizes.includes(box.value));
+  if(colours&&sizes.length)$("#buildProductVariants").click();
+  newProductForm.elements.name.focus();
+}
+$("#restoreDraft").onclick=()=>{
+  try{
+    const {fields,selection}=JSON.parse(sessionStorage.getItem(draftKey()));
+    startDraft(fields,...selection);
+    saveDraft();
+    $("#draftStatus").textContent="Text draft restored. Review SKUs and re-enter stock, costs and photos before saving.";
+  }catch{notice("Could not restore the draft in this tab.");}
+};
+newProductForm.addEventListener("input",()=>{
+  hasNewEdits=true;
+  clearTimeout(saver);
+  saver=setTimeout(saveDraft,250);
+});
+function duplicateProduct(id){
+  if(!management())return;
+  const data=inventoryCache.filter(p=>p.product_id===id);
+  const source=data[0],variants=data.filter(v=>v.variant_id);
+  if(!source||!discardEditorChanges())return;
+  if((hasNewEdits||!$("#restoreDraft").hidden||queuedPhotos.length)&&!confirm("Replace the current new product draft with a copy?"))return;
+  const base=source.slug.slice(0,106).replace(/-+$/,"")+"-copy";
+  let slug=base;
+  for(let i=2;inventoryCache.some(p=>p.slug===slug);i++)slug=base+"-"+i;
+  startDraft({...source.specifications,name:(source.name+" copy").slice(0,160),slug,
+    description:source.description,category:source.category,price:Number(source.price_minor)/100},
+    [...new Set(variants.map(v=>v.colour))].join(", "),variants.map(v=>v.size));
+  populateRecommendations(newProductForm,source);
+  // Retain sparse colour/size combinations without inventing sellable stock.
+  const used=new Set(inventoryCache.map(v=>v.sku?.toUpperCase()));
+  for(const row of [...newVariantRows.rows]){
+    const v=variants.find(item=>item.colour===row.dataset.colour&&item.size===row.dataset.size);
+    if(!v){row.remove();continue;}
+    const sku=$("[data-sku]",row),baseSku=sku.value;
+    for(let i=2;used.has(sku.value);i++)sku.value=baseSku+"-"+i;
+    used.add(sku.value);
+    for(const [key,amount] of [["price",v.variant_price_minor],["cost",v.cost_minor]]){
+      row.querySelector("[data-"+key+"]").value=amount==null?"":Number(amount)/100;
+    }
+  }
+  newVariantBulk();
+  saveDraft();
+  variantBuildFeedback.textContent="Unpublished copy · "+newVariantRows.rows.length+" options. Stock starts at zero. Review the new slug and SKUs, then add photos.";
+}
+function newVariantBulk(){
+  renderBulk(newProductForm,Array.from(newVariantRows.rows,row=>({
+    price:$("[data-price]",row),cost:$("[data-cost]",row),colour:()=>row.dataset.colour
+  })));
+}
+function renderBulk(form,items){
+  const area=$("[data-bulk-tools]",form);
+  area.hidden=items.length<2;
+  const colours=[...new Set(items.map(item=>item.colour()))];
+  const picker=$("[data-bulk-colour]",area);
+  picker.replaceChildren(new Option("All colours",""),...colours.map(c=>new Option(c,c)));
+  const price=$("[data-bulk-price]",area),cost=$("[data-bulk-cost]",area);
+  price.value=cost.value="";
+  const message=$("[role=status]",area);
+  message.textContent="";
+  $("button",area).onclick=()=>{
+    if(!price.value&&!cost.value){message.textContent="Enter a price or cost to apply.";return;}
+    if(!price.reportValidity()||!cost.reportValidity())return;
+    const rows=items.filter(item=>!picker.value||item.colour()===picker.value);
+    if(!rows.length||!confirm("Change "+rows.length+" variant rows in this form? Review them before saving."))return;
+    for(const row of rows){
+      if(price.value)row.price.value=price.value;
+      if(cost.value)row.cost.value=cost.value;
+    }
+    message.textContent=rows.length+" variants edited. Save the product to apply.";
+    price.value=cost.value="";
+    if(form===newProductForm)saveDraft();
+  };
+}
+function showReview(title,lines,images=[]){
+  const dialog=$("#controlReview");
+  $("#reviewTitle").textContent=title;
+  const body=$("#reviewBody");
+  body.replaceChildren();
+  for(const src of images){
+    const img=document.createElement("img");img.src=src;img.alt="Product preview";body.append(img);
+  }
+  for(const [label,text] of lines){
+    const group=document.createElement("div"),key=document.createElement("small"),value=document.createElement("p");
+    key.textContent=label;value.textContent=text||"—";group.append(key,value);body.append(group);
+  }
+  dialog.showModal();
+}
+for(const form of [newProductForm,$("#editProductForm")]){
+  const editor=form!==newProductForm;
+  const last=editor?$("#editProductVariants"):$("#newVariantTable").closest(".table-wrap");
+  last.insertAdjacentHTML("beforebegin",`<fieldset class="bulk-fields" data-bulk-tools hidden><legend>Bulk pricing · leave unchanged fields empty</legend>
+    <label>Apply to<select data-bulk-colour></select></label>
+    <label>New price (PKR)<input type="number" min="0" max="1000000" step="0.01" data-bulk-price></label>
+    <label>New cost (PKR)<input type="number" min="0" max="1000000" step="0.01" data-bulk-cost></label>
+    <button type="button" class="row-action">Apply to rows</button><p role="status"></p></fieldset>`);
+  const preview=document.createElement("button");
+  preview.className="row-action";preview.type="button";preview.textContent="Review product";
+  form.querySelector('[type="submit"]').before(preview);
+  preview.onclick=()=>{
+    const f=form.elements;
+    const images=editor?Array.from(form.querySelectorAll("[data-saved-photo-assignment] img"),i=>i.src):queuedPhotos.map(p=>p.url);
+    const variants=editor?form.variantPreview():Array.from(newVariantRows.rows,r=>({colour:r.dataset.colour,size:r.dataset.size,stockOnHand:$("[data-stock]",r).value,priceMinor:optionalMinor($("[data-price]",r).value)}));
+    showReview(f.name.value||"Product preview",[
+      ["Visibility",f.isActive.checked?"Publish to preview on save":"Unpublished draft"],
+      ["Collection",f.category.value],["Description",f.description.value],["Base price",visibleMoney(optionalMinor(f.price.value))],
+      ["Fabric",[f.fabric.value,f.gsm.value&&f.gsm.value+" GSM"].filter(Boolean).join(" · ")],
+      ["Fit",f.fit.value],["Model",f.model.value],["Care",f.care.value],["Size guide",f.sizeGuide.value],
+      ...variants.map(v=>[v.colour+" / "+v.size,visibleMoney(v.priceMinor??optionalMinor(f.price.value))+" · "+v.stockOnHand+" on hand"])
+    ],images);
+  };
+}
+
 $("#buildProductVariants").addEventListener("click",()=>{
   const [colourEntry,sizes]=JSON.parse(variantSelection());
   const uniqueColours=new Map();
@@ -342,6 +603,7 @@ $("#buildProductVariants").addEventListener("click",()=>{
       escapeHtml(previous?.stock??stock.value)+'"></td>'+["price","cost"].map(field=>
       '<td><input data-'+field+' aria-label="'+escapeHtml(colour+" "+size+" "+field)+'" type="number" min="0" max="1000000" step=".01" value="'+escapeHtml(previous?.[field]??"")+'"></td>').join("")+'</tr>';
   })).join("");
+  newVariantBulk();
   generatedSelection=variantSelection();
   renderPhotoQueue();
   $("#newVariantTable").hidden=false;
@@ -358,6 +620,10 @@ newProductForm.addEventListener("submit",async event=>{
     colour:row.dataset.colour,size:row.dataset.size,sku:row.querySelector("[data-sku]").value.trim(),
     stockOnHand:Number(row.querySelector("[data-stock]").value),priceMinor:optionalMinor(row.querySelector("[data-price]").value),costMinor:optionalMinor(row.querySelector("[data-cost]").value),
   }));
+  if(button.disabled)return;
+  if(new Set(variants.map(row=>row.sku.toLowerCase())).size!==variants.length){
+    variantBuildFeedback.textContent="Each option needs a unique SKU.";return;
+  }
   if(queuedPhotos.some(photo=>photo.colour&&!variants.some(variant=>variant.colour===photo.colour&&(!photo.size||photo.size===variant.size)))){
     queueFeedback.textContent="Assign each photo to a colour and size included in the generated variants.";
     return;
@@ -377,6 +643,8 @@ newProductForm.addEventListener("submit",async event=>{
     renderPhotoQueue();
     queueFeedback.textContent="";
     newProductForm.reset();
+    $("[data-bulk-tools]",newProductForm).hidden=true;
+    clearRecovery();
     newVariantRows.replaceChildren();
     $("#newVariantTable").hidden=true;
     generatedSelection="";
@@ -388,7 +656,9 @@ newProductForm.addEventListener("submit",async event=>{
   }catch(error){notice(error.message);}
   finally{button.disabled=false;}
 });
-$("#editProductForm").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,v=new FormData(f),b=f.querySelector("button[type=submit]");b.disabled=true;try{await api("/admin/inventory/products/"+encodeURIComponent(v.get("productId")),{method:"PATCH",body:JSON.stringify({...f.readVariantChanges(),name:String(v.get("name")).trim(),slug:String(v.get("slug")).trim(),description:String(v.get("description")||"").trim(),category:v.get("category"),priceMinor:Math.round(Number(v.get("price"))*100),currency:"PKR",imageUrls:String(v.get("imageUrls")||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean),isActive:v.get("isActive")==="on",specifications:readSpecifications(v)})});f.hidden=true;notice("Product details updated.");await loadInventory();}catch(err){notice(err.message);}finally{b.disabled=false;}});
+$("#editProductForm").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,v=new FormData(f),b=f.querySelector("button[type=submit]");if(b.disabled)return;
+if(f.dataset.published==="true"&&!f.elements.isActive.checked&&!confirm("Archive this product? It will be removed from the storefront. Existing orders are kept."))return;
+b.disabled=true;try{await api("/admin/inventory/products/"+encodeURIComponent(v.get("productId")),{method:"PATCH",body:JSON.stringify({...f.readVariantChanges(),name:String(v.get("name")).trim(),slug:String(v.get("slug")).trim(),description:String(v.get("description")||"").trim(),category:v.get("category"),priceMinor:Math.round(Number(v.get("price"))*100),currency:"PKR",imageUrls:String(v.get("imageUrls")||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean),isActive:v.get("isActive")==="on",specifications:readSpecifications(v)})});f.hidden=true;notice("Product details updated.");await loadInventory();}catch(err){notice(err.message);}finally{b.disabled=false;}});
 $("#cancelProductEdit").addEventListener("click",()=>discardEditorChanges([$("#editProductForm")]));
 $("#editVariantForm").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,v=new FormData(f),b=f.querySelector("button[type=submit]");b.disabled=true;try{await api("/admin/inventory/variants/"+encodeURIComponent(v.get("variantId")),{method:"PATCH",body:JSON.stringify({sku:String(v.get("sku")).trim(),colour:String(v.get("colour")).trim(),size:v.get("size"),lowStockThreshold:Number(v.get("lowStockThreshold")),isActive:v.get("isActive")==="on",priceMinor:optionalMinor(v.get("variantPrice")),costMinor:optionalMinor(v.get("cost")),stockOnHand:Number(v.get("stockOnHand")),expectedStockOnHand:Number(f.dataset.expectedStock)})});f.hidden=true;notice("Variant details and stock saved.");await loadInventory();}catch(err){notice(err.message);}finally{b.disabled=false;}});
 $("#cancelVariantEdit").addEventListener("click",()=>discardEditorChanges([$("#editVariantForm")]));
@@ -417,17 +687,20 @@ $("#bulkStockForm").addEventListener("submit",async event=>{
 });
 $("#refreshInventory").addEventListener("click",loadInventory);$("#inventorySearch").addEventListener("input",renderInventory);$("#inventoryFilter").addEventListener("change",renderInventory);
 
+let loadCustomersVersion=0;
 async function loadCustomers() {
+  const version=++loadCustomersVersion;
   $("#customerRows").innerHTML='<tr><td colspan="7" class="empty-cell">Loading customers…</td></tr>';
   try {
     const query=new URLSearchParams({search:state.customerSearch,limit:String(state.limit),offset:String(state.customerOffset)});
     const data=await api("/admin/customers?"+query.toString());
+    if(version!==loadCustomersVersion||!state.admin)return;
     $("#customerRows").innerHTML=data.customers.length?data.customers.map(c=>'<tr><td><b>'+escapeHtml(c.full_name)+'</b></td><td>'+escapeHtml(c.email)+'</td><td>'+number(c.order_count)+'</td><td>'+money(c.lifetime_order_value_minor,"PKR")+'</td><td>'+number(c.loyalty_points)+'</td><td>'+status(c.status)+'</td><td><button class="row-action" data-customer="'+escapeHtml(c.id)+'">View ↗</button></td></tr>').join(""):'<tr><td colspan="7" class="empty-cell">No matching customers found.</td></tr>';
     $("#customerPageInfo").textContent=(data.pagination.total?state.customerOffset+1:0)+"–"+Math.min(state.customerOffset+state.limit,data.pagination.total)+" of "+data.pagination.total;
     $("#customerPrev").disabled=state.customerOffset===0;
     $("#customerNext").disabled=state.customerOffset+state.limit>=data.pagination.total;
     $("#customerRows").querySelectorAll("[data-customer]").forEach(b=>b.addEventListener("click",()=>loadCustomerDetail(b.dataset.customer)));
-  } catch(e) { $("#customerRows").innerHTML='<tr><td colspan="7" class="empty-cell">'+escapeHtml(e.message)+'</td></tr>'; }
+  } catch(e) { if(version!==loadCustomersVersion||!state.admin)return;$("#customerRows").innerHTML='<tr><td colspan="7" class="empty-cell">'+escapeHtml(e.message)+'</td></tr>'; }
 }
 async function loadCustomerWallet(panel,id,offset=0) {
   panel.textContent="Loading store-credit wallet…";
@@ -458,10 +731,13 @@ async function loadCustomerWallet(panel,id,offset=0) {
     });
   }catch(error){panel.textContent=error.message;}
 }
+let loadCustomerDetailVersion=0;
 async function loadCustomerDetail(id) {
+  const version=++loadCustomerDetailVersion;
   const panel=$("#customerDetail"); panel.hidden=false; panel.innerHTML='<p class="empty-cell">Loading customer record…</p>';
   try {
     const data=await api("/admin/customers/"+encodeURIComponent(id));
+    if(version!==loadCustomerDetailVersion||!state.admin)return;
     const c=data.customer;
     panel.innerHTML='<div class="detail-head"><div><p class="eyebrow">CUSTOMER RECORD</p><h3>'+escapeHtml(c.full_name)+'</h3><p>'+escapeHtml(c.email)+'</p></div><button class="detail-close" id="closeCustomerDetail">Close ×</button></div><div class="detail-grid"><div class="detail-item"><small>ACCOUNT STATUS</small><b>'+status(c.status)+'</b></div><div class="detail-item"><small>PHONE</small><b>'+escapeHtml(c.phone || "Not provided")+'</b></div><div class="detail-item"><small>MEMBER SINCE</small><b>'+escapeHtml(date(c.created_at))+'</b></div><div class="detail-item"><small>ORDERS</small><b>'+number(data.orders.length)+'</b></div><div class="detail-item"><small>LOYALTY BALANCE</small><b>'+number(data.loyalty && data.loyalty.points_balance)+' points</b></div><div class="detail-item"><small>EMAIL VERIFIED</small><b>'+escapeHtml(c.email_verified_at?"Yes":"No")+'</b></div></div><h3 style="margin:22px 0 10px">Recent orders</h3><div class="table-wrap"><table><thead><tr><th>ORDER</th><th>DATE</th><th>STATUS</th><th>TOTAL</th></tr></thead><tbody>'+(data.orders.length?data.orders.map(o=>'<tr><td>'+escapeHtml(o.order_number)+'</td><td>'+escapeHtml(date(o.placed_at))+'</td><td>'+status(o.status)+'</td><td>'+money(o.total_minor,o.currency)+'</td></tr>').join(""):'<tr><td colspan="4" class="empty-cell">No orders linked to this account.</td></tr>')+'</tbody></table></div>';
     if(state.admin?.role==="owner"){
@@ -471,38 +747,64 @@ async function loadCustomerDetail(id) {
       void loadCustomerWallet(wallet,id);
     }
     $("#closeCustomerDetail").addEventListener("click",()=>panel.hidden=true);
-  } catch(e) { panel.innerHTML='<p class="empty-cell">'+escapeHtml(e.message)+'</p>'; }
+  } catch(e) { if(version!==loadCustomerDetailVersion||!state.admin)return;panel.innerHTML='<p class="empty-cell">'+escapeHtml(e.message)+'</p>'; }
 }
+let loadOrdersVersion=0;
 async function loadOrders() {
+  const version=++loadOrdersVersion;
   $("#orderRows").innerHTML='<tr><td colspan="7" class="empty-cell">Loading orders…</td></tr>';
   try {
     const query=new URLSearchParams({search:state.orderSearch,limit:String(state.limit),offset:String(state.orderOffset)});
     if(state.orderStatus) query.set("status",state.orderStatus);
     const data=await api("/admin/orders?"+query.toString());
+    if(version!==loadOrdersVersion||!state.admin)return;
     $("#orderRows").innerHTML=data.orders.length?data.orders.map(o=>'<tr><td><b>'+escapeHtml(o.order_number)+'</b></td><td>'+escapeHtml(o.customer_name || o.customer_email || "Guest")+'</td><td>'+escapeHtml(date(o.placed_at))+'</td><td>'+status(o.status)+'</td><td>'+status(o.payment_status)+'</td><td>'+money(o.total_minor,o.currency)+'</td><td><button class="row-action" data-order="'+escapeHtml(o.order_number)+'">Details ↗</button></td></tr>').join(""):'<tr><td colspan="7" class="empty-cell">No matching orders found.</td></tr>';
     $("#orderPageInfo").textContent=(data.pagination.total?state.orderOffset+1:0)+"–"+Math.min(state.orderOffset+state.limit,data.pagination.total)+" of "+data.pagination.total;
     $("#orderPrev").disabled=state.orderOffset===0;
     $("#orderNext").disabled=state.orderOffset+state.limit>=data.pagination.total;
     $("#orderRows").querySelectorAll("[data-order]").forEach(b=>b.addEventListener("click",()=>loadOrderDetail(b.dataset.order)));
-  } catch(e) { $("#orderRows").innerHTML='<tr><td colspan="7" class="empty-cell">'+escapeHtml(e.message)+'</td></tr>'; }
+  } catch(e) { if(version!==loadOrdersVersion||!state.admin)return;$("#orderRows").innerHTML='<tr><td colspan="7" class="empty-cell">'+escapeHtml(e.message)+'</td></tr>'; }
 }
+let loadOrderDetailVersion=0;
 async function loadOrderDetail(orderNumber) {
+  const version=++loadOrderDetailVersion;
   const panel=$("#orderDetail"); panel.hidden=false; panel.innerHTML='<p class="empty-cell">Loading order…</p>';
   try {
     const data=await api("/admin/orders/"+encodeURIComponent(orderNumber));
+    if(version!==loadOrderDetailVersion||!state.admin)return;
     const o=data.order;
     let receiptActions="";
-    if(o.payment_method==="bank_transfer"){
+    if(o.payment_method==="bank_transfer"&&state.admin.role!=="fulfilment"){
       const statusCopy={pending:"Receipt awaiting review.",approved:"Receipt approved.",rejected:"Receipt rejected. The customer can upload a replacement."};
       receiptActions='<p class="table-subline">'+(statusCopy[o.receipt_status]||"Waiting for the customer to upload a payment screenshot.")+'</p>';
       if(o.receipt_status){
         receiptActions+='<button class="row-action" id="viewTransferProof" type="button">View payment screenshot ↗</button><div id="transferProofPreview"></div>';
       }
-      if(o.status==="pending_payment"&&o.receipt_status==="pending"){
+      if(management()&&o.status==="pending_payment"&&o.receipt_status==="pending"){
         receiptActions+='<button class="row-action" id="approveTransfer" type="button">Approve payment</button><button class="row-action" id="rejectTransfer" type="button">Reject proof</button>';
       }
     }
     panel.innerHTML='<div class="detail-head"><div><p class="eyebrow">ORDER DETAILS</p><h3>'+escapeHtml(o.order_number)+'</h3><p>'+escapeHtml(o.customer_name || o.customer_email || "Guest")+'</p></div><button class="detail-close" id="closeOrderDetail">Close ×</button></div><div class="detail-grid"><div class="detail-item"><small>ORDER STATUS</small><b>'+status(o.status)+'</b></div><div class="detail-item"><small>PAYMENT STATUS</small><b>'+status(o.payment_status)+'</b></div><div class="detail-item"><small>AMOUNT PAYABLE</small><b>'+money(o.total_minor,o.currency)+'</b></div>'+(Number(o.store_credit_minor)>0?'<div class="detail-item"><small>STORE CREDIT APPLIED</small><b>'+money(o.store_credit_minor,o.currency)+'</b></div>':"")+'<div class="detail-item"><small>PAYMENT METHOD</small><b>'+escapeHtml(o.payment_method||"Not recorded")+'</b></div><div class="detail-item"><small>DELIVERY CHARGE</small><b>'+(o.shipping_quote_required?"To be confirmed":money(o.shipping_minor,o.currency))+'</b></div><div class="detail-item"><small>DISCOUNT</small><b>'+money(o.discount_minor,o.currency)+'</b></div>'+(o.delivery_estimate?'<div class="detail-item"><small>ESTIMATED DELIVERY</small><b>'+escapeHtml(o.delivery_estimate)+'</b></div>':'')+'<div class="detail-item"><small>PLACED</small><b>'+escapeHtml(date(o.placed_at))+'</b></div></div><div class="order-payment-actions">'+receiptActions+'</div><div class="order-payment-actions"><p class="table-subline">'+(o.order_number.startsWith("WAT-")?"Simulated fulfilment · no shipment or payment collection":"Order fulfilment")+'</p>'+(o.status==="pending_payment"?'<button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="confirmed"?'<button class="row-action" data-order-status="processing" type="button">Mark processing</button><button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="processing"?'<button class="row-action" data-order-status="shipped" type="button">Mark shipped</button><button class="row-action" data-order-status="cancelled" type="button">Cancel order</button>':o.status==="shipped"?'<button class="row-action" data-order-status="delivered" type="button">Mark delivered</button>':'<span class="table-subline">No further fulfilment actions.</span>')+'</div><h3 style="margin:22px 0 10px">Items</h3><div class="table-wrap"><table><thead><tr><th>PRODUCT</th><th>SKU</th><th>SIZE</th><th>COLOUR</th><th>QTY</th><th>LINE TOTAL</th></tr></thead><tbody>'+(data.items.length?data.items.map(i=>'<tr><td>'+escapeHtml(i.product_name_snapshot)+'</td><td>'+escapeHtml(i.sku_snapshot || "—")+'</td><td>'+escapeHtml(i.size_snapshot || "—")+'</td><td>'+escapeHtml(i.color_snapshot || "—")+'</td><td>'+number(i.quantity)+'</td><td>'+money(i.line_total_minor,o.currency)+'</td></tr>').join(""):'<tr><td colspan="6" class="empty-cell">No line items recorded.</td></tr>')+'</tbody></table></div>';
+    if(state.admin.role==="support")panel.querySelectorAll("[data-order-status]").forEach(b=>b.remove());
+    if(management()&&Array.isArray(data.notes)){
+      const notes=document.createElement("section");
+      notes.className="ops-notes";
+      notes.innerHTML='<h3>Internal notes</h3><p>Owners and managers only. Keep payment and customer details out of notes.</p>'+
+        data.notes.map(n=>'<p><small>'+escapeHtml(date(n.created_at))+'</small><br>'+escapeHtml(n.body)+'</p>').join("")+
+        '<form><label>New note<textarea required minlength="2" maxlength="500"></textarea></label><button class="row-action">Add note</button><p role="status"></p></form>';
+      panel.append(notes);
+      const form=$("form",notes),id=crypto.randomUUID();
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        const button=$("button",form);
+        if(button.disabled)return;
+        button.disabled=true;
+        try{
+          await api("/admin/orders/"+encodeURIComponent(orderNumber)+"/notes",{method:"POST",body:JSON.stringify({id,body:$("textarea",form).value})});
+          if(form.isConnected)await loadOrderDetail(orderNumber);
+        }catch(error){$("[role=status]",form).textContent=error.message;button.disabled=false;}
+      };
+    }
     const address=o.shipping_address_snapshot||{};
     const deliveryLines=[address.addressLine1,address.addressLine2,
       [address.city,address.region,address.postalCode].filter(Boolean).join(", "),
@@ -557,6 +859,7 @@ async function loadOrderDetail(orderNumber) {
       preview.textContent="Loading receipt…";
       try{
         const response=await fetch(API+"/admin/orders/"+encodeURIComponent(orderNumber)+"/bank-transfer-proof",{credentials:"include"});
+        if(response.status===401)return endSession();
         if(!response.ok)throw new Error("No transfer proof is available.");
         const blob=await response.blob(),url=URL.createObjectURL(blob);
         const download=document.createElement("a");
@@ -588,7 +891,7 @@ async function loadOrderDetail(orderNumber) {
       panel.querySelector(".order-payment-actions").append(link);
     }
     for(const [id,decision] of [["approveTransfer","approve"],["rejectTransfer","reject"]]){const action=$("#"+id);if(action)action.addEventListener("click",async()=>{const reason=window.prompt(decision==="approve"?"Enter the bank transaction reference or verification note:":"Enter the reason for rejecting this receipt:");if(!reason||reason.trim().length<5)return;action.disabled=true;try{await api("/admin/orders/"+encodeURIComponent(orderNumber)+"/bank-transfer-review",{method:"PATCH",body:JSON.stringify({decision,reason:reason.trim()})});notice(decision==="approve"?"Payment approved and inventory committed.":"Receipt rejected. The customer can submit a replacement.");await loadOrders();await loadOrderDetail(orderNumber);}catch(error){notice(error.message);}finally{action.disabled=false;}});}
-  } catch(e) { panel.innerHTML='<p class="empty-cell">'+escapeHtml(e.message)+'</p>'; }
+  } catch(e) { if(version!==loadOrderDetailVersion||!state.admin)return;panel.innerHTML='<p class="empty-cell">'+escapeHtml(e.message)+'</p>'; }
 }
 const expiryPolicyForm=$("#replacementExpiryPolicy");
 async function loadExpiryPolicy(){
@@ -828,14 +1131,67 @@ circleForm.addEventListener("submit",async event=>{
 });
 
 const copyForm=$("#storefrontCopy"), copyFeedback=$("#copyFeedback");
+let editorVersionRequest=0;
+function configureCampaign(data,products,enabled){
+  $("#campaignTools").hidden=$("#campaignTools").disabled=!enabled;
+  $("#editingLimit").hidden=enabled;
+  const frames=$("#lookEditors");
+  frames.replaceChildren();
+  if(!enabled)return;
+  for(const field of ["seoTitle","seoDescription","rackLead"])copyForm.elements[field].value=data[field]||(field==="rackLead"?"polo":"");
+  for(let i=0;i<3;i++){
+    const look=data.looks?.[i]||{};
+    const row=document.createElement("fieldset");
+    row.innerHTML='<legend>Look '+(i+1)+'</legend><label>Caption<input maxlength="22"></label><label>Product<select data-piece></select></label><label>Photograph<select data-image></select></label>';
+    const piece=$("[data-piece]",row),photo=$("[data-image]",row);
+    $("input",row).value=look.title||"";
+    piece.replaceChildren(new Option("Original collection",""),...products.map(p=>new Option(p.name,p.id)));
+    if(products.some(p=>p.id===look.product))piece.value=look.product;
+    function loadPhotos(){
+      const product=products.find(p=>p.id===piece.value);
+      photo.replaceChildren(new Option(product?"First product image":"Original frame",""),
+        ...(product?.uploaded_photos||[]).map(p=>new Option(p.alt_text||"Uploaded image",p.id)));
+      photo.disabled=photo.options.length<2;
+    }
+    piece.onchange=loadPhotos;
+    loadPhotos();
+    if(look.photo&&[...photo.options].some(o=>o.value===look.photo))photo.value=look.photo;
+    frames.append(row);
+  }
+}
+function campaign(){
+  if($("#campaignTools").disabled)return {};
+  const {seoTitle,seoDescription,rackLead}=copyForm.elements;
+  const looks=Array.from($("#lookEditors").children,row=>({title:$("input",row).value,
+    product:$("[data-piece]",row).value||null,photo:$("[data-image]",row).value||null}));
+  return {seoTitle:seoTitle.value,seoDescription:seoDescription.value,rackLead:rackLead.value,looks};
+}
+copyForm.addEventListener("input",()=>{contentDirty=true;});
+$("#previewCopy").onclick=()=>{
+  const data=Object.fromEntries(new FormData(copyForm)),extra=campaign();
+  const photos=[data.heroPhoto,...(extra.looks||[]).map(l=>l.photo)].filter(Boolean);
+  showReview("Storefront review",[
+    ["Announcement",data.announcement],["Headline",[data.firstLine,data.secondLine,data.accent].join(" ")],
+    ["Collection",data.collection],["Promotion",data.banner],["Story",data.story],["Signature",data.footer],
+    ["Contact",data.contact],["Social",data.social],
+    ...Array.from($("#editorFaqs").children,r=>[$("input",r).value,$("textarea",r).value]),
+    ...Array.from($("#lookEditors").children,(r,i)=>["Look "+(i+1),[$("input",r).value,$("[data-piece]",r).selectedOptions[0].text].join(" · ")]),
+    ...(extra.rackLead?[["Opening piece",copyForm.elements.rackLead.selectedOptions[0].text],["Page title",extra.seoTitle],["Description",extra.seoDescription]]:[]),
+    ["Private drafts","Privacy and terms stay private."]
+  ],photos.map(id=>API+"/catalog/photos/"+encodeURIComponent(id)));
+};
 async function loadStorefrontEditor() {
+  const request=++editorVersionRequest;
   copyForm.hidden=true;
   copyFeedback.textContent="Loading the published copy…";
   try{
-    const [{content},{products}]=await Promise.all([api("/admin/storefront/content"),api("/catalog")]);
+    const [{content,editorVersion},{products}]=await Promise.all([api("/admin/storefront/content"),api("/catalog")]);
+    if(request!==editorVersionRequest||state.currentView!=="content")return;
     const data=content.editorial||{};
+    configureCampaign(data,products,editorVersion>=2);
+    contentDirty=false;
     copyForm.elements.heroPhoto.replaceChildren(new Option("Original campaign artwork",""),...products.flatMap(product=>
-      product.uploaded_photos.map(photo=>new Option(product.name+" · "+photo.alt_text,photo.id))));
+      (product.uploaded_photos||[]).map(photo=>new Option(product.name+" · "+photo.alt_text,photo.id))));
     for(const key of ["story","footer","social","contact","banner","heroPhoto","collection"])copyForm.elements[key].value=data[key]||(key==="collection"?"All":"");
     for(const key of ["privacy","terms"])copyForm.elements[key].value=content.policyDrafts?.[key]||"";
     $("#editorFaqs").replaceChildren();
@@ -854,26 +1210,29 @@ function addFaq(entry={}){
   row.innerHTML='<label>Question<input required minlength="2" maxlength="160"></label><label>Answer<textarea required minlength="2" maxlength="800"></textarea></label><button type="button" class="row-action">Remove question</button>';
   row.querySelector("input").value=entry.question||"";
   row.querySelector("textarea").value=entry.answer||"";
-  row.querySelector("button").onclick=()=>row.remove();
+  row.querySelector("button").onclick=()=>{contentDirty=true;row.remove();};
   parent.append(row);
 }
-$("#addEditorialFaq").onclick=()=>addFaq();
+$("#addEditorialFaq").onclick=()=>{contentDirty=true;addFaq();};
 copyForm.addEventListener("submit",async event=>{
   event.preventDefault();
   const button=copyForm.querySelector('[type="submit"]');
+  if(button.disabled||!confirm("Publish these storefront changes to the test preview? Policy drafts will stay private."))return;
+  copyForm.inert=true;
   button.disabled=true;
   try{
     const fields=Object.fromEntries(new FormData(copyForm));
     const {content}=await api("/admin/storefront/content",{method:"PATCH",
-      body:JSON.stringify({...fields,editorial:{story:fields.story,footer:fields.footer,contact:fields.contact,social:fields.social,
+      body:JSON.stringify({...fields,editorial:{...campaign(),story:fields.story,footer:fields.footer,contact:fields.contact,social:fields.social,
         banner:fields.banner,collection:fields.collection,heroPhoto:fields.heroPhoto||null,
         faqs:[...$("#editorFaqs").children].map(row=>({question:row.querySelector("input").value,answer:row.querySelector("textarea").value}))},
         policyDrafts:{privacy:fields.privacy,terms:fields.terms},revisedAt:copyForm.dataset.revisedAt}),
     });
     copyForm.dataset.revisedAt=content.revisedAt;
+    contentDirty=false;
     copyFeedback.textContent="Published to the preview storefront.";
   }catch(error){copyFeedback.textContent=error.message;}
-  finally{button.disabled=false;}
+  finally{button.disabled=false;copyForm.inert=false;}
 });
 
 const photoForm=$("#productPhotoForm"), photoFeedback=$("#productPhotoFeedback");
@@ -1160,6 +1519,10 @@ async function loadStaff(){
           const button=form.querySelector("button");
           button.disabled=true;
           try{
+            if(!confirm("Update access for "+person.email+"? Existing sessions will end.")){
+              button.disabled=false;
+              return;
+            }
             await api("/admin/staff/"+encodeURIComponent(person.id),{method:"PATCH",body:JSON.stringify({
               role:form.elements.role.value,active:form.elements.active.checked,reason:form.elements.reason.value,
               password:form.elements.password.value||undefined,
@@ -1214,8 +1577,8 @@ async function enterAdmin(admin) {
     const hidden=!roles.includes(admin.role);
     document.querySelectorAll(`[data-view="${view}"], [data-go="${view}"]`).forEach(control=>{control.hidden=hidden;});
   }
-  showLogin(false); setView("overview");
-  try { await loadOverview(); } catch(e) { notice(e.message); }
+  recoverable();showLogin(false); setView("overview");
+
 }
 $("#loginForm").addEventListener("submit",async e=>{
   e.preventDefault(); const button=$(".login-submit"); button.disabled=true; $("#loginFeedback").textContent="Verifying credentials…";
@@ -1223,7 +1586,9 @@ $("#loginForm").addEventListener("submit",async e=>{
   catch(error) { $("#loginFeedback").textContent=error.status===429?"Too many attempts. Please wait before trying again.":error.message; }
   finally { button.disabled=false; }
 });
-$("#logoutButton").addEventListener("click",async()=>{if(editForms().some(editorHasChanges)&&!discardEditorChanges())return;try{await api("/admin/logout",{method:"POST"});}catch(error){if(error.status!==401){notice("Sign-out could not be confirmed. Please try again.");return;}} state.admin=null; showLogin(true); $("#loginEmail").focus();});
+$("#logoutButton").addEventListener("click",async()=>{
+if((hasNewEdits||queuedPhotos.length||contentDirty||editForms().some(editorHasChanges))&&!confirm("Sign out and discard unsaved changes?"))return;
+try{await api("/admin/logout",{method:"POST"});}catch(error){if(error.status!==401){notice("Sign-out could not be confirmed. Please try again.");return;}} endSession();});
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.go)));
 $("#customerSearchButton").addEventListener("click",()=>{state.customerSearch=$("#customerSearch").value.trim();state.customerOffset=0;loadCustomers();});
@@ -1240,7 +1605,7 @@ $("#newsletterPrev").addEventListener("click",()=>{state.newsletterOffset=Math.m
 $("#newsletterNext").addEventListener("click",()=>{state.newsletterOffset+=state.limit;loadNewsletter();});
 $("#refreshNewsletter").addEventListener("click",loadNewsletter);
 function labelMobileRows(){
-  for (const table of document.querySelectorAll("#view-inventory .inventory-panel table,#view-orders .table-wrap table,#view-customers .table-wrap table,#view-finance .table-wrap table")){
+  for (const table of document.querySelectorAll("#view-overview .table-wrap table,#view-inventory .inventory-panel table,#view-orders .table-wrap table,#view-customers .table-wrap table,#view-finance .table-wrap table")){
     if(!table.tHead||table.tHead.rows.length!==1)continue;
     const labels=Array.from(table.tHead.rows[0].cells,cell=>cell.textContent.trim());
     table.classList.add("mobile-card-table");

@@ -3,6 +3,8 @@ import {pieces,media} from './assets.js';
 export async function mount(store){
 const host=document.createElement('wa-rack');
 host.setAttribute("aria-label","The WA Rack");host.setAttribute("role","region");
+let interacted=false;
+for(const event of ["keydown","wheel","pointerdown","click"])host.addEventListener(event,()=>{interacted=true;},{capture:true,once:true,passive:true});
 const root=host.attachShadow({mode:'open'});
 root.innerHTML=`<div class="room">
 <section aria-label="Signature Gallery">
@@ -386,5 +388,8 @@ new IntersectionObserver(([entry])=>{
  visible=entry.isIntersecting;
  if(visible)request();
 }).observe(host);
-return {update,sync};
+return {update,sync,lead(slug){
+  if(interacted||slug!==pieces[1].slug||!options[1].product||index!==0)return;
+  nowAt=dest=1;choose();request();
+}};
 }

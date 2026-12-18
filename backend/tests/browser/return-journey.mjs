@@ -1,3 +1,4 @@
+import {verifyControlRoom} from "./control-journey.mjs";
 import assert from "node:assert/strict";
 import {randomUUID,randomBytes} from "node:crypto";
 
@@ -30,6 +31,7 @@ export async function verifyReturnJourney({browser,engine,localOrigin,app}){
   await test("POST","/auth/register/preview",{email,fullName,password,orderNumber,accessToken});
   await delivery(orderNumber);
   const width=engine==="webkit"?320:engine==="firefox"?768:1440;
+  await verifyControlRoom({browser,engine,width,localOrigin,adminPass,test,polo,cookies});
   const page=await browser.newPage({viewport:{width,height:930},hasTouch:width<900,reducedMotion:"reduce"});
   page.setDefaultTimeout(9500);
   await page.addInitScript(theme=>{window.WA_API_BASE="/api";localStorage.setItem("wa-theme",theme);},width===768?"light":"dark");

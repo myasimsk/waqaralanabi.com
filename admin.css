@@ -138,3 +138,74 @@ html[data-theme=dark] :is(.login-card h1 em,#adminRole){color:#efb8c9}
     align-content: start;
   }
 }
+
+/* Control Room – the reporting period and queues read independently. */
+[hidden]{display:none!important}
+.brand .brand-mark,.login-brand .brand-mark{width:42px;height:42px;object-fit:contain;padding:5px;flex:none;border-radius:0}
+.brand .brand-mark{background:transparent;border:0}
+.login-brand .brand-mark{background:#741f2b}
+.ops-bar,.ops-lists li{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ops-bar{margin:24px 0 8px}
+.ops-bar h2{margin:5px 0;font:600 clamp(22px,2.1vw,30px)/1.12 "Space Grotesk",sans-serif;letter-spacing:-.045em}
+#reportStatus,#draftStatus,#editingLimit,.ops-queues small,.ops-lists small,#reviewBody small,.ops-notes small{color:var(--muted);font-size:12px;line-height:1.5}
+#reportStatus{margin:0 0 16px}
+#overviewBody{font-variant-numeric:tabular-nums}
+#overviewBody .metric-card strong{font-size:clamp(21px,1.9vw,31px);letter-spacing:-.04em}
+.ops-queues,.ops-measures,.ops-lists,.bulk-fields,#lookEditors{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ops-queues{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.ops-queues button{display:grid;gap:6px;align-content:start;text-align:left;font-weight:600;color:var(--ink);background:var(--paper);padding:16px;border:1px solid var(--line)}
+.ops-queues strong{font:600 24px "Space Grotesk",sans-serif}
+.ops-queues button:hover{border-color:currentColor}
+.ops-queues small{font-weight:400}
+.ops-measures{grid-template-columns:repeat(4,minmax(0,1fr));margin:20px 0;color:var(--muted)}
+.ops-measures strong{display:block;margin:6px 0;color:var(--ink);font-size:18px;overflow-wrap:anywhere}
+.ops-lists :is(ul,ol){padding:0;margin:12px 0 0}
+.ops-lists li{padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.ops-lists li>*:last-child{text-align:right;flex-shrink:0;max-width:45%}
+.ops-lists li>span:first-letter{text-transform:uppercase}
+.ops-notes{margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
+.ops-notes textarea{width:100%;display:block;padding:12px;margin-block:8px;font:inherit}
+.bulk-fields,#campaignTools,#lookEditors fieldset{min-width:0;padding:16px;margin-block:12px;border:1px solid var(--line)}
+.bulk-fields{align-items:end}
+.bulk-fields p,#campaignTools{grid-column:1/-1}
+.bulk-fields p{margin:0}
+.bulk-fields p:empty{display:none}
+#lookEditors{grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr))}
+#controlReview{width:min(620px,94vw);max-height:86dvh;padding:clamp(18px,4vw,36px);background:var(--white);color:var(--ink);border:1px solid var(--line);overflow-wrap:anywhere}
+#controlReview form{text-align:right}
+#controlReview::backdrop{background:#1c1114aa}
+#reviewBody img{width:30%;aspect-ratio:4/5;object-fit:contain;margin:1%}
+#reviewBody div{border-top:1px solid var(--line);padding:12px 0}
+#reviewBody p{white-space:pre-line;margin:4px 0}
+html[data-theme=dark] :is(.sidebar,.topbar){background:#59182a;color:#fff6ef}
+html[data-theme=dark] .topbar{padding-inline:14px}
+html[data-theme=dark] :is(.panel,.metric-card,.ops-queues button,#controlReview){border-color:#d9b97d55}
+html[data-theme=dark] :is(.ops-queues strong,.report-panel .eyebrow){color:#ebcf9e}
+@media(max-width:1100px){
+ #overviewBody .metric-grid,.ops-measures{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ops-lists{grid-template-columns:minmax(0,1fr);gap:0}
+}
+@media(max-width:720px){
+ .topbar{height:auto;min-height:82px;padding-block:10px;gap:10px}
+ .topbar h1{font-size:21px;overflow-wrap:anywhere}
+ .topbar .eyebrow{font-size:9px;line-height:1.5}
+ .topbar .admin-identity{min-width:96px;max-width:45%;overflow-wrap:anywhere}
+ .brand .brand-mark{width:32px;height:32px;padding:0}
+ .ops-bar,.report-panel .panel-heading{flex-wrap:wrap}
+ .ops-queues,.bulk-fields{grid-template-columns:minmax(0,1fr);gap:8px}
+ .ops-queues button{grid-template-columns:1fr auto;padding:12px;align-items:center}
+ .ops-queues small{grid-column:1/-1}
+ .ops-measures strong{font-size:15px}
+ #overviewBody .metric-card strong{font-size:19px}
+ #campaignTools,#lookEditors fieldset,.bulk-fields{padding:10px}
+}
+.identity-mark{object-fit:contain;padding:4px}
+.dashboard-grid>.panel,.ops-lists>.panel{min-width:0}
+#overviewBody .dashboard-grid .table-wrap{min-width:0}
+#view-overview .ops-bar{margin-top:0}
+#reportStatus{margin-inline-end:8px}
+#refreshOverview,#adminTheme{border:1px solid var(--line);padding:8px 12px;min-height:36px}
+@media(max-width:720px){
+ #overviewBody .dashboard-grid{grid-template-columns:minmax(0,1fr)}
+ #overviewBody .metric-card span{letter-spacing:.055em}
+}

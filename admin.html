@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7A1E3A">
-<title>WA Admin | Waqar Al Anabi</title>
+<title>WA Control Room | Waqar Al Anabi</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=short-viewport-nav">
+<link rel="stylesheet" href="admin.css?v=control-33">
 <link rel="stylesheet" href="returns.css?v=dispatch-tracking-1">
 </head>
 <body>
 <div class="admin-shell" inert>
   <aside class="sidebar">
-    <a class="brand" href="index.html"><span class="brand-mark">WA</span><span>WAQAR AL ANABI<small>ADMINISTRATION</small></span></a>
+    <a class="brand" href="index.html"><img class="brand-mark" src="logo-white.svg" alt=""><span>WAQAR AL ANABI<small>ADMINISTRATION</small></span></a>
     <div class="side-label">WORKSPACE</div>
     <div class="mobile-workspace"><label for="mobileWorkspace">Workspace</label><select id="mobileWorkspace"></select></div>
     <nav class="side-nav" aria-label="Admin navigation">
@@ -35,29 +35,53 @@
     <div class="sidebar-bottom"><span class="secure-dot"></span><span>SECURE ADMIN SESSION</span><button id="logoutButton" type="button">Sign out ↗</button></div>
   </aside>
   <main class="main">
-    <header class="topbar"><div><p class="eyebrow">WA / CONTROL ROOM</p><h1 id="pageTitle">Overview</h1></div><div class="admin-identity"><button type="button" id="adminTheme" class="row-action" aria-label="Switch colour mode">Theme</button><span class="identity-mark">WA</span><span><b id="adminEmail">Administrator</b><small id="adminRole">OWNER</small></span></div></header>
+    <header class="topbar"><div><p class="eyebrow">WA CONTROL ROOM · TEST MODE</p><h1 id="pageTitle">Overview</h1></div><div class="admin-identity"><button type="button" id="adminTheme" class="row-action" aria-label="Switch colour mode">Theme</button><img class="identity-mark" src="logo-white.svg" alt=""><span><b id="adminEmail">Administrator</b><small id="adminRole">OWNER</small></span></div></header>
     <div class="notice" id="notice" role="status" aria-live="polite"></div>
     <section class="view active" id="view-overview">
-      <div class="welcome-row"><div><p class="eyebrow">YOUR STORE AT A GLANCE</p><h2>Good to have you back.</h2><p>Manage customer relationships and keep orders moving.</p></div><span class="date-stamp" id="todayStamp"></span></div>
-      <div class="metric-grid">
-        <article class="metric-card"><span>TOTAL CUSTOMERS</span><strong id="metricCustomers">—</strong><small>Registered accounts</small></article>
-        <article class="metric-card"><span>ALL ORDERS</span><strong id="metricOrders">—</strong><small>Recorded orders</small></article>
-        <article class="metric-card"><span>PAID REVENUE</span><strong id="metricRevenue">—</strong><small>Payments verified as paid · PKR</small></article>
-        <article class="metric-card"><span>AWAITING PAYMENT</span><strong id="metricPending">—</strong><small>Orders pending payment</small></article>
-        <article class="metric-card"><span>IN FULFILMENT</span><strong id="metricFulfilment">—</strong><small>Confirmed, processing or shipped</small></article>
-        <article class="metric-card"><span>AVAILABLE STOCK</span><strong id="metricStock">—</strong><small>Units not reserved</small></article>
-        <article class="metric-card"><span>LOYALTY PROGRAMME</span><strong id="metricLoyalty">NOT LIVE</strong><small>Rules await approval</small></article>
+      <div class="ops-bar"><div><p class="eyebrow">SIMULATED RECORDS · PKR</p><h2>Store performance</h2></div>
+        <div><span id="reportStatus" role="status"></span> <button type="button" class="row-action" id="refreshOverview">Refresh ↻</button></div>
       </div>
+      <div id="overviewBody" hidden>
+        <div class="metric-grid">
+          <article class="metric-card"><span>Orders</span><strong id="metricOrders">—</strong><small>All recorded orders</small></article>
+          <article class="metric-card"><span>Payments received</span><strong id="metricRevenue">—</strong><small>All time · before refunds</small></article>
+          <article class="metric-card"><span>WA Circle</span><strong id="metricCustomers">—</strong><small id="growth"></small></article>
+          <article class="metric-card"><span>Available units</span><strong id="metricStock">—</strong><small>Published stock after reservations</small></article>
+        </div>
+        <section class="panel priorities"><div class="panel-heading"><h3>Operations</h3><span>Current workload</span></div>
+          <div class="ops-queues">
+            <button id="reviewPending"><span>Awaiting payment ↗</span><strong id="metricPending"></strong><small><b id="metricFulfilment"></b> in fulfilment</small></button>
+            <button id="reviewLow"><span>Low stock ↗</span><strong id="lowCount"></strong><small>Variants including <b id="outCount"></b> sold out</small></button>
+            <button id="returnsSummary" data-go="returns"><span>Returns to review ↗</span><strong id="reviewCount"></strong><small><b id="refundCount"></b> open refunds · <b id="exchangeCount"></b> exchanges · <b id="inspectionCount"></b> awaiting inspection</small></button>
+          </div>
+        </section>
+        <div id="managementReport" hidden>
+          <section class="panel report-panel">
+            <div class="panel-heading"><div><p id="reportPeriod" class="eyebrow"></p><h3>Trading results</h3></div><button class="text-action" id="financeShortcut">Open finance ↗</button></div>
+            <div class="ops-measures">
+              <div>Net revenue<strong id="netRevenue"></strong></div><div>Gross profit<strong id="grossProfit"></strong></div>
+              <div>Expenses<strong id="operatingCost"></strong></div><div>After expenses<strong id="netEstimate"></strong></div>
+            </div>
+            <p class="table-subline">Delivery and settlement dates determine net revenue. The estimate subtracts recorded expenses from gross profit. Missing item costs leave profit unconfirmed.</p>
+          </section>
+          <div class="ops-lists">
+            <section class="panel"><h3>Best sellers</h3><p class="table-subline">Paid units delivered in the period, less completed returns on those items.</p><ol id="leaders"></ol></section>
+            <section class="panel"><div class="panel-heading"><h3>Recent activity</h3><button class="text-action" data-go="activity">Log ↗</button></div><ul id="overviewAudit"></ul></section>
+          </div>
+        </div>
       <div class="dashboard-grid">
         <section class="panel"><div class="panel-heading"><div><p class="eyebrow">LATEST RECORDS</p><h3>Recent orders</h3></div><button class="text-action" data-go="orders">View all ↗</button></div><div class="table-wrap"><table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>STATUS</th><th>TOTAL</th></tr></thead><tbody id="recentOrders"><tr><td colspan="4" class="empty-cell">Loading records…</td></tr></tbody></table></div></section>
-        <section class="panel quick-panel"><p class="eyebrow">QUICK ACCESS</p><h3>Keep things moving.</h3><button data-go="customers">Find a customer <span>↗</span></button><button data-go="orders">Review an order <span>↗</span></button><button data-go="activity">Review admin activity <span>↗</span></button><div class="loyalty-note"><b>LOYALTY PROGRAM</b><p>Points earning and redemption remain inactive until the programme rules are approved.</p></div></section>
+        <section class="panel quick-panel"><p class="eyebrow">QUICK ACCESS</p><h3>Shortcuts</h3><button data-go="customers">Find a customer <span>↗</span></button><button data-go="orders">Review an order <span>↗</span></button><button data-go="activity">Review admin activity <span>↗</span></button><div class="loyalty-note"><b>LOYALTY PROGRAM</b><p>Points earning and redemption remain inactive until the programme rules are approved.</p></div></section>
+      </div>
       </div>
     </section>
     <section class="view" id="view-inventory">
 <div class="section-intro"><div><p class="eyebrow">PRODUCT & STOCK CONTROL</p><h2>Inventory</h2><p>Manage the catalogue, product variants and stock levels.</p></div></div>
 <div class="inventory-metrics"><article class="metric-card"><span>PRODUCTS</span><strong id="inventoryProducts">—</strong><small>Catalogue records</small></article><article class="metric-card"><span>VARIANTS</span><strong id="inventoryVariants">—</strong><small>Colour and size combinations</small></article><article class="metric-card"><span>AVAILABLE UNITS</span><strong id="inventoryAvailable">—</strong><small>On hand, excluding reservations</small></article><article class="metric-card"><span>RESERVED UNITS</span><strong id="inventoryReserved">—</strong><small>Allocated to open orders</small></article><article class="metric-card"><span>LOW STOCK</span><strong id="inventoryLow">—</strong><small>At or below alert threshold</small></article></div>
 <div class="inventory-forms">
-<form class="panel inventory-form" id="productForm"><div class="panel-heading"><div><p class="eyebrow">CATALOGUE</p><h3>Add a product</h3></div></div><div class="form-grid">
+<form class="panel inventory-form" id="productForm"><div class="panel-heading"><div><p class="eyebrow">CATALOGUE</p><h3>Add a product</h3></div></div>
+<p id="draftStatus" role="status"></p><button class="row-action" type="button" hidden id="restoreDraft">Restore tab draft</button>
+<button type="button" class="text-action" id="discardDraft">Clear new product</button><div class="form-grid">
 <label>Product name<input name="name" required maxlength="160" placeholder="Signature Polo Shirt"></label><label>URL slug<input name="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="signature-polo-shirt"></label>
 <label>Category<select name="category"><option>Men</option><option>Women</option><option>Unisex</option></select></label><label>Price (PKR)<input name="price" type="number" min="0" step=".01" required></label>
 <label class="form-wide">Description<textarea name="description" rows="3" maxlength="3000"></textarea></label><label class="form-wide">Product image URLs (one per line, up to 8)<textarea name="imageUrls" rows="4" placeholder="https://…/front.jpg&#10;https://…/back.jpg"></textarea><small class="table-subline">First URL is the main product image. Use direct image links from your image host.</small></label><label class="check-label"><input name="isActive" type="checkbox"> Publish in public catalogue</label></div><fieldset class="inventory-variant-builder"><legend>Fabric, fit and care</legend><div class="form-grid">
@@ -124,7 +148,7 @@
 <label>Variant price (PKR)<input name="variantPrice" type="number" min="0" max="1000000" step="0.01" placeholder="Use product price"></label>
 <label>Manufacturing cost (PKR)<input name="cost" type="number" min="0" max="1000000" step="0.01"></label>
 <label class="check-label"><input name="isActive" type="checkbox"> Variant available for sale</label></div><p class="table-subline">Existing reservations must be covered by stock on hand.</p><button class="primary-button" type="submit">Save variant changes</button></form>
-<div class="panel inventory-panel"><div class="panel-heading"><div><p class="eyebrow">LIVE STOCK REGISTER</p><h3>Product inventory</h3></div><button class="text-action" id="refreshInventory" type="button">Refresh ↻</button></div><div class="toolbar inventory-toolbar"><input id="inventorySearch" type="search" placeholder="Filter product, SKU or colour…"><select id="inventoryFilter"><option value="all">All stock</option><option value="low">Low stock</option><option value="out">Out of stock</option><option value="reserved">Has reserved units</option><option value="inactive">Inactive products</option></select></div><form id="bulkStockForm" class="toolbar inventory-toolbar"><label>Reason for stock changes <input name="reason" required minlength="5" maxlength="500" placeholder="New stock delivery"></label><button type="submit" class="row-action">Save all visible stock edits</button></form><div class="table-wrap"><table><thead><tr><th>PRODUCT / SKU</th><th>COLOUR</th><th>SIZE</th><th>ON HAND</th><th>RESERVED</th><th>AVAILABLE</th><th>ALERT AT</th><th>STATUS</th><th>ADJUST STOCK</th></tr></thead><tbody id="inventoryRows"><tr><td colspan="9" class="empty-cell">Loading inventory…</td></tr></tbody></table></div></div>
+<div class="panel inventory-panel"><div class="panel-heading"><div><p class="eyebrow">PREVIEW STOCK REGISTER</p><h3>Product inventory</h3></div><button class="text-action" id="refreshInventory" type="button">Refresh ↻</button></div><div class="toolbar inventory-toolbar"><input id="inventorySearch" type="search" placeholder="Filter product, SKU or colour…"><select id="inventoryFilter"><option value="all">All stock</option><option value="published-low">Published · low stock</option><option value="low">Low stock</option><option value="out">Out of stock</option><option value="reserved">Has reserved units</option><option value="inactive">Inactive products</option></select></div><form id="bulkStockForm" class="toolbar inventory-toolbar"><label>Reason for stock changes <input name="reason" required minlength="5" maxlength="500" placeholder="New stock delivery"></label><button type="submit" class="row-action">Save all visible stock edits</button></form><div class="table-wrap"><table><thead><tr><th>PRODUCT / SKU</th><th>COLOUR</th><th>SIZE</th><th>ON HAND</th><th>RESERVED</th><th>AVAILABLE</th><th>ALERT AT</th><th>STATUS</th><th>ADJUST STOCK</th></tr></thead><tbody id="inventoryRows"><tr><td colspan="9" class="empty-cell">Loading inventory…</td></tr></tbody></table></div></div>
 </section>
     <section class="view" id="view-customers">
       <div class="section-intro"><div><p class="eyebrow">CUSTOMER RELATIONSHIPS</p><h2>Customers</h2><p>Search by name, email address or order number.</p></div></div>
@@ -226,7 +250,18 @@
           <label>Customer contact email<input type="email" name="contact"></label>
           <label>Social profile URL<input type="url" name="social" placeholder="https://"></label>
           <fieldset><legend>Additional shopping questions</legend><div id="editorFaqs"></div><button type="button" id="addEditorialFaq">Add a question</button></fieldset>
+          <p id="editingLimit" hidden>Rack, lookbook and search metadata require the updated preview API.</p>
+          <fieldset id="campaignTools" hidden disabled>
+            <legend>Campaign direction</legend>
+            <label>First piece on the WA Rack<select name="rackLead"><option value="polo">Signature Polo Shirt</option><option value="pleated-trousers">Relaxed Pleated Trousers</option></select></label>
+            <p>Choose the opening piece from the two fitted Rack samples. Each lookbook frame can link to a published product.</p>
+            <div id="lookEditors"></div>
+            <label>Homepage title<input name="seoTitle" maxlength="70"></label>
+            <label>Search description<textarea name="seoDescription" maxlength="160"></textarea></label>
+            <p>Blank fields keep the original metadata. Search indexing stays off for this preview.</p>
+          </fieldset>
           <details><summary>Private policy drafts</summary><label>Privacy policy<textarea name="privacy" maxlength="12000" rows="6"></textarea></label><label>Terms of service<textarea name="terms" maxlength="12000" rows="6"></textarea></label></details>
+          <button type="button" class="row-action" id="previewCopy">Review changes</button>
           <button class="primary-button" type="submit">Publish to preview</button>
         </form>
         <p id="copyFeedback" role="status"></p>
@@ -276,14 +311,15 @@
 </div>
 <section class="login-screen" id="loginScreen">
   <form class="login-card" id="loginForm">
-    <a class="login-brand" href="index.html"><span class="brand-mark">WA</span><span>WAQAR AL ANABI<small>PRIVATE ADMINISTRATION</small></span></a>
-    <p class="eyebrow">RESTRICTED ACCESS</p><h1>Welcome<br><em>back.</em></h1><p class="login-copy">Sign in with your administrator credentials to manage the WA store.</p>
+    <a class="login-brand" href="index.html"><img class="brand-mark" src="logo-white.svg" alt=""><span>WAQAR AL ANABI<small>PRIVATE ADMINISTRATION</small></span></a>
+    <p class="eyebrow">RESTRICTED ACCESS</p><h1>Welcome<br><em>back.</em></h1><p class="login-copy">WA Control Room · Preview only. All orders and financial records are simulated.</p>
     <label>Email address<input id="loginEmail" type="email" autocomplete="username" required placeholder="admin@waqaralanabi.com"></label>
     <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Your password"></label>
     <button class="primary-button login-submit" type="submit">Sign in securely <span>↗</span></button>
     <p class="login-feedback" id="loginFeedback" aria-live="polite"></p><small class="login-foot">WAQAR AL ANABI · PEOPLE NOT TRENDS</small>
   </form>
 </section>
-<script src="admin.js?v=master-qa-c-inventory"></script>
+<dialog id="controlReview" aria-labelledby="reviewTitle"><form method="dialog"><button class="row-action">Close review</button></form><p class="eyebrow">PREVIEW · UNSAVED</p><h2 id="reviewTitle"></h2><div id="reviewBody"></div></dialog>
+<script src="admin.js?v=control-33"></script>
 </body>
 </html>

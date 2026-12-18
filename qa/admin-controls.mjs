@@ -245,6 +245,7 @@ try{
     await by("#inventoryRows").getByRole("button",{name:"Edit product"}).click();
     assert.equal(await editProduct.locator("[name=name]").inputValue(),"QA Draft Updated");
     await editProduct.locator("[name=isActive]").uncheck();
+    page.once("dialog",dialog=>dialog.accept());
     await editProduct.locator('[type="submit"]').click();
     await editProduct.waitFor({state:"hidden"});
     assert.equal(mutations.get("inventory/products/fixture-draft").isActive,false);
@@ -400,8 +401,10 @@ try{
     await copyForm.locator("[name=announcement]").fill("");
     assert.equal(await copyForm.evaluate(form=>form.elements.announcement.validity.valueMissing),true);
     await copyForm.locator("[name=announcement]").fill("Synthetic conflict");
+    page.once("dialog",dialog=>dialog.accept());
     await copyForm.locator('[type="submit"]').click();
     await by("#copyFeedback").getByText("Synthetic revision conflict. Reload the editor.").waitFor();
+    page.once("dialog",dialog=>dialog.accept());
     await open("overview");
     await open("content");
     await copyForm.waitFor();
@@ -414,6 +417,7 @@ try{
     await by("#addEditorialFaq").click();
     await by("#editorFaqs input").fill("A synthetic question?");
     await by("#editorFaqs textarea").fill("A synthetic answer.");
+    page.once("dialog",dialog=>dialog.accept());
     await copyForm.locator('[type="submit"]').click();
     await by("#copyFeedback").getByText("Published to the preview storefront.").waitFor();
     assert.equal(copy.editorial.faqs[0].question,"A synthetic question?");
@@ -426,6 +430,13 @@ try{
     assert.equal(await copyForm.locator("[name=contact]").inputValue(),"fixture@example.test");
     await by("#editorFaqs").getByRole("button",{name:"Remove question"}).click();
     assert.equal(await by("#editorFaqs input").count(),0);
+    page.once("dialog",dialog=>dialog.dismiss());
+    if(await workspace.isVisible())await workspace.selectOption("support");
+    else await by('.side-nav [data-view="support"]').click();
+    assert.equal(await workspace.inputValue(),"content");
+    assert.equal(await copyForm.isVisible(),true);
+    assert.equal(await by("#editorFaqs input").count(),0);
+    page.once("dialog",dialog=>dialog.accept());
 
     await open("support");
     const inbox=by("#supportInbox");
@@ -484,6 +495,7 @@ try{
     await staffEntry.locator("[name=role]").selectOption("fulfilment");
     await staffEntry.locator("[name=active]").uncheck();
     await staffEntry.locator("[name=reason]").fill("Synthetic deactivation");
+    page.once("dialog",dialog=>dialog.accept());
     await staffEntry.getByRole("button",{name:"Save access"}).click();
     await page.waitForFunction(()=>document.querySelector("#staffResults [name=role]")?.value==="fulfilment" &&
       document.querySelector("#staffResults [name=reason]")?.value==="");
@@ -491,6 +503,7 @@ try{
     await staffEntry.locator("[name=active]").check();
     await staffEntry.locator("[name=password]").fill("synthetic-replacement-password");
     await staffEntry.locator("[name=reason]").fill("Synthetic reactivation");
+    page.once("dialog",dialog=>dialog.accept());
     await staffEntry.getByRole("button",{name:"Save access"}).click();
     await page.waitForFunction(()=>document.querySelector("#staffResults [name=active]")?.checked &&
       document.querySelector("#staffResults [name=reason]")?.value==="");

@@ -32,7 +32,29 @@ function readBag(){
  }catch{return [];}
 }
 let activeFilter="All",query="",bag=readBag();
-let pendingCatalogue=null, signatureRack;
+let pendingCatalogue=null, signatureRack, campaignSettings;
+function applyCampaign(){
+ if(!campaignSettings||!WA_DATABASE_PREVIEW)return;
+ signatureRack?.lead?.(campaignSettings.rackLead);
+ $$("[data-look]").forEach((frame,i)=>{
+  const look=campaignSettings.looks?.[i];
+  if(!look)return;
+  const product=products.find(p=>p.id===look.product);
+  if(look.product&&!product)return;
+  if(look.title)frame.querySelector(".look-frame-title").textContent=look.title;
+  if(!product)return;
+  frame.dataset.pieceId=product.id;
+  frame.querySelector(".look-frame-cta").textContent="Shop this piece ↗";
+  const image=new Image();
+  image.onload=()=>{
+   if(frame.dataset.pieceId===product.id){
+    frame.querySelector("img")?.remove();
+    image.alt="";frame.prepend(image);
+   }
+  };
+  image.src=product.uploadedImages.find(p=>p.url.endsWith("/"+look.photo))?.url||product.image;
+ });
+}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const themeToggle=$("#themeToggle");
 const savedTheme=storage.getItem("wa-theme")==="dark"?"dark":"light";
@@ -805,6 +827,7 @@ $$("a[data-filter]").forEach(link=>link.addEventListener("click",()=>{
  setMobileMenu(false);
 }));
 $$("[data-look]").forEach(button=>button.addEventListener("click",()=>{
+ if(button.dataset.pieceId&&products.some(p=>p.id===button.dataset.pieceId))return openProductOptions(button.dataset.pieceId);
  resetVariantFilters();
  setCollectionFilter("All",button.dataset.look);
  $("#shop").scrollIntoView();
@@ -878,6 +901,12 @@ async function loadStorefrontCopy(){
   if($("#storefrontAnnouncement").dataset.loaded)return;
   $("#storefrontAnnouncement").dataset.loaded="true";
   const editorial=content?.editorial||{};
+  if(!productPageSlug){
+   if(editorial.seoTitle)document.title=editorial.seoTitle;
+   if(editorial.seoDescription)$('meta[name="description"]')?.setAttribute("content",editorial.seoDescription);
+   campaignSettings=editorial;
+   applyCampaign();
+  }
   const hero=$(".hero-image");
   if(editorial.heroPhoto){
    const image=new Image();
@@ -977,6 +1006,7 @@ function applyPendingCatalogue(){
  }
  saveBag();renderProducts();
  signatureRack?.update(products);
+ applyCampaign();
  if(productPageSlug)showDedicatedProduct();
  console.info("WA live catalogue loaded:",products.length,"products");
 }
@@ -1000,7 +1030,7 @@ if(new URLSearchParams(location.search).get("store")!=="pk"&&!productPageSlug)op
 const catalogueReady=requestLiveCatalogue();
 const homeParams=new URLSearchParams(location.search);
 if(!productPageSlug && homeParams.get("store")==="pk" && !homeParams.has("classic")){
- import("./signature/home.js").then(async ({mount})=>{
+ import("./signature/home.js?v=control-33").then(async ({mount})=>{
   signatureRack=await mount({
    price:variantPrice,
    details:openProductOptions,
@@ -1014,6 +1044,7 @@ if(!productPageSlug && homeParams.get("store")==="pk" && !homeParams.has("classi
   });
   await catalogueReady;
   signatureRack.update(WA_DATABASE_PREVIEW?products:[]);
+  signatureRack.lead?.(campaignSettings?.rackLead);
  }).catch(error=>console.warn("Signature Gallery unavailable",error));
 }
 /* Footer navigation: open the selected policy panel before scrolling to it */

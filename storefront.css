@@ -432,3 +432,7 @@ html[data-theme="dark"] .wa-test-mode-warning { color: var(--wa-card-accent); }
   .wa-checkout-result > .button + .button { margin: .75rem 0 0; }
   .wa-checkout-result .wa-order-total strong { font-size: .875rem; }
 }
+
+.look-frame[data-piece-id] > img{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover}
+.look-frame[data-piece-id]:has(> img)::before{display:none}
+.look-frame-title{overflow-wrap:anywhere;max-width:100%}
