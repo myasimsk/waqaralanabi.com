@@ -143,7 +143,7 @@ async function loadOverview(){
     const legacy=!summary.period;
     const period=summary.period;
     const [finance,customers,stock,requests]=await Promise.all([
-      manager?get("finance?from="+(period?.from||monthStart())+"&to="+(period?.to||pakistanDate())):null,
+      manager?get("finance?from="+(period?.from||monthStart())+"&to="+(period?.to||pakistanDate())+"&scope=summary"):null,
       legacy?get("customers?limit=1&offset=0"):null,
       legacy?get("inventory"):null,
       legacy&&state.admin.role!=="fulfilment"?get("returns"):null
@@ -1438,7 +1438,88 @@ function initializeFinanceDates(){
   if(!financeFilter.elements.to.value)financeFilter.elements.to.value=today;
   if(!expenseForm.elements.date.value)expenseForm.elements.date.value=today;
 }
-async function loadFinance(offset=0){
+function financeStatement({summary:s,monthly=[],purchases=[],entries=[]},dates){
+  const amount=v=>v==null?"—":money(v);
+  const margin=(v,r)=>v==null||Number(r)<=0?"—":(100*Number(v)/Number(r)).toFixed(1)+"%";
+  const grid=rows=>'<div class="finance-grid">'+rows.map(([label,value])=>
+    '<div><small>'+label+'</small><strong>'+value+'</strong></div>').join("")+'</div>';
+  const table=(labels,rows)=>'<div class="table-wrap"><table><thead><tr>'+labels.map(label=>'<th>'+label+'</th>').join("")+
+    '</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+  const list=rows=>'<dl>'+rows.map(([label,v])=>'<div><dt>'+label+'</dt><dd>'+amount(v)+'</dd></div>').join("")+'</dl>';
+  const total=k=>purchases.reduce((a,r)=>a+BigInt(r[k]),0n);
+  const missing=Number(s.missing_delivered||0)+Number(s.missing_recovered||0);
+  const categories=["shipping","packaging","supplies","marketing","salaries","operations","other"];
+  const owner=state.admin.role==="owner";
+  const grouped=new Map(purchases.map(po=>[po.id,[]]));
+  for(const entry of entries)grouped.get(entry.purchase_id)?.push(entry);
+  const register=purchases.map(po=>{
+    const lines=grouped.get(po.id);
+    const label=escapeHtml(po.name)+" · "+escapeHtml(po.reference);
+    return '<details class="supplier-book" data-po="'+escapeHtml(po.id)+'"><summary>'+label+' · Due '+amount(po.balance)+'</summary>'+
+      grid([["Received",amount(po.received)],["Damage included",amount(po.damaged)],["Open commitment",amount(po.committed)],
+        ["Invoiced",amount(po.invoiced)],["Simulated paid",amount(po.paid)],["Balance",amount(po.balance)]])+
+      (lines.length?table(["Recorded (PKT)","Type","Reference","Amount","Status"],lines.map(e=>[
+        escapeHtml(new Date(e.recorded_at).toLocaleString("en-GB",{timeZone:"Asia/Karachi"})),escapeHtml(e.kind),
+        escapeHtml(e.reference),amount(e.amount_minor),e.voided_at?"Voided · "+escapeHtml(e.void_reason):
+          owner?'<button type="button" class="row-action" data-correct="'+escapeHtml(e.id)+'">Void entry</button>':"Recorded"
+      ])):'<p>No supplier entries yet.</p>')+
+      (owner?'<form class="form-grid"><label>Simulation<select name="kind"><option value="invoice">Invoice</option><option value="payment">Payment record</option></select></label>'+
+       '<label>Reference<input name="reference" required minlength="2" maxlength="60" placeholder="INV-001"></label>'+
+       '<label>PKR<input type="number" name="amount" min="0.01" max="100000000" step="0.01" required></label>'+
+       '<button class="row-action">Record simulation</button></form><p role="status"></p>':"")+'</details>';
+  }).join("");
+  return '<article id="statement"><div class="ops-bar"><h3>WA · Simulated statement</h3><button class="row-action" id="printFinance">Print / Save PDF</button></div>'+
+    '<p>'+escapeHtml(dates.get("from"))+' to '+escapeHtml(dates.get("to"))+' · Pakistan time · PKR</p>'+
+    grid([["Net revenue",amount(s.net_revenue)],["Gross profit",amount(s.gross_profit)],["Gross margin",margin(s.gross_profit,s.net_revenue)],
+      ["Operating expenses",amount(s.expenses)],["Operating result",amount(s.operating_result)],["Operating margin",margin(s.operating_result,s.net_revenue)]])+
+    (missing?'<p class="finance-warning">Incomplete costs · '+number(missing)+' units lack historical costs. Profit and cost of sales are withheld.</p>':"")+
+    '<p>Sales count on delivery, returns on settlement and recovered costs on restock. Margins require positive revenue. Operating result excludes tax and unrecorded costs.</p>'+
+    '<h3>Monthly activity</h3>'+(monthly.length?table(["Month","Revenue","Cost of sales","Gross profit","Expenses","Operating result","Cash change"],
+      monthly.map(m=>[escapeHtml(m.month),...[m.net_revenue,m.cost_of_sales,m.gross_profit,m.expenses,m.operating_result,m.cash_movement].map(amount)])):
+      '<p>No activity for these dates.</p>')+
+    '<div class="finance-cols"><section><h3>Trading</h3>'+list([["Delivered merchandise",s.merchandise],["Discounts on sales",s.discounts],["Shipping income",s.shipping],
+      ["Settled returns",s.returned],["Delivered item costs (known)",s.delivered_cost],["Restocked item costs (known)",s.recovered_cost],["Cost of sales",s.cost_of_sales]])+'</section>'+
+    '<section><h3>Expenses</h3>'+list(categories.map(k=>[k.charAt(0).toUpperCase()+k.slice(1),s["expense_"+k]]))+'</section>'+
+    '<section><h3>Simulated cash</h3>'+list([["Payments received",s.paid],["Cash refunds",s.refunded],["Recorded expenses",s.expenses],
+      ["Supplier payments",s.supplier_payment],["Cash change",s.cash_movement]])+'</section>'+
+    '<section><h3>Purchases &amp; credit</h3>'+list([["Goods received",s.goods_received],["Supplier invoices",s.supplier_invoice],
+      ["Returns settled in credit",s.return_credit],["Refund choice rewards",s.refund_rewards]])+'</section></div>'+
+    '<p>Cash change assumes expenses were paid on the recorded date. Credit movements and unpaid invoices stay outside cash. Purchase costs flow through cost of sales when goods are delivered.</p>'+
+    '<h3>Current balances · all dates</h3>'+grid([["Pending COD",amount(s.cod_pending)],["Transfers awaiting review",amount(s.bank_pending)],
+      ["Credit liability",amount(s.outstanding_credit_liability)],["Open purchase orders",amount(total("committed"))],
+      ["Supplier balance",amount(total("balance"))],["Received without invoice",amount(total("received")-total("invoiced"))]])+'</article>'+
+    '<section id="supplierBooks"><h3>Supplier register · all dates</h3><p>Match each test reference to one purchase order. Check damage before recording invoices. No money moves. Corrections remove voided amounts from their original period.</p>'+
+    (register||'<p>Purchase orders from Warehouse will appear here.</p>')+'</section><h3>Expense register</h3>';
+}
+function bindStatement(area,offset,selected){
+  $("#printFinance",area).onclick=()=>window.print();
+  for(const book of area.querySelectorAll(".supplier-book")){
+    const purchase=book.dataset.po;
+    if(selected===purchase){book.open=true;book.querySelector("summary").focus({preventScroll:true});book.scrollIntoView({block:"nearest"});}
+    const form=$("form",book);
+    if(!form)continue;
+    const record=async data=>{
+      const status=$('[role="status"]',book);
+      status.textContent="Saving…";
+      book.querySelectorAll("button").forEach(b=>b.disabled=true);
+      try{
+        await api("/admin/finance/supplier-entries",{method:"POST",body:JSON.stringify({purchase,...data})});
+        if(book.isConnected&&state.currentView==="finance")await loadFinance(offset,purchase);
+      }catch(error){status.textContent=error.message;}
+      finally{book.querySelectorAll("button").forEach(b=>b.disabled=false);}
+    };
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const fields=new FormData(form),kind=fields.get("kind"),reference=fields.get("reference").trim(),amountMinor=Math.round(Number(fields.get("amount"))*100);
+      if(confirm("Record simulated "+kind+" "+reference+" for "+money(amountMinor)+"? No money will move."))void record({id:crypto.randomUUID(),kind,reference,amountMinor});
+    };
+    book.querySelectorAll("[data-correct]").forEach(b=>b.onclick=()=>{
+      const reason=prompt("Reason for voiding this simulated entry (at least 5 characters)");
+      if(reason)void record({kind:"void",id:b.dataset.correct,reason});
+    });
+  }
+}
+async function loadFinance(offset=0,selected){
   initializeFinanceDates();
   const area=$("#financeResults");
   area.innerHTML='<p role="status">Loading finance records…</p>';
@@ -1446,12 +1527,10 @@ async function loadFinance(offset=0){
   try{
     const params=new URLSearchParams(new FormData(financeFilter));
     params.set("offset",String(offset));
-    const {summary,expenses,hasMore}=await api("/admin/finance?"+params);
+    const report=await api("/admin/finance?"+params);
     if(!loading.isConnected||state.currentView!=="finance")return;
-    area.innerHTML='<div class="detail-grid">'+
-      [["Delivered merchandise",summary.merchandise],["Discounts on sales",summary.discounts],["Shipping income",summary.shipping],["Settled returns",summary.returned],["Net revenue",summary.net_revenue],["Delivered item costs (known)",summary.delivered_cost],["Cost returned to stock (known)",summary.recovered_cost],["Gross profit",summary.gross_profit],["Payments recorded",summary.paid],["Simulated cash refunds",summary.refunded],["Returns settled in credit",summary.return_credit],["Refund choice rewards",summary.refund_rewards],["Current outstanding credit liability",summary.outstanding_credit_liability],["Recorded expenses",summary.expenses],["Known item costs",summary.known_item_cost],["Cash after known costs",summary.cash_after_known_costs]].map(([label,value])=>
-        '<div class="detail-item"><small>'+label+'</small><b>'+(label==="Gross profit"&&value==null?"Incomplete costs":money(value))+'</b></div>').join("")+'</div>'+
-      '<p>Sales use the delivery date, returns use settlement, and recovered costs use the restock date. Gross profit excludes operating expenses. Missing cost snapshots on delivered or restocked units: '+number(Number(summary.missing_delivered||0)+Number(summary.missing_recovered||0))+'.</p><p>Paid units missing a recorded cost: '+number(summary.units_without_cost)+'. The cash figure subtracts simulated cash refunds, recorded expenses and known item costs from payments received.</p>'+
+    const {expenses,hasMore}=report;
+    area.innerHTML=financeStatement(report,params)+
       (expenses.length?'<div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th>Status</th></tr></thead><tbody>'+
         expenses.map(row=>'<tr><td>'+escapeHtml(row.expense_date)+'</td><td>'+escapeHtml(row.description)+'</td><td>'+escapeHtml(row.category)+'</td><td>'+money(row.amount_minor)+'</td><td>'+
           (row.voided_at?'Voided · '+escapeHtml(row.void_reason):
@@ -1459,6 +1538,7 @@ async function loadFinance(offset=0){
           '</td></tr>').join("")+'</tbody></table></div>':'<p>No expenses in this date range.</p>')+
       (offset?'<button class="row-action" data-finance-prev>Previous</button> ':"")+
       (hasMore?'<button class="row-action" data-finance-next>Next</button>':"");
+    bindStatement(area,offset,selected);
     $("[data-finance-prev]",area)?.addEventListener("click",()=>void loadFinance(offset-50));
     $("[data-finance-next]",area)?.addEventListener("click",()=>void loadFinance(offset+50));
     area.querySelectorAll("[data-void-expense]").forEach(button=>button.onclick=async()=>{
@@ -1474,7 +1554,8 @@ async function loadFinance(offset=0){
 }
 financeFilter.addEventListener("submit",async event=>{
   event.preventDefault();
-  if(event.submitter?.id!=="downloadFinance"){
+  const monthly=event.submitter?.id==="downloadMonthly";
+  if(!monthly&&event.submitter?.id!=="downloadFinance"){
     void loadFinance();
     return;
   }
@@ -1482,7 +1563,8 @@ financeFilter.addEventListener("submit",async event=>{
   const dates=new URLSearchParams(new FormData(financeFilter));
   button.disabled=true;
   try{
-    const response=await fetch(API+"/admin/finance/summary.csv?"+dates,{credentials:"include"});
+    const response=await fetch(API+"/admin/finance/"+(monthly?"monthly":"summary")+".csv?"+dates,{credentials:"include"});
+    if(response.status===401){endSession();return;}
     if(!response.ok||!response.headers.get("Content-Type")?.startsWith("text/csv")){
       const body=await response.json().catch(()=>({}));
       throw new Error(body.message||"The Finance report could not be downloaded.");
@@ -1490,7 +1572,7 @@ financeFilter.addEventListener("submit",async event=>{
     const url=URL.createObjectURL(await response.blob());
     const link=document.createElement("a");
     link.href=url;
-    link.download="wa-finance-"+dates.get("from")+"-to-"+dates.get("to")+".csv";
+    link.download=(monthly?"wa-monthly-":"wa-finance-")+dates.get("from")+"-to-"+dates.get("to")+".csv";
     link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }catch(error){notice(error.message);}

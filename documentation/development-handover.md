@@ -4,7 +4,7 @@ Updated 18 December 2026 · **Preview only** · [Open the Pakistan preview](http
 
 ## Resume here
 
-Use only [storefront-preview](https://github.com/myasimsk/waqaralanabi.com/tree/storefront-preview). Start with the branch head, working tree, latest [implementation tracker](implementation-tracker.md) entry, Actions results for the last code change and the deployed Pages revision. Documentation commits can move the branch beyond the last code change. Compare the trees before attributing CI results to a newer commit. Update this document and the tracker at each milestone. The latest development milestone is Phase 3.3. Phase 3.4 remains on hold for explicit owner approval.
+Use only [storefront-preview](https://github.com/myasimsk/waqaralanabi.com/tree/storefront-preview). Start with the branch head, working tree, latest [implementation tracker](implementation-tracker.md) entry, Actions results for the last code change and the deployed Pages revision. Documentation commits can move the branch beyond the last code change. Compare the trees before attributing CI results to a newer commit. Update this document and the tracker at each milestone. Phase 3.3 was accepted. The owner authorised Phase 3.4 and a follow-on finance pass in 3.5, with personal visual review at the end.
 
 ## Checkpoints and evidence
 
@@ -15,6 +15,7 @@ Use only [storefront-preview](https://github.com/myasimsk/waqaralanabi.com/tree/
 | Accepted shopping milestone 3.1 | [5c23b7e](https://github.com/myasimsk/waqaralanabi.com/commit/5c23b7e) covers discovery, shared product links, collection state and simulated checkout. |
 | Circle 3.2 | [7f0a681](https://github.com/myasimsk/waqaralanabi.com/commit/7f0a681) added Circle changes and regression coverage. Initial CI caught contrast and notification navigation defects. [e287730](https://github.com/myasimsk/waqaralanabi.com/commit/e287730) corrects both. [c0bb73e](https://github.com/myasimsk/waqaralanabi.com/commit/c0bb73e) adds rate-limit guidance, account reload, order pagination and the local browser return journey. [e3c710b](https://github.com/myasimsk/waqaralanabi.com/commit/e3c710b) is the verified Circle checkpoint, with seven passing jobs, the permanent handover and final contrast changes. See the tracker for hosted and isolated results. |
 | Control Room 3.3 | [1f5c9a3](https://github.com/myasimsk/waqaralanabi.com/commit/1f5c9a3) is the deployed API. [e4bfef5](https://github.com/myasimsk/waqaralanabi.com/commit/e4bfef5) adds the interface and integrated browser checks. [e56918c](https://github.com/myasimsk/waqaralanabi.com/commit/e56918c) corrects the logout test fixture. [Verification record](implementation-tracker.md#phase-33--wa-control-room) |
+| Warehouse 3.4 | [676ad67](https://github.com/myasimsk/waqaralanabi.com/commit/676ad67) adds migration 038, Warehouse, checked dispatch, failed delivery handling and return classification. [Verification record](implementation-tracker.md#phase-34--inventory-warehouse-and-fulfilment) |
 
 ## System map
 
@@ -29,6 +30,8 @@ Use only [storefront-preview](https://github.com/myasimsk/waqaralanabi.com/tree/
 - The overview separates simulated lifetime receipts from trading results over 30 Pakistan calendar days. Missing cost data leaves profit unconfirmed. Published active variants determine available stock. Owner and manager notes live in the existing audit log and never appear on the customer order.
 - Duplicate starts an unpublished product with zero stock and new SKUs. Review variants and add photos before publishing. Bulk price and cost edits take effect only when the product is saved. Tab recovery covers new product text, base price and options. Save a database draft to retain stock, costs, photos and individual variant edits.
 - Review campaign changes before publishing. The editor supports three lookbook frames, published products, validated gallery photographs and the opening sample in the two-piece Rack. Preserve fitted garment geometry. SEO changes apply to the rendered homepage. Legal drafts stay private and preview indexing stays disabled.
+- Warehouse uses migration 038. On hand includes reserved pieces. Damaged stock stays separate. Each SKU has one bin reference. Movement history starts when the trigger is installed. Receipt references are per PO and SKU. Record damage during receipt, close shortages with a reason and keep PO valuations separate from actual liabilities.
+- Pick and check every line before packing and dispatch. A failed attempt can be retried or sent back. Inspect the returned parcel once. Unpaid COD originals close without payment. Prepaid, credited and replacement exceptions stay in review without automatic settlement.
 
 ## Non-negotiable preview boundaries
 
@@ -58,4 +61,4 @@ The recovery simulator runs only against loopback in development. The database-b
 - Hosted password reset and standard email verification need a delivery provider. Preview registration uses the secure test order claim in the checkout tab. Preserve this boundary.
 - The owner must approve tier thresholds, actual benefits and any future financial activation. No live issuance or settlement was tested. Carrier handover and physical inspection are represented by simulated staff actions.
 - Physical iPhone Safari, real device motion, assistive technology, final fashion photography and visual sign-off remain open. WebKit on Linux is browser coverage only.
-- Keep [launch readiness](launch-readiness.md) separate from acceptance of a development milestone. Do not start Phase 3.4 without explicit owner approval.
+- Keep [launch readiness](launch-readiness.md) separate from acceptance of a development milestone. Visual review is deferred. Commercial activation still needs separate approval.

@@ -1,6 +1,6 @@
 # Storefront preview implementation tracker
 
-[Permanent development handover](development-handover.md) · [Phase 3.3 evidence](#phase-33--wa-control-room) · [Phase 3.2 evidence](#phase-32--wa-circle) · [Preview](https://waqar-al-anabi-preview.pages.dev/?store=pk)
+[Permanent development handover](development-handover.md) · [Phase 3.4 evidence](#phase-34--inventory-warehouse-and-fulfilment) · [Phase 3.3 evidence](#phase-33--wa-control-room) · [Phase 3.2 evidence](#phase-32--wa-circle) · [Preview](https://waqar-al-anabi-preview.pages.dev/?store=pk)
 
 The original baseline and milestone notes are historical. For the current preview, use the latest dated evidence and the handover.
 
@@ -1496,3 +1496,12 @@ Confirmed the Phase 3.2 checkpoint [e3c710b](https://github.com/myasimsk/waqaral
 ### Boundaries
 
 Signed-in staff actions ran against isolated synthetic data. No hosted staff session was available. No physical iPhone, real rider or payment verification was performed. The official domain remains disconnected. Live commerce, real payments, loyalty issuance, redemption and wallet settlement remain off. Phase 3.4 awaits owner approval.
+
+## Phase 3.4 — Inventory, warehouse and fulfilment
+
+18 December 2026 · [676ad67](https://github.com/myasimsk/waqaralanabi.com/commit/676ad67) · storefront-preview only
+
+- Added supplier and manufacturer records, multi-line POs, partial receipts, discrepancy closure, damage holds, bin references, stock alerts, movement history and cost coverage. Preserved catalogue bulk edits, transactional reservations, simulated payment review, packing slips and tracking.
+- Added line checks for picking and packing, dispatch enforcement, failed attempts, retries, return to origin and customer tracking. Inspection separates sellable and damaged units. Only sellable returns recover historical costs. Protected actions lock rows and log the actor. Fulfilment has no supplier cost or damage write-off permission.
+- All seven GitHub jobs passed. Isolated PostgreSQL passed 11/11 tests. Concurrent duplicate receipts and return inspections applied once. Reserved stock stayed protected. Returned COD closed without payment. Chromium, Firefox and WebKit exercised purchasing, receiving, bin assignment, movements, packing, delivery, exchange and simulated refunds. [Backend jobs](https://github.com/myasimsk/waqaralanabi.com/actions/runs/50309197431) · [Signature jobs](https://github.com/myasimsk/waqaralanabi.com/actions/runs/50309197461)
+- Pages and Render matched 676ad67. PostgreSQL was connected, anonymous warehouse, movement and finance reads returned 401 and live commerce was disabled. All three hosted browsers exercised the admin gate, Rack selection and Circle entry. Authenticated hosted acceptance, physical devices and final photography remain for final review.

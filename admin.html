@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=warehouse-34">
+<link rel="stylesheet" href="admin.css?v=statements-35">
 <link rel="stylesheet" href="returns.css?v=dispatch-tracking-1">
 </head>
 <body>
@@ -297,14 +297,15 @@
           <label>From<input type="date" name="from" required></label><label>To<input type="date" name="to" required></label>
           <button class="row-action" type="submit">Apply dates</button>
           <button id="downloadFinance" class="row-action" type="submit">Download summary CSV</button>
+          <button id="downloadMonthly" class="row-action" type="submit">Monthly CSV</button>
         </form>
         <div id="financeResults" aria-live="polite"></div>
       </div>
       <form id="expenseForm" class="panel inventory-form">
-        <h3>Record an expense</h3>
+        <h3>Record an expense</h3><p>Use simulated operating expenses only. Record stock purchases in the supplier register to avoid counting them twice.</p>
         <div class="form-grid">
           <label>Description<input name="description" minlength="3" maxlength="160" required></label>
-          <label>Category<select name="category"><option value="shipping">Shipping</option><option value="marketing">Marketing</option><option value="supplies">Supplies</option><option value="operations">Operations</option><option value="other">Other</option></select></label>
+          <label>Category<select name="category"><option value="shipping">Shipping</option><option value="marketing">Marketing</option><option value="supplies">Supplies</option><option value="operations">Operations</option><option value="packaging">Packaging</option><option value="salaries">Salaries</option><option value="other">Other</option></select></label>
           <label>Date<input type="date" name="date" required></label>
           <label>Amount (PKR)<input type="number" name="amount" min="0.01" max="100000000" step="0.01" required></label>
         </div>
@@ -330,6 +331,6 @@
 </section>
 <dialog id="controlReview" aria-labelledby="reviewTitle"><form method="dialog"><button class="row-action">Close review</button></form><p class="eyebrow">PREVIEW · UNSAVED</p><h2 id="reviewTitle"></h2><div id="reviewBody"></div></dialog>
 <script src="warehouse.js?v=warehouse-34"></script>
-<script src="admin.js?v=warehouse-34"></script>
+<script src="admin.js?v=statements-35"></script>
 </body>
 </html>

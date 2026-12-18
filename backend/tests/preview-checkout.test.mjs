@@ -908,6 +908,16 @@ test("preview checkout advertises test mode and rejects real contact and payment
       assert.ok(BigInt(statement.json().summary.paid) > 0n);
       assert.ok(BigInt(statement.json().summary.refunded) >= BigInt(filed.json().creditMinor));
       assert.equal(statement.json().expenses.length, 1);
+      const {monthly,summary:financeTotals}=statement.json();
+      for(const key of ["paid","refunded","returned","net_revenue","cash_movement","expenses","delivered_cost","recovered_cost"])
+        assert.equal(monthly.reduce((n,row)=>n+BigInt(row[key]),0n),BigInt(financeTotals[key]),key);
+      assert.equal(monthly.find(m=>m.month==="2026-11").expense_shipping,"12500");
+      assert.equal(financeTotals.operating_result,financeTotals.gross_profit===null?null:String(BigInt(financeTotals.gross_profit)-12500n));
+      const split=await finance("GET",period.replace("?","/monthly.csv?"),adminCookies);
+      assert.equal(split.statusCode,200);assert.match(split.headers["cache-control"],/no-store/);
+      assert.equal(split.body.trim().split("\r\n").length,monthly.length+1);
+      assert.match(split.body,/operating_result_minor/);
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM admin_audit_logs WHERE action='finance.expense_recorded' AND entity_id=$1",[demoExpense.id])).rows[0].n,1);
       assert.equal((await finance("PATCH", expensePath + "/" + demoExpense.id, adminCookies, { reason: "Synthetic correction" })).statusCode, 200);
       assert.equal((await finance("GET", period, adminCookies)).json().summary.expenses, "0");
       const refundDetails = await db.query("SELECT status, refund_minor FROM order_return_requests WHERE id=$1", [refund.requestId]);

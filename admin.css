@@ -258,3 +258,57 @@ html[data-theme=dark] #view-warehouse :is(details,#whDashboard article){border-c
  .wh-slot summary{flex-wrap:wrap}
  .wh-slot summary>span:first-child{flex:auto;width:100%}
 }
+
+/* Statement and supplier register */
+#financeResults{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#financeResults h3{font-size:16px;letter-spacing:-.02em;margin:24px 0 12px}
+#financeResults p,#view-finance .panel>p{color:var(--muted);line-height:1.55;max-width:82ch}
+#financeResults .finance-warning{color:var(--ink);border-left:3px solid var(--wine);padding:10px;background:var(--soft)}
+.finance-grid,.finance-cols{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.finance-grid>div{background:var(--paper);border:1px solid var(--line);padding:16px}
+.finance-grid small,.finance-cols dt{color:var(--muted);font-size:12px}
+.finance-grid strong{display:block;margin-top:8px;font-size:clamp(15px,1.25vw,21px);letter-spacing:-.025em}
+.finance-cols{grid-template-columns:1fr 1fr;column-gap:30px}
+.finance-cols dl>div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:9px 0}
+.finance-cols dd{margin:0;font-weight:600;text-align:right}
+#statement td:not(:first-child),#statement th:not(:first-child){text-align:right}
+.supplier-book{border:1px solid var(--line);padding:0 14px;margin:10px 0}
+.supplier-book summary{cursor:pointer;padding:15px 0;font-weight:600}
+.supplier-book .form-grid,.supplier-book .table-wrap{margin:14px 0}
+@media screen and (max-width:1060px){
+ .finance-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .finance-grid>div{padding:10px}
+ .finance-cols{grid-template-columns:minmax(0,1fr);gap:0}
+}
+@media screen and (max-width:500px){.finance-grid{grid-template-columns:minmax(0,1fr)}.finance-grid>div{display:flex;align-items:center;justify-content:space-between;gap:8px}.finance-grid strong{margin:0;text-align:right}}
+@media print{
+ body:has(#view-finance.active) :is(.sidebar,.topbar,#notice,#expenseForm,#view-finance button,#view-finance .panel>:not(#financeResults),#financeResults>:not(#statement)){display:none!important}
+ body:has(#view-finance.active),body:has(#view-finance.active) *{color:#181516!important;background:white!important;box-shadow:none!important;font-size:9pt}
+ body:has(#view-finance.active) :is(.admin-shell,.main,#view-finance,.panel,#financeResults,.table-wrap){display:block;margin:0;padding:0;overflow:visible;border:0}
+ #statement .mobile-card-table{display:table}
+ #statement .mobile-card-table thead{position:static;clip-path:none;width:auto;height:auto;overflow:visible}
+ #statement .mobile-card-table tbody{display:table-row-group}
+ #statement .mobile-card-table tbody tr{display:table-row}
+ #statement .mobile-card-table tbody td{display:table-cell}
+ #statement td[data-column]::before{content:none}
+ #statement table{min-width:0;width:100%;table-layout:fixed}
+ #statement :is(th,td){padding:4pt;white-space:normal;overflow-wrap:anywhere;font-size:8pt}
+ #statement h3{break-after:avoid;margin:9pt 0 4pt;font-size:11pt}
+ #statement :is(tr,.finance-grid,.finance-cols section){break-inside:avoid}
+ #statement .finance-grid>div,#statement .finance-cols dl>div{padding:4pt}
+ #statement .finance-grid strong{font-size:10pt}
+}
+
+@media screen and (max-width:720px){
+ #statement .mobile-card-table td[data-column]{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;font-size:13px}
+ #statement .mobile-card-table td[data-column]::before{margin:0;text-align:left}
+ #statement .mobile-card-table tbody tr{border-radius:0}
+ #printFinance{min-height:44px}
+}
+@media print{
+ #statement p,#statement dl{margin:5pt 0}
+ #statement .finance-grid{gap:4pt}
+ #statement .finance-cols{row-gap:0}
+ #statement .finance-cols dl>div{padding:2pt}
+ #statement .ops-bar{margin:0}
+}

@@ -30,7 +30,7 @@ test("Warehouse receiving, segregation, dispatch and return to origin are atomic
     };
     const login=async email=>Object.fromEntries((await call("/admin/login",undefined,{email,password})).cookies.map(c=>[c.name,c.value]));
     const owner=await login("admin@example.test");
-    for(const role of ["support","fulfilment"])await call("/admin/staff",owner,{role,email:role+"@example.test",password},201);
+    for(const role of ["support","fulfilment","manager"])await call("/admin/staff",owner,{role,email:role+"@example.test",password},201);
     const staff=await login("fulfilment@example.test"),support=await login("support@example.test");
     const url="/admin/warehouse", read=async(c=owner)=>(await call(url,c)).json();
     const post=(body,c=owner,expected=200)=>call(url,c,{id:randomUUID(),...body},expected);
@@ -54,6 +54,32 @@ test("Warehouse receiving, segregation, dispatch and return to origin are atomic
     await post({...receipt,reference:"GR-2",quantity:1,damaged:0,expected:4},owner);
     await post({action:"close",purchase,note:"One unit short"});
     await post({...receipt,reference:"GR-3",quantity:1,expected:5},owner,409);
+    const manager=await login("manager@example.test");
+    const ledger="/admin/finance/supplier-entries";
+    const range="?from=2000-01-01&to=2099-12-31";
+    const report=async()=>(await call("/admin/finance"+range,manager)).json();
+    const invoice={purchase,kind:"invoice",id:randomUUID(),reference:"QA-001",amountMinor:1000000};
+    await call(ledger,undefined,invoice,401);
+    for(const actor of [staff,support,manager])await call(ledger,actor,invoice,403);
+    await call("/admin/finance/monthly.csv"+range,staff,undefined,403);
+    await call(ledger,owner,{...invoice,amountMinor:1250001},409);
+    await call(ledger,owner,invoice);
+    await call(ledger,owner,{...invoice,id:randomUUID(),reference:"qa-001",amountMinor:1},409);
+    const responses=await Promise.all(["A","B"].map(reference=>app.inject({url:ledger,method:"POST",cookies:owner,
+      payload:{purchase,kind:"payment",id:randomUUID(),reference:"QA-"+reference,amountMinor:700000}})));
+    assert.deepEqual(responses.map(r=>r.statusCode).sort(),[200,409]);
+    const statement=await report();
+    const item=statement.purchases[0];
+    assert.deepEqual([item.committed,item.received,item.damaged,item.balance],["0","1250000","250000","300000"]);
+    const {summary}=statement;
+    assert.deepEqual([summary.goods_received,summary.operating_result,summary.cash_movement],["1250000","0","-700000"]);
+    const correction={purchase,kind:"void",id:invoice.id,reason:"Sample correction"};
+    await call(ledger,owner,correction,409);
+    const reverse={...correction,id:statement.entries.find(e=>e.kind==="payment").id};
+    await call(ledger,owner,reverse);await call(ledger,owner,reverse,409);
+    await call(ledger,owner,correction);
+    assert.equal((await report()).summary.cash_movement,"0");
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM admin_audit_logs WHERE action LIKE 'finance.supplier_%'")).rows[0].n,4);
     const received=await row();
     assert.deepEqual([received.hand,received.damaged,received.bin],[14,1,"North / 1"]);
     const damage={action:"damage",variant,quantity:1,note,revision:received.revision};
@@ -65,6 +91,7 @@ test("Warehouse receiving, segregation, dispatch and return to origin are atomic
       city:"Test City",countryCode:"PK",paymentMethod:"cod",idempotencyKey:randomUUID(),items:[{variantId:variant,quantity:2}]};
     const number=(await call("/checkout/orders",undefined,payload,201)).json().order.orderNumber;
     assert.equal((await row()).held,2);
+    assert.ok(BigInt((await report()).summary.cod_pending)>0n);
     await post({...damage,quantity:12,revision:(await row()).revision},owner,409);
     const status=(status,expected=200)=>call("/admin/orders/"+number+"/status",staff,
       {status,reason:note,tracking:status==="shipped"?{courier:"Simulated",number:"TEST-1234"}:undefined},expected,"PATCH");
@@ -81,6 +108,7 @@ test("Warehouse receiving, segregation, dispatch and return to origin are atomic
     const inspect={action:"inspect",number,note,lines:lines.map(l=>({...l,damaged:1}))};
     await post(inspect,staff,403);await race(inspect,owner);
     await status("delivered",409);
+    assert.equal((await report()).summary.cod_pending,"0");
     const final=await row();
     assert.deepEqual([final.hand,final.held,final.damaged],[12,0,3]);
     assert.equal((await db.query("SELECT status FROM payments")).rows[0].status,"failed");

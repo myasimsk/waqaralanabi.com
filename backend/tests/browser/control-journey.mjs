@@ -61,6 +61,29 @@ export async function verifyControlRoom({browser,engine,width,localOrigin,adminP
   assert.equal(content.editorial.looks[0].product,polo.id);
   assert.equal(content.policyDrafts,undefined);
   await warehouseJourney({page,polo,test,open,check});
+  await open("finance");
+  const book=by(".supplier-book").filter({hasText:"PO-TEST"});
+  await book.locator("summary").click();
+  await check("supplier invoice");
+  for(const [kind,reference,amount] of [["invoice","INV-01","3000"],["payment","TX-01","1200.50"]]){
+    await book.locator("[name=kind]").selectOption(kind);
+    await book.locator("[name=reference]").fill(reference);
+    await book.locator("[name=amount]").fill(amount);
+    accept();await book.locator("form button").click();
+    await book.getByText(reference,{exact:true}).waitFor();
+  }
+  assert.match(await book.locator("summary").textContent(),/1,799.50/);
+  await check("supplier payment");
+  await by("#expenseForm [name=category]").selectOption("packaging");
+  await by("#expenseForm [name=description]").fill("Sample boxes");
+  await by("#expenseForm [name=amount]").fill("120.50");
+  await by("#expenseForm button").click();
+  await by("#financeResults").getByText("Sample boxes",{exact:true}).waitFor();
+  await check("monthly activity");
+  const dl=page.waitForEvent("download");
+  await by("#downloadMonthly").click();
+  assert.match((await dl).suggestedFilename(),/^wa-monthly-/);
+  console.log("Finance UI passed · invoice, payment record, expense, monthly export");
   await by("#logoutButton").click();
   await by("#loginEmail").waitFor();
   await page.goto(localOrigin+"/?store=pk");
