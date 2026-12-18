@@ -73,6 +73,7 @@ try {
     let testingActions=false;
     const auditPiece={...replies["/api/catalog"].products[0],is_active:true,available:true,currency:"PKR"};
     let identity=customer;
+    let adminSignedOut=false;
     let savedPhotos=[
       {id:"qa-primary",alt_text:"Synthetic Burgundy primary",colour:"Burgundy",variant_id:"qa-variant"},
       {id:"qa-secondary",alt_text:"Synthetic Cream secondary",colour:"Cream",variant_id:null},
@@ -171,6 +172,13 @@ try {
         if(checkConfig&&url.pathname==="/api/checkout/config"){
           configReads++;
           await configGate;
+        }
+        if(url.pathname==="/api/admin/logout"&&route.request().method()==="POST"){
+          adminSignedOut=true;
+          return route.fulfill({json:{status:"signed_out"}});
+        }
+        if(adminSignedOut&&url.pathname==="/api/admin/me"){
+          return route.fulfill({status:401,json:{error:"ADMIN_AUTHENTICATION_REQUIRED"}});
         }
         if(url.pathname==="/api/auth/logout"){identity=null;return route.fulfill({json:{}});}
         if(url.pathname==="/api/auth/login"){identity={fullName:"Second QA Member",email:"second@example.test"};return route.fulfill({json:{customer:identity}});}
@@ -587,8 +595,11 @@ try {
         await page.locator("#editProductForm").waitFor({state:"hidden"});
       }
     }
+    const sessionCheck=page.waitForResponse(r=>r.url().endsWith("/api/admin/me")&&adminSignedOut);
     await page.getByRole("button",{name:/Sign out/}).click();
+    assert.equal((await sessionCheck).status(),401);
     await page.locator("#loginEmail").waitFor();
+    assert.equal(await page.locator(".admin-shell").evaluate(el=>el.inert),true);
     assert.deepEqual(errors,[],`Runtime errors at ${width}px`);
     console.log(`${engine} ${process.env.WA_THEME||"light"} ${width}x${height} passed storefront, signed-in WA Circle and admin workspace checks`);
     await page.close();
