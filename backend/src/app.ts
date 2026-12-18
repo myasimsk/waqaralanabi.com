@@ -1,3 +1,5 @@
+import {operationsFinanceRoutes} from "./routes/operations-finance.js";
+import {operationsRoutes} from "./routes/operations.js";
 import { marketingRoutes } from "./routes/marketing.js";
 import { warehouseRoutes } from "./routes/warehouse.js";
 import Fastify from "fastify";
@@ -152,6 +154,8 @@ export async function buildApp() {
   if (env.PREVIEW_CHECKOUT_ENABLED) {
     await app.register(storefrontContentRoutes);
     await app.register(marketingRoutes);
+    await app.register(operationsRoutes);
+    await app.register(operationsFinanceRoutes);
     await app.register(warehouseRoutes, { prefix:"/admin/warehouse" });
     await app.register(storeCreditRoutes);
     await app.register(replacementExpiryRoutes, { prefix: "/admin/replacement-expiry" });

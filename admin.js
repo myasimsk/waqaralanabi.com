@@ -102,10 +102,11 @@ function setView(name) {
   syncMobileWorkspace();
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
   document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===name));
-  const titles={overview:"Overview",customers:"Customers",inventory:"Inventory",warehouse:"Warehouse",orders:"Orders",returns:"Returns & exchanges",support:"Client Services",content:"Storefront copy",circle:"WA Circle",marketing:"Marketing",commercial:"Delivery & discounts",finance:"Finance",staff:"Staff access","activity":"Activity log",newsletter:"Newsletter"};
+  const titles={overview:"Overview",operations:"Operations",customers:"Customers",inventory:"Inventory",warehouse:"Warehouse",orders:"Orders",returns:"Returns & exchanges",support:"Client Services",content:"Storefront copy",circle:"WA Circle",marketing:"Marketing",commercial:"Delivery & discounts",finance:"Finance",staff:"Staff access","activity":"Activity log",newsletter:"Newsletter"};
   $("#pageTitle").textContent=titles[name] || "Overview";
   notice("");
   if(name==="overview")void loadOverview();
+  if(name==="operations")void loadOperations();
   if(name==="inventory") loadInventory();
   if(name==="warehouse")void warehouse?.open();
   if(name==="customers") loadCustomers();
@@ -139,8 +140,8 @@ async function loadOverview(){
   $("#returnsSummary").hidden=state.admin.role==="fulfilment";
   const get=path=>api("/admin/"+path).catch(()=>null);
   try{
-    const [summary,latest,audit]=await Promise.all([
-      get("overview"),get("orders?limit=5&offset=0"),manager?get("audit-logs?limit=4&offset=0"):null,
+    const [summary,latest,audit,operations]=await Promise.all([
+      get("overview"),get("orders?limit=5&offset=0"),manager?get("audit-logs?limit=4&offset=0"):null,get("operations"),
     ]);
     if(!current())return;
     if(!summary)throw Error("Overview unavailable. Refresh to try again.");
@@ -196,12 +197,100 @@ async function loadOverview(){
         setView("finance");
       };
     }
+    overviewOperations(operations);
     $("#overviewBody").hidden=false;
     const stamp=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",hour:"2-digit",minute:"2-digit"}).format(new Date());
     report.textContent=(!latest||manager&&(!finance||!audit)?"Some sections are unavailable. ":"")+(legacy?"Limited report · ":"")+"Updated "+stamp+" PKT";
   }catch(error){if(current())report.textContent=error.message;}
   finally{if(version===overviewVersion)$("#refreshOverview").disabled=false;}
 }
+let opsVersion=0,opsTaxRows=[];
+const opsEsc=escapeHtml;
+const opsOptions=(rows,display)=>rows.map(r=>'<option value="'+opsEsc(r.id)+'">'+opsEsc(display(r))+'</option>').join("");
+function opsActions(container,rules){
+  const open=(rules||[]).filter(r=>r.enabled&&r.count>0).sort((a,b)=>b.count-a.count);
+  container.innerHTML=open.length?open.map(r=>'<button class="row-action" type="button" data-ops-go="'+opsEsc(r.workspace)+'"><b>'+number(r.count)+'</b> '+opsEsc(r.label)+' ↗</button>').join(""):'<p>No enabled reminders currently due.</p>';
+  container.querySelectorAll("button").forEach(b=>b.onclick=()=>setView(b.dataset.opsGo));
+}
+function overviewOperations(result){
+  $("#overviewOperations").hidden=!result?.today;
+  if(!result?.today)return;
+  const t=result.today;
+  $("#todayOps").innerHTML='<div class="ops-measures"><div>Orders today<strong>'+number(t.orders)+'</strong></div><div>Payment pending<strong>'+number(t.pending)+'</strong></div><div>Processing<strong>'+number(t.packing)+'</strong></div>'+(management()?'<div>Net delivery revenue today<strong>'+money(t.sales)+'</strong></div><div>Expenses today<strong>'+money(t.expenses)+'</strong></div><div>Supplier balance<strong>'+money(t.supplier)+'</strong></div>':'')+'</div>';
+  opsActions($("#priorityOps"),result.rules);
+}
+const opsRequest=(path,method,body)=>api("/admin/operations"+path,{method,body:JSON.stringify(body)});
+async function opsSubmit(button,fn,refresh=true){
+  button.disabled=true;
+  try{const result=await fn();notice(result?.state?"Check: "+result.state:"Saved.");if(refresh&&state.currentView==="operations")await loadOperations();}
+  catch(e){notice(e.message);}
+  finally{button.disabled=false;}
+}
+function opsTable(headers,rows){
+  return '<div class="table-wrap"><table><thead><tr>'+headers.map(h=>'<th>'+opsEsc(h)+'</th>').join("")+'</tr></thead><tbody>'+ (rows.length?rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join("")+'</tr>').join(""):'<tr><td colspan="'+headers.length+'">No records in this view.</td></tr>')+'</tbody></table></div>';
+}
+async function loadOperations(){
+  const version=++opsVersion,current=()=>version===opsVersion&&state.currentView==="operations"&&state.admin;
+  const feedback=$("#opsFeedback"), manager=management(),owner=state.admin?.role==="owner";
+  feedback.textContent="Loading operational records…";
+  $("#opsRulesPanel").hidden=!manager;
+  $("#opsTaskForm").hidden=!manager;
+  $("#opsInsightsPanel").hidden=$("#opsFinancePanel").hidden=true;
+  $("#opsTaxExport").disabled=true;opsTaxRows=[];
+  for(const id of ["opsAlerts","opsTasks","opsRules","opsHistory"])$("#"+id).replaceChildren();
+  try{
+    const d=await api("/admin/operations");
+    if(!current())return;
+    if(!Array.isArray(d.rules))throw Error("Operational preview API unavailable.");
+    opsActions($("#opsAlerts"),d.rules);
+    const taskForm=$("#opsTaskForm");
+    taskForm.elements.assignee.innerHTML=opsOptions(d.staff||[],r=>r.email+" · "+r.role);
+    $("#opsTasks").innerHTML=(d.tasks||[]).map(t=>'<article class="ops-record"><div><b>'+opsEsc(t.reference)+'</b> · '+opsEsc(t.workspace)+'<p>'+opsEsc(t.note)+'</p><small>'+opsEsc(t.assigned_email)+' · '+opsEsc(date(t.due_at))+' · '+(t.completed_at?"Completed":new Date(t.due_at)<new Date()?"Overdue":"Open")+'</small>'+(t.completed_at?'<p>'+opsEsc(t.completion_note)+'</p>':'')+'</div><div><button class="row-action" data-task-go="'+opsEsc(t.workspace)+'">Open workspace ↗</button>'+(!t.completed_at?'<form data-task-id="'+opsEsc(t.id)+'"><label>Completion note<input name="note" required maxlength="500"></label><button class="row-action">Complete</button></form>':'')+'</div></article>').join("")||"<p>No assigned tasks.</p>";
+    $("#opsTasks").querySelectorAll("[data-task-go]").forEach(b=>b.onclick=()=>setView(b.dataset.taskGo));
+    $("#opsTasks").querySelectorAll("form").forEach(f=>f.onsubmit=e=>{e.preventDefault();void opsSubmit(f.querySelector("button"),()=>opsRequest("/task/"+f.dataset.taskId,"PATCH",{note:f.elements.note.value}));});
+    if(manager){
+      $("#opsRules").innerHTML=d.rules.map(r=>'<form class="ops-record" data-rule="'+opsEsc(r.key)+'"><div><strong>'+opsEsc(r.label)+'</strong><p>'+number(r.count)+' currently eligible</p></div><div class="ops-rule-controls"><label class="check-label"><input name="enabled" type="checkbox" '+(r.enabled?"checked":"")+(owner?"":" disabled")+'> Enabled</label><label>'+(['replacement','campaign'].includes(r.key)?"Hours ahead":"Hours elapsed")+'<input type="number" name="hours" min="1" max="2160" value="'+number(r.hours).replaceAll(",","")+'" '+(!owner||r.key==="stock"?"disabled":"")+' required></label>'+(owner?'<button class="row-action">Save rule</button>':'')+'</div></form>').join("");
+      $("#opsRules").querySelectorAll("form").forEach(f=>f.onsubmit=e=>{e.preventDefault();const r=d.rules.find(r=>r.key===f.dataset.rule);void opsSubmit(f.querySelector("button"),()=>opsRequest("/rule","PATCH",{key:r.key,revision:r.revision,enabled:f.elements.enabled.checked,hours:Number(f.elements.hours.value)}));});
+      $("#opsHistory").innerHTML=opsTable(["Hour (UTC)","State","Attempts","Failure code"],(d.history||[]).map(h=>[opsEsc(new Date(h.bucket).toISOString().slice(0,16).replace("T"," ")),status(h.state),number(h.attempts),opsEsc(h.failure_code||"—")]));
+      const tax=$("#opsTaxForm");if(!tax.elements.from.value){tax.elements.from.value=monthStart();tax.elements.to.value=pakistanDate();}
+      const results=await Promise.allSettled([api("/admin/operations/insights"),api("/admin/operations/finance?"+new URLSearchParams(new FormData(tax)))]);
+      if(!current())return;
+      $("#opsInsightsPanel").hidden=$("#opsFinancePanel").hidden=false;
+      if(results[0].status==="fulfilled"){
+        const i=results[0].value;
+        $("#opsInsights").innerHTML=opsTable(["Product","Available","Reorder gap","30d units","Contribution*","Last movement"],(i.products||[]).map(p=>[opsEsc(p.name),number(p.available),number(p.shortage),number(p.units),visibleMoney(p.gross_before_adjustments),opsEsc(date(p.latest))]))+"<h4>Return & exchange patterns</h4>"+opsTable(["Kind","State","Requests"],(i.returns||[]).map(r=>[opsEsc(r.kind),opsEsc(r.status),number(r.requests)]))+"<h4>Delivered sales trend</h4>"+opsTable(["Day (PKT)","Purchases","Net merchandise"],(i.trends||[]).map(r=>[opsEsc(r.day),number(r.purchases),money(r.net_merchandise)]));
+      }else $("#opsInsights").textContent="Insights unavailable.";
+      if(results[1].status==="fulfilled")renderOpsFinance(results[1].value,owner);
+      else {$("#opsEvidence").textContent="Finance evidence unavailable.";$("#opsMatches").replaceChildren();$("#opsTax").replaceChildren();$("#opsTaxExport").disabled=true;}
+    }
+    feedback.textContent="Updated from preview records.";
+  }catch(e){if(current())feedback.textContent=e.message;}
+}
+$("#opsRefresh").onclick=()=>void loadOperations();
+$("#opsScan").onclick=e=>void opsSubmit(e.currentTarget,()=>opsRequest("/scan","POST",{}));
+let taskDraftId;
+$("#opsTaskForm").onsubmit=e=>{
+  e.preventDefault();const form=e.currentTarget,f=form.elements;
+  taskDraftId||=crypto.randomUUID();
+  void opsSubmit(form.querySelector("button"),async()=>{const result=await opsRequest("/task","POST",{id:taskDraftId,workspace:f.workspace.value,reference:f.reference.value,note:f.note.value,assignee:f.assignee.value,due:new Date(f.due.value+"+05:00").toISOString()});taskDraftId=null;form.reset();return result;});
+};
+function renderOpsFinance(data,owner){
+  const docs=[...(data.expenses||[]).map(r=>({...r,kind:"expense",label:r.description})),...(data.invoices||[]).map(r=>({...r,kind:"invoice",label:r.reference}))];
+  $("#opsEvidence").innerHTML="<h4>Private receipts & supplier invoices (latest 100 each)</h4>"+opsTable(["Record","Amount","Evidence"],docs.map(r=>[opsEsc(r.label),money(r.amount_minor),r.document?'<a class="row-action" href="'+API+'/admin/operations/document/'+opsEsc(r.document)+'" download>Download</a>':owner?'<form data-evidence="'+opsEsc(r.id)+'" data-kind="'+r.kind+'"><label>PDF, JPG or PNG<input type="file" accept="application/pdf,image/png,image/jpeg" required></label><button class="row-action">Attach</button></form>':"Not attached"]));
+  $("#opsEvidence").querySelectorAll("form").forEach(f=>f.onsubmit=e=>{e.preventDefault();const file=f.querySelector("input").files[0];if(!file||file.size>2097152){notice("Select a file up to 2 MB.");return;}
+    void opsSubmit(f.querySelector("button"),async()=>{const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=reject;reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.readAsDataURL(file);});return opsRequest("/document","POST",{kind:f.dataset.kind,target:f.dataset.evidence,mime:file.type,data});});});
+  $("#opsMatches").innerHTML="<h4>Simulated bank matching (latest 100 eligible receipts)</h4>"+opsTable(["Order","Recorded payment","Statement match"],(data.payments||[]).map(r=>[opsEsc(r.order_number),money(r.amount_minor),r.reference?opsEsc(r.reference+" · "+r.statement_date):owner?'<form data-match="'+opsEsc(r.id)+'"><label>Synthetic reference<input name="reference" required maxlength="100"></label><label>Statement amount (PKR)<input name="amount" type="number" min=".01" step=".01" required></label><label>Statement date<input name="date" type="date" required></label><button class="row-action">Match</button></form>':"Unmatched"]));
+  $("#opsMatches").querySelectorAll("form").forEach(f=>f.onsubmit=e=>{e.preventDefault();if(!confirm("Record this simulated match? No payment will be moved."))return;void opsSubmit(f.querySelector("button"),()=>opsRequest("/match","POST",{payment:f.dataset.match,reference:f.elements.reference.value,amountMinor:Math.round(Number(f.elements.amount.value)*100),statementDate:f.elements.date.value}));});
+  opsTaxRows=data.tax||[];
+  $("#opsTax").innerHTML=opsTable(["Pakistan date","Delivered orders","Recorded tax (PKR)"],opsTaxRows.map(r=>[opsEsc(r.day),number(r.orders),money(r.recorded_tax_minor)]));
+  $("#opsTaxExport").disabled=!opsTaxRows.length;
+}
+$("#opsTaxForm").onsubmit=e=>{e.preventDefault();void loadOperations();};
+$("#opsTaxExport").onclick=()=>{
+  const csv="pakistan_date,delivered_orders,recorded_tax_minor\n"+opsTaxRows.map(r=>[r.day,r.orders,r.recorded_tax_minor].join(",")).join("\n");
+  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));const a=document.createElement("a");a.href=url;a.download="wa-preview-recorded-tax.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+
 const pakistanDate=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Karachi"}).format(new Date());
 const monthStart=()=>pakistanDate().slice(0,8)+"01";
 $("#refreshOverview").onclick=()=>void loadOverview();

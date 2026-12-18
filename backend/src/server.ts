@@ -1,3 +1,4 @@
+import {scanOperations} from "./routes/operations.js";
 import { purgeCheckoutInterest } from "./routes/marketing.js";
 import { buildApp } from "./app.js";
 import { env } from "./config/env.js";
@@ -21,7 +22,7 @@ let expiryRun: Promise<void> | undefined;
 const reportExpiry = (error: unknown) => app.log.error({ err:error }, "Preview expiry sweep failed");
 const runExpiry = () => {
   if (expiryRun) return;
-  expiryRun = Promise.all([sweepReplacementExpiry(reportExpiry), purgeExpiredRefundBanks(),purgeCheckoutInterest()]).then(() => undefined).catch(reportExpiry).finally(() => { expiryRun=undefined; });
+  expiryRun = Promise.allSettled([sweepReplacementExpiry(reportExpiry), purgeExpiredRefundBanks(),purgeCheckoutInterest(),scanOperations()]).then(results => { for(const result of results)if(result.status==="rejected")reportExpiry(result.reason); }).finally(() => { expiryRun=undefined; });
 };
 const expiryTimer = env.PREVIEW_CHECKOUT_ENABLED ? setInterval(runExpiry,60_000) : undefined;
 if (expiryTimer) { expiryTimer.unref(); runExpiry(); }

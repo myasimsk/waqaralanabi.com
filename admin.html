@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=marketing-36">
+<link rel="stylesheet" href="admin.css?v=operations-37">
 <link rel="stylesheet" href="returns.css?v=dispatch-tracking-1">
 </head>
 <body>
@@ -19,6 +19,7 @@
     <div class="mobile-workspace"><label for="mobileWorkspace">Workspace</label><select id="mobileWorkspace"></select></div>
     <nav class="side-nav" aria-label="Admin navigation">
       <button class="nav-item active" data-view="overview"><span>◫</span>Overview</button>
+      <button class="nav-item" data-view="operations"><span aria-hidden="true">◷</span>Operations</button>
       <button class="nav-item" data-view="customers"><span>♙</span>Customers</button>
       <button class="nav-item" data-view="inventory"><span>▦</span>Inventory</button>
       <button class="nav-item" data-view="warehouse" hidden><span aria-hidden="true">▥</span>Warehouse</button>
@@ -57,6 +58,7 @@
             <button id="returnsSummary" data-go="returns"><span>Returns to review ↗</span><strong id="reviewCount"></strong><small><b id="refundCount"></b> open refunds · <b id="exchangeCount"></b> exchanges · <b id="inspectionCount"></b> awaiting inspection</small></button>
           </div>
         </section>
+        <section class="panel" id="overviewOperations" hidden><div class="panel-heading"><h3>Action centre · today (PKT)</h3><button class="text-action" data-go="operations">Operations ↗</button></div><div id="todayOps"></div><div id="priorityOps" class="ops-action-list"></div></section>
         <div id="managementReport" hidden>
           <section class="panel report-panel">
             <div class="panel-heading"><div><p id="reportPeriod" class="eyebrow"></p><h3>Trading results</h3></div><button class="text-action" id="financeShortcut">Open finance ↗</button></div>
@@ -76,6 +78,20 @@
         <section class="panel quick-panel"><p class="eyebrow">QUICK ACCESS</p><h3>Shortcuts</h3><button data-go="warehouse">Warehouse queue <span>↗</span></button><button data-go="customers">Find a customer <span>↗</span></button><button data-go="orders">Review an order <span>↗</span></button><button data-go="activity">Review admin activity <span>↗</span></button><div class="loyalty-note"><b>LOYALTY PROGRAM</b><p>Points earning and redemption remain inactive until the programme rules are approved.</p></div></section>
       </div>
       </div>
+    </section>
+    <section class="view" id="view-operations">
+      <div class="ops-bar"><div><p class="eyebrow">PREVIEW · OPERATIONS</p><h2>Action centre</h2><p>Review reminders, assign work and track resolution.</p></div><button class="row-action" id="opsRefresh">Refresh ↻</button></div>
+      <p id="opsFeedback" role="status"></p>
+      <section class="panel"><h3>Priority alerts</h3><div id="opsAlerts" class="ops-action-list"></div></section>
+      <section class="panel"><h3>Operational tasks</h3><p>Use internal order or procurement references, not personal data.</p>
+        <form id="opsTaskForm" hidden><div class="form-grid"><label>Workspace<select name="workspace"><option>orders</option><option>warehouse</option><option>inventory</option><option>returns</option><option>support</option><option>finance</option><option>marketing</option></select></label><label>Record reference<input name="reference" maxlength="100" required></label><label>Assigned staff<select name="assignee" required></select></label><label>Due (Pakistan time)<input name="due" type="datetime-local" required></label><label class="form-wide">Task / handover note<textarea name="note" maxlength="500" required></textarea></label></div><button class="primary-button">Assign task</button></form><div id="opsTasks"></div>
+      </section>
+      <section class="panel" id="opsRulesPanel"><div class="panel-heading"><h3>Reminder rules</h3><button class="row-action" id="opsScan">Run preview check</button></div><p>Counts only. No payments, stock adjustments or messages are executed here. An hourly scan runs when the preview API is awake; failed scans can retry.</p><div id="opsRules"></div><h4>Recent executions · UTC</h4><div id="opsHistory"></div></section>
+      <section class="panel" id="opsInsightsPanel" hidden><div class="panel-heading"><h3>Business intelligence</h3><button class="text-action" data-go="marketing">Campaigns &amp; retention ↗</button></div><p>30-day delivered original units. Product contribution before discounts, returns and overheads. Last stock movement is not the age of individual units. Turnover requires reliable opening stock; no forecasts are generated.</p><div id="opsInsights"></div></section>
+      <section class="panel" id="opsFinancePanel" hidden><div class="panel-heading"><h3>Private finance preparation</h3><button class="text-action" data-go="finance">Finance reports ↗</button></div><p>Simulated bookkeeping only. Use synthetic documents and statement references. No bank connection, payment settlement or tax calculation.</p>
+        <div id="opsEvidence"></div><div id="opsMatches"></div>
+        <form id="opsTaxForm"><div class="form-grid"><label>From<input name="from" type="date" required></label><label>To<input name="to" type="date" required></label></div><button class="row-action">Load recorded tax report</button> <button class="row-action" type="button" id="opsTaxExport" disabled>Export CSV</button></form><div id="opsTax"></div>
+      </section>
     </section>
     <section class="view" id="view-inventory">
 <div class="section-intro"><div><p class="eyebrow">PRODUCT & STOCK CONTROL</p><h2>Inventory</h2><p>Manage the catalogue, product variants and stock levels.</p></div></div>
@@ -343,6 +359,6 @@
 </section>
 <dialog id="controlReview" aria-labelledby="reviewTitle"><form method="dialog"><button class="row-action">Close review</button></form><p class="eyebrow">PREVIEW · UNSAVED</p><h2 id="reviewTitle"></h2><div id="reviewBody"></div></dialog>
 <script src="warehouse.js?v=warehouse-34"></script>
-<script src="admin.js?v=marketing-36"></script>
+<script src="admin.js?v=operations-37"></script>
 </body>
 </html>

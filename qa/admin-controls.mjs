@@ -8,7 +8,7 @@ const browser=await engines[engine].launch(engine==="chromium"?{
   executablePath:process.env.CHROMIUM_EXECUTABLE_PATH,args:["--no-sandbox"],
 }:{});
 const origin="https://waqar-al-anabi-preview.pages.dev";
-const views=["overview","customers","inventory","warehouse","orders","returns","support","circle","marketing","commercial","content","finance","staff","activity","newsletter"];
+const views=["overview","operations","customers","inventory","warehouse","orders","returns","support","circle","marketing","commercial","content","finance","staff","activity","newsletter"];
 const restricted={
   manager:["circle","commercial","staff"],
   support:["warehouse","circle","marketing","commercial","content","finance","staff","activity","newsletter"],
@@ -18,6 +18,7 @@ const payloads={
   customers:{customers:[],pagination:{total:0}},
   orders:{orders:[],pagination:{total:0}},
   overview:{orders:{total:0},revenue:{paidMinor:0,currency:"PKR"},inventory:{availableUnits:0}},
+  operations:{today:{orders:0,pending:0,packing:0},rules:[],tasks:[],staff:[],history:[]},
   inventory:{inventory:[]},
   warehouse:{stock:[],lines:[],receipts:[],suppliers:[],queue:[]},
   returns:{requests:[]},
@@ -182,7 +183,7 @@ try{
     assert.notEqual(await by("html").getAttribute("data-theme"),theme);
     await by("#adminTheme").click();
     for(const view of views)await open(view);
-    for(const shortcut of await by("[data-go]").all()){
+    for(const shortcut of await by("#view-overview [data-go]").all()){
       await open("overview");
       const destination=await shortcut.getAttribute("data-go");
       await shortcut.click();

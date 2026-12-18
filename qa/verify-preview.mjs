@@ -54,7 +54,7 @@ const [home,admin]=await Promise.all([compare("/?store=pk","index.html"),compare
 const assets=new Set(Array.from((home+"\n"+admin).matchAll(/(?:src|href)="((?:script|account|admin|warehouse)\.(?:css|js)\?v=[\w.-]+)"/g),m=>m[1]));
 assert.ok(assets.size>=6,"Review asset version tags");
 await Promise.all([...assets].map(path=>compare("/"+path,path.split("?")[0])));
-const protectedPaths=["admin/marketing","admin/customers","admin/finance","admin/warehouse","admin/newsletter","account/preferences"];
+const protectedPaths=["admin/operations","admin/operations/finance","admin/operations/insights","admin/marketing","admin/customers","admin/finance","admin/warehouse","admin/newsletter","account/preferences"];
 await Promise.all(protectedPaths.map(async path=>{
   const response=await get("/api/"+path,401);
   assert.match(response.headers.get("cache-control")||"",/no-store/,path+" must not be cached");

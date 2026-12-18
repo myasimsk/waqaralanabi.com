@@ -1,10 +1,10 @@
 # WAQAR AL ANABI development handover
 
-Updated 18 December 2026 · **Preview only** · [Open the Pakistan preview](https://waqar-al-anabi-preview.pages.dev/?store=pk)
+Updated 19 December 2026 · **Preview only** · [Open the Pakistan preview](https://waqar-al-anabi-preview.pages.dev/?store=pk)
 
 ## Resume here
 
-Use only [storefront-preview](https://github.com/myasimsk/waqaralanabi.com/tree/storefront-preview). Start with the branch head, working tree, latest [implementation tracker](implementation-tracker.md) entry, Actions results for the last code change and the deployed Pages revision. Documentation commits can move the branch beyond the last code change. Compare the trees before attributing CI results to a newer commit. Update this document and the tracker at each milestone. The owner accepted Warehouse 3.4 and the initial Finance 3.5 release at `abafca8`. Marketing 3.6 is deployed. Personal review is deferred to final acceptance. Resume with the open items below and the owner’s next scope.
+Use only [storefront-preview](https://github.com/myasimsk/waqaralanabi.com/tree/storefront-preview). Start with the branch head, working tree, latest [implementation tracker](implementation-tracker.md) entry, Actions results for the last code change and the deployed Pages revision. Documentation commits can move the branch beyond the last code change. Compare the trees before attributing CI results to a newer commit. Update this document and the tracker at each milestone. The owner accepted Warehouse 3.4 and the initial Finance 3.5 release at `abafca8`. Marketing 3.6 was accepted at 491c51c. Phase 3.7 adds the Operations workspace and preview finance preparation. Personal review remains deferred. Continue Phase 4 with integrated security, performance, and comprehensive QA. See the latest tracker for the precise deployed revision and current evidence.
 
 ## Checkpoints and evidence
 
@@ -17,12 +17,13 @@ Use only [storefront-preview](https://github.com/myasimsk/waqaralanabi.com/tree/
 | Control Room 3.3 | [1f5c9a3](https://github.com/myasimsk/waqaralanabi.com/commit/1f5c9a3) was the Phase 3.3 API. [e4bfef5](https://github.com/myasimsk/waqaralanabi.com/commit/e4bfef5) adds the interface and integrated browser checks. [e56918c](https://github.com/myasimsk/waqaralanabi.com/commit/e56918c) corrects the logout test fixture. [Verification record](implementation-tracker.md#phase-33--wa-control-room) |
 | Warehouse 3.4 | [676ad67](https://github.com/myasimsk/waqaralanabi.com/commit/676ad67) adds migration 038, Warehouse, checked dispatch, failed delivery handling and return classification. [Verification record](implementation-tracker.md#phase-34--inventory-warehouse-and-fulfilment) |
 | Finance 3.5 | [b8d8d63](https://github.com/myasimsk/waqaralanabi.com/commit/b8d8d63) adds monthly statements, supplier balances, restricted simulation entries and exports. [Verification record](implementation-tracker.md#phase-35--finance-accounting-and-business-reports) |
+| Operations 3.7 | [Phase 3.7 evidence](implementation-tracker.md#phase-37--operational-intelligence-and-business-essentials). |
 | Marketing 3.6 | [e0b32c7](https://github.com/myasimsk/waqaralanabi.com/commit/e0b32c7) adds scheduled homepage edits, purchase segments, code attribution and opt-in retention previews. [Verification record](implementation-tracker.md#phase-36--marketing-crm-and-retention) |
 
 ## System map
 
 - Cloudflare Pages serves the custom HTML, CSS and JavaScript storefront, Signature Rack, WA Circle and WA Control Room. The official domain stays disconnected. Keep existing experiments, assets and checkpoints.
-- The Pages function in `functions/api/[[path]].js` proxies same-origin requests to the Render Fastify / TypeScript API. PostgreSQL persists preview data. The existing free preview API uses manual deployment despite the blueprint default. The API is at `e0b32c7`. Startup includes migrations 038–040. No additional services or messaging provider were added. Check both revision headers on `/api/ready`. Compare the backend source tree when Pages is ahead.
+- The Pages function in `functions/api/[[path]].js` proxies same-origin requests to the Render Fastify / TypeScript API. PostgreSQL persists preview data. The existing free preview API uses manual deployment despite the blueprint default. The accepted Phase 3.6 API was `e0b32c7`. Phase 3.7 adds migration 041. No additional services or messaging provider were added. Check both revision headers on `/api/ready`. Compare the backend source tree when Pages is ahead.
 - WA Circle opens from `account.js`. Styles live in `account.css`, `returns.css` and the shared storefront styles. Bump affected asset versions in `index.html`. Keep the official monogram files, approved light palette, burgundy dark navigation, champagne borders, motion preferences, responsive behaviour and Rack interactions.
 - Server routes in `backend/src/routes` enforce customer identity, eligibility, private evidence, staff roles and transactional adjustments. The dashboard reads configured membership benefits and progress. With no tiers configured it shows sample Classic, Signature and Privé cards. A card selection confers no benefits.
 - WA Control Room manages catalogue, staff permissions, fulfilment, inspection, finance and membership settings. Keep owner-only financial actions, idempotency, stock locks, private media and audits intact.
@@ -63,6 +64,7 @@ do
   WA_BROWSER="$engine" node qa/admin-controls.mjs
   WA_BROWSER="$engine" node qa/circle-experience.mjs
   (cd backend && WA_BROWSER="$engine" node --import tsx tests/browser/customer.mjs)
+  (cd backend && WA_BROWSER="$engine" node --import tsx tests/browser/operations.mjs)
 done
 ```
 
@@ -71,7 +73,8 @@ The recovery simulator runs only against loopback in development. The database-b
 ## Open items
 
 - Retention reminders are aggregate, simulated drafts. No individual recipient export, sends, impressions, ROI or conversion rates. Category reporting begins with migration 040. Earlier categories display as unrecorded. Restock is a saved style with an available SKU after a stock transition, without colour or size preferences. Next work can cover owner-directed analytics or remaining finance and final-review items. Keep actual marketing activation separate.
-- Finance is a simulated management report. Supplier entries use their recording date and PKR only. Cash change assumes operating expenses are paid on their expense date. Formal books, tax reporting, bank reconciliation, receipt attachments and actual settlement are outside this release. Prepaid, credited and replacement returns to origin require a management decision. Keep automatic settlement off.
+- Operations scans are reminder counts, not external delivery or automated settlement. Scan history is hourly UTC, and business reporting uses Pakistan dates. Manual run is available while hosted API is awake. Tasks use internal references; assigned staff can complete them with an audit note.
+- Finance is a simulated management report. Supplier entries use their recording date and PKR only. Cash change assumes operating expenses are paid on their expense date. Phase 3.7 adds owner-uploaded private evidence, exact synthetic bank matching and recorded tax export. Formal books, tax policy/calculation, live reconciliation, evidence retention/corrections and actual settlement remain outside this release. Prepaid, credited and replacement returns to origin require a management decision. Keep automatic settlement off.
 - The hosted admin gate and signed-out access checks passed. Signed-in workflows used synthetic accounts in isolated PostgreSQL schemas. A hosted staff session was unavailable. If a dedicated preview staff session is provided later, confirm the protected dashboard and workspace navigation there without publishing test content over the shared preview.
 - Hosted password reset and standard email verification need a delivery provider. Preview registration uses the secure test order claim in the checkout tab. Preserve this boundary.
 - The owner must approve tier thresholds, actual benefits and any future financial activation. No live issuance or settlement was tested. Carrier handover and physical inspection are represented by simulated staff actions.

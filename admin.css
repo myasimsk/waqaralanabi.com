@@ -335,3 +335,17 @@ html[data-theme=dark] #view-warehouse :is(details,#whDashboard article){border-c
 #marketDates label,.crm-record label{font-size:12px;color:var(--muted)}
 #marketDates input{color:var(--ink);font-size:14px}
 @media(min-width:1000px){#marketDates{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end}}
+/* Phase 3.7 – compact internal operation controls */
+#view-operations>.panel{margin-block:1rem;min-width:0}
+.ops-action-list{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.8rem}
+.ops-action-list button{white-space:normal;text-align:left;max-width:100%}
+.ops-action-list b{font-size:1.2em;margin-right:.35rem}
+.ops-record{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;padding:1rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.ops-record p{margin:.35rem 0}
+.ops-rule-controls{display:flex;gap:.75rem;align-items:end;flex-wrap:wrap}
+.ops-rule-controls input[type=number]{max-width:8rem}
+#view-operations td form{display:grid;gap:.5rem;min-width:12rem}
+#view-operations td input{max-width:100%;min-width:0}
+#view-operations .table-wrap{max-width:100%;overflow-x:auto}
+#view-operations .panel h4{margin-top:1.5rem}
+@media(max-width:600px){.ops-record{grid-template-columns:minmax(0,1fr)}#view-operations .ops-bar{align-items:flex-start;flex-wrap:wrap}}
