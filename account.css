@@ -431,3 +431,5 @@ html[data-theme="dark"] #waAccountTabs button.active{background:#302327;color:#e
 #waAccountContent>label:has(#waReturnOrder){display:block;margin:16px 0;font-size:14px}
 html[data-theme="light"] #waAccountRoot :is(.wa-account-security,.wa-account-muted,.wa-account-form small,.wa-account-loyalty-grid small,.wa-account-tabs button:not(.active)){color:#594b48}
 html[data-theme="dark"] #waAccountRoot :is(.wa-account-security,.wa-account-muted,.wa-account-form small,.wa-account-loyalty-grid small,.wa-account-tabs button:not(.active)){color:#cfc2bc}
+html[data-theme="dark"] #waAccountContent :is(.circle-tiers [aria-pressed="true"],.wa-order-help,.wa-account-status,.wa-address-default,.wa-address-actions button,.wa-account-auth-links button,.wa-order-progress li.is-complete){color:#edd4aa}
+html[data-theme="dark"] #waAccountContent :is(.wa-order-progress,.circle-membership progress){--wine:#edd4aa}

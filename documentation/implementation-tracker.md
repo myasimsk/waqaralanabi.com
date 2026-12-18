@@ -1,5 +1,9 @@
 # Storefront preview implementation tracker
 
+[Permanent development handover](development-handover.md) · [Phase 3.2 evidence](#phase-32--wa-circle) · [Preview](https://waqar-al-anabi-preview.pages.dev/?store=pk)
+
+The original baseline and milestone notes are historical. For the current preview, use the latest dated evidence and the handover.
+
 Baseline reviewed 28 November 2026 against commit `092831f`, the Cloudflare preview, prior synthetic transaction results, and the Fastify and PostgreSQL source.
 
 | Status | Meaning |
@@ -302,9 +306,11 @@ Include:
 
 ### 7. Customer panel — WA Circle
 
-- **N** Develop the customer account into a premium membership and self-service experience called WA Circle.
-- **N** The customer panel must be visually attractive, easy to navigate and fully responsive.
-- **N** Use a refined design consistent with the existing brand identity.
+Reconciled sections 7–10 against the 18 December 2026 Phase 3.2 checks. V covers synthetic preview functionality. Open launch features and owner decisions remain separate. Section links open individual views in the same Circle panel.
+
+- **V** Develop the customer account into a premium membership and self-service experience called WA Circle.
+- **I** Mobile, tablet and desktop browser checks passed. Physical iPhone review is pending.
+- **I** WA branding and themed navigation are preserved. Owner visual review remains open.
 
 Include the following sections:
 
@@ -312,41 +318,41 @@ Include the following sections:
 #### Customer dashboard
 
 - **I** Personalised welcome.
-- **N** Membership status.
-- **I** Loyalty points balance.
-- **N** Available store credit.
-- **N** Recent orders.
-- **N** Pending actions.
-- **N** Active return or exchange requests.
-- **N** Recent notifications.
-- **N** Quick-access navigation.
+- **I** Configured membership appears in Membership. Unconfigured tiers are labelled card previews.
+- **V** Loyalty points balance.
+- **V** Store credit balance, history and disabled status.
+- **V** Recent orders.
+- **I** Order and return views show applicable next steps. There is no unified task list.
+- **V** Active return or exchange requests.
+- **V** Recent notifications.
+- **V** Quick-access navigation.
 
 #### My profile
 
-- **I** Personal information.
-- **I** Contact details.
-- **I** Saved addresses.
-- **N** Default delivery address.
+- **V** Personal information.
+- **V** Contact details.
+- **V** Saved addresses.
+- **V** Default delivery address.
 - **N** Saved clothing sizes.
 - **N** Communication preferences.
-- **N** Password management.
-- **N** Account security.
-- **N** Active session management where appropriate.
+- **I** Recovery with single-use codes works on the local simulator. Hosted email delivery is unavailable.
+- **I** Ownership and session controls passed isolated regressions. Launch security review remains separate.
+- **I** Sign-out and reset revocation work. A customer device list is outside this milestone.
 - **N** Account deletion and privacy requests.
 
 #### My orders
 
-- **I** Complete order history.
-- **I** Individual order details.
-- **N** Product images and variants.
-- **I** Payment status.
-- **I** Delivery status.
+- **V** Orders support newer and older pages. The page change was verified with browser fixtures.
+- **V** Individual order details.
+- **I** Order line variants and quantities are shown. Product thumbnails remain open.
+- **V** Payment status.
+- **V** Delivery status.
 - **V** Downloadable printable HTML invoices for signed-in customers (hosted synthetic orders).
 - **N** Buy Again functionality.
 - **N** Cancellation requests before eligible dispatch stages.
-- **N** Order tracking.
+- **V** Order tracking.
 - **I** Payment screenshot submission and resubmission where required.
-- **I** Returns and exchange requests.
+- **V** Returns and exchange requests.
 
 #### Order tracking
 
@@ -356,62 +362,62 @@ Create a professional visual order timeline covering relevant stages:
 - **I** Order placed.
 - **I** Payment pending.
 - **I** Payment verified.
-- **I** Order confirmed.
-- **I** Processing.
+- **V** Order confirmed.
+- **V** Processing.
 - **N** Packed.
 - **N** Handed to courier.
-- **I** Shipped.
+- **V** Shipped.
 - **N** Out for delivery.
-- **I** Delivered.
-- **N** Display tracking numbers and courier information.
-- **N** Support manual tracking updates through the admin panel until a real courier API is integrated.
+- **V** Delivered.
+- **V** Display tracking numbers and courier information.
+- **I** Staff-supplied courier and tracking data appear after shipping. Live courier integration remains open.
 - **R** Never display fabricated live tracking information.
 
 #### Wishlist
 
-- **N** Save and remove products.
-- **N** Move available products into the shopping bag.
-- **N** Display current prices.
-- **N** Display stock availability.
-- **N** Synchronise wishlist across devices for registered customers.
+- **V** Save and remove products.
+- **I** Wishlist opens product options to choose an available variant before adding it to the bag.
+- **V** Display current prices.
+- **V** Display stock availability.
+- **I** Account-scoped wishlist persists server-side. Physical cross-device verification remains open.
 
 #### Notifications
 
 
 Create an in-website notification centre for:
 
-- **N** Order confirmations.
-- **N** Payment approvals or rejections.
-- **N** Shipping updates.
-- **N** Delivery updates.
-- **N** Return and exchange updates.
-- **N** Refund updates.
-- **N** Support ticket replies.
+- **I** Order confirmations.
+- **I** Payment approvals or rejections.
+- **I** Shipping updates.
+- **I** Delivery updates.
+- **I** Return and exchange updates.
+- **I** Refund updates.
+- **I** Support ticket replies.
 - **N** Loyalty rewards.
 - **N** Back-in-stock notifications.
 - **N** Membership announcements.
-- **N** Include read and unread states.
+- **V** Include read and unread states.
 
 ### 8. WA Circle loyalty and membership programme
 
 - **I** Owners can configure membership tier names, lifetime-point thresholds and benefit descriptions in WA Control Room. Members can see their current and next tier and progress in WA Circle. Covered by PostgreSQL integration tests. The hosted owner form was verified by saving, reopening and removing a synthetic tier.
-- **D** The owner chooses the tier names, thresholds and benefits. The preview starts with no configured tiers. Benefit enforcement, redemption, store credit and digital cards remain open.
+- **D** The owner approves active tiers, thresholds and benefits. The hosted test account had no configured tier. Sample cards are viewable while real rewards and wallet transactions stay disabled.
 
-- **N** Expand the existing loyalty system into a professional membership programme.
+- **I** Card, history and progression views are implemented. Commercial rewards remain disabled.
 
-Suggested membership tiers:
+Membership cards available for preview
 
-- **N** WA Classic.
-- **N** WA Signature.
-- **N** WA Privé.
-- **N** Create premium digital membership cards consistent with the brand identity.
+- **V** WA Classic card preview. No financial entitlement.
+- **V** WA Signature card preview. No financial entitlement.
+- **V** WA Privé card preview. No financial entitlement.
+- **V** Create premium digital membership cards consistent with the brand identity.
 
 Support:
 
 - **I** Loyalty points.
-- **I** Points earning history.
-- **N** Points redemption.
-- **N** Membership progress.
+- **V** Points history and its empty state. Redemption remains disabled.
+- **D** Points redemption remains disabled.
+- **V** Membership progress.
 - **N** Lifetime spending.
 - **N** Membership upgrades.
 - **N** Exclusive collection access.
@@ -426,9 +432,9 @@ Support:
 
 ### 9. Complete returns, refunds and exchanges system
 
-- **N** Review and improve the existing returns and exchanges functionality.
-- **N** This is a critical requirement.
-- **N** Customers must be able to manage returns and exchanges without contacting us on WhatsApp.
+- **V** Review and improve the existing returns and exchanges functionality.
+- **R** This is a critical requirement.
+- **V** Customers must be able to manage returns and exchanges without contacting us on WhatsApp.
 
 #### Request creation
 
@@ -442,45 +448,45 @@ Customers should be able to:
 - **N** Provide additional information.
 - **V** Upload a front photograph and back photograph of each returned product, with the tags clearly visible.
 - **V** Review and submit the request.
-- **I** The return request must remain pending until reviewed by an authorised administrator.
+- **V** The return request must remain pending until reviewed by an authorised administrator.
 - **I** The return eligibility period should initially be seven days after delivery and configurable from the admin panel.
 
 #### Refund process
 
-- **N** Customer submits the request.
+- **V** Customer submits the request.
 - **I** Admin reviews photographs and details.
 - **I** Admin approves, rejects or requests additional information.
-- **N** Customer receives return instructions.
+- **I** Approved requests show handover guidance and applicable deadlines. There is no live rider booking.
 - **I** Returned item is physically received and inspected.
-- **I** Refund is authorised.
+- **V** Only the owner can authorise simulated monetary refunds after inspection.
 - **I** Refund is processed within 7–10 days after receipt and successful inspection.
-- **I** Customer receives confirmation and can track refund progress.
-- **I** Support partial refunds and individual product returns.
-- **I** Refund calculations must use the actual amount paid for the returned items, accounting for applicable discounts and credits.
+- **V** Customer receives confirmation and can track refund progress.
+- **V** Support partial refunds and individual product returns.
+- **V** Refund calculations must use the actual amount paid for the returned items, accounting for applicable discounts and credits.
 - **R** Never mark a real refund as completed without an actual refund transaction or authorised manual confirmation.
 
 #### Exchange process
 
-- **I** Customers must be able to select replacement products from the available catalogue.
+- **V** Customers must be able to select replacement products from the available catalogue.
 
 Automatically calculate:
 
-- **I** Original eligible item credit.
-- **I** Replacement product total.
+- **V** Original eligible item credit.
+- **V** Replacement product total.
 - **I** Applicable shipping charges.
-- **N** Additional amount payable.
+- **V** Exchange difference before staff-confirmed shipping.
 - **I** Remaining credit or refund if the replacement costs less.
 
 Example:
 
-- **N** Original returned product: PKR 5,000.
-- **I** New replacement product: PKR 7,000.
-- **N** Additional amount payable: PKR 2,000, excluding applicable delivery charges.
-- **N** The customer must see the adjusted amount before submitting the request.
-- **I** The replacement order must remain pending until approved by an authorised administrator.
+- **R** Original returned product of PKR 5,000.
+- **R** New replacement product of PKR 7,000.
+- **R** Additional amount payable of PKR 2,000, excluding applicable delivery charges.
+- **V** The customer must see the adjusted amount before submitting the request.
+- **V** The replacement order must remain pending until approved by an authorised administrator.
 - **V** Allow customers to exchange one item from a multi-item order without affecting unrelated products.
 - **I** Support appropriate stock reservation, reservation expiry, physical inspection, payment difference verification and final replacement order confirmation.
-- **I** Prevent duplicate refunds, duplicate exchange credits and unauthorised stock changes.
+- **V** Prevent duplicate refunds, duplicate exchange credits and unauthorised stock changes.
 
 #### Admin returns management
 
@@ -494,33 +500,33 @@ Include:
 - **I** Front and back product photographs.
 - **I** Replacement products.
 - **I** Financial calculations.
-- **I** Approval and rejection controls.
+- **V** Approval and rejection controls.
 - **N** Requests for additional information.
 - **I** Return shipping instructions.
 - **I** Physical inspection status.
 - **I** Refund processing status.
 - **I** Exchange order status.
 - **I** Internal notes.
-- **I** Customer-visible notes.
+- **V** Customer-visible notes.
 - **I** Complete activity history.
 - **I** Keep customer-uploaded photographs private and accessible only to authorised parties.
 
 ### 10. Customer support — WA Client Services
 
-- **N** Build a complete customer support system inside the website.
-- **N** Customers should not need WhatsApp for routine support.
+- **I** In-site tickets, thread history, replies and unread status work. Additional help features below remain open.
+- **V** Members can open a ticket and reply in WA Client Services without leaving the site.
 
 Include:
 
 - **N** Dedicated Help Centre.
 - **N** Searchable frequently asked questions.
-- **N** Support ticket creation.
-- **N** Order-linked support requests.
+- **V** Support ticket creation.
+- **I** Order help pre-fills the ticket subject with the order reference. It is editable.
 - **N** Support categories.
 - **N** Image and document attachments.
-- **N** Conversation history.
-- **N** Customer replies.
-- **N** Ticket status tracking.
+- **V** Conversation history.
+- **V** Customer replies.
+- **V** Ticket status tracking.
 - **I** Notifications for new replies. The customer portal and staff inbox support replies and unread status.
 - **N** Resolution confirmation.
 
@@ -1426,3 +1432,38 @@ The incoming branch tip was 389ee4e. Cloudflare HTML, script and storefront styl
 The mobile anchor adjustment in [75dcaf3](https://github.com/myasimsk/waqaralanabi.com/commit/75dcaf33c504cf837594b5cded6ae36d80f90d30) was followed by the [load sequence fix](https://github.com/myasimsk/waqaralanabi.com/commit/5006f3c3cb83ccfb431f15342e3742256456c093). The [final Signature run](https://github.com/myasimsk/waqaralanabi.com/actions/runs/50071047857) passed the new delayed stylesheet test and existing Rack checks in all three engines. Cloudflare reported 5006f3c, Render 475fb1e, connected PostgreSQL, live commerce false and preview orders enabled. During rollouts, some asset requests briefly returned previous files. A fresh check matched the repository byte for byte for the storefront HTML, JS, CSS, Signature homepage module and logo. Fresh hosted Chromium sessions at 320, 390 and 430 px showed the expected filtered products, heading clear of the header and no horizontal overflow. Hosted Firefox at 390 px reproduced the correct heading position, native refresh and single Back to the original product in dark mode.
 
 The seven hosted products are test records. All 104 variants were available at inspection, so sold-out behaviour used synthetic variants. Final photography, native share sheets, physical iPhone Safari and assistive technology remain unverified. No changes to WA Circle, Control Room, the database schema, payment configuration, domain, infrastructure or commercial release gates. Phase 3.2 remains on hold.
+
+## Phase 3.2 · WA Circle
+
+18 December 2026 · [Permanent handover](development-handover.md) · [WA preview](https://waqar-al-anabi-preview.pages.dev/?store=pk)
+
+The owner accepted Phase 3.1 at [5c23b7e](https://github.com/myasimsk/waqaralanabi.com/commit/5c23b7e) and authorised Phase 3.2. The [first increment](https://github.com/myasimsk/waqaralanabi.com/commit/7f0a681) changed the account panel and added isolated checks. Broader CI found light-mode contrast issues and a notification link blocked while saving its read status. [e287730](https://github.com/myasimsk/waqaralanabi.com/commit/e287730) corrected both and [passed all four backend and browser jobs](https://github.com/myasimsk/waqaralanabi.com/actions/runs/50239115046). The hosted WebKit run hit the sign-in limit after a slow load. [c0bb73e](https://github.com/myasimsk/waqaralanabi.com/commit/c0bb73e) separates sign-in from account loading, explains rate limits, allows a data reload without submitting credentials again and exposes older orders.
+
+### What changed
+
+- The account panel uses the official monogram, a personalised header, keyboard-accessible navigation, clearer empty states and responsive typography. The order timeline marks only the actual current step. Client Services opens with the relevant order reference in the editable subject.
+- Membership shows real progress and descriptions for configured tiers. Without configuration, Classic, Signature and Privé are clearly labelled sample cards. Points and wallet histories have separate, legible records. No privileges, rates or thresholds were invented.
+- Exchanges now filter available variants by product, colour and size. Changing a colour clears the prior size. Totals use the variant price with a product-price fallback. The difference is shown before staff confirm shipping. An approved request shows handover guidance and replacement status. Delivery dates appear below the order selector to keep narrow WebKit screens usable.
+- Closing the panel clears customer data. A stale response cannot reopen it. Expired sessions return to sign-in. Registration and recovery preserve their original security requirements.
+
+### Independent checks
+
+| Scope | Result |
+| --- | --- |
+| Isolated PostgreSQL | Verified one-time registration and recovery codes, session revocation, logout, protected invoices, account isolation for orders, addresses, requests, support, wishlist and wallet, staff permissions and launch guards. |
+| Returns and exchanges | Full and partial claims, one minute inside and outside seven days, front/back evidence per unit, stock checks, rejection and restored eligibility, simultaneous retries, approved handover, failed and passed inspection, replacement delivery, refund authorisation and single simulated settlement. Verified proportional discount and wallet adjustments. |
+| Local browser with PostgreSQL | Chromium, Firefox and WebKit each exercised registration, account edits, addresses, wishlist, support and sign-out at 390, 768 and 1440 px. A separate two-unit order per engine went through the actual customer form, staff API decisions, inspection, replacement delivery and a simulated monetary refund for the second unit. Chromium tested 1440 px, Firefox 768 px and WebKit 320 px for this flow. |
+| Local browser fixtures | All 24 combinations of three engines, two themes and 320, 390, 768 and 1440 px passed. Coverage includes configured and sample tiers, pagination, unavailable variants, price differences, duplicate submissions, expiry, throttling and reload. |
+| Hosted Firefox registration | Recorded synthetic COD order `WAT-20261218-6FBE1C871A` for a Burgundy M Signature Polo Shirt at PKR 6,500 with free delivery. Verified secure order claim, invoice, profile and saved address changes, logout and sign-in. No payment or dispatch. |
+
+### Release checks
+
+[Backend and browser CI](https://github.com/myasimsk/waqaralanabi.com/actions/runs/50239816694) passed all four jobs at `c0bb73e`, including 10 passing test cases with no skips, the recovery rehearsal, both themes of the refund bank forms at 390 and 1440 px, typecheck and production build. [Signature CI](https://github.com/myasimsk/waqaralanabi.com/actions/runs/50239816693) passed in all three engines. The focused Circle matrix and local signed-in PostgreSQL browser journeys above were run separately. Automated checks leave manual contrast and assistive technology review outstanding.
+
+Cloudflare returned matching HTML, account script, account styles, Signature module and white monogram at `c0bb73e`. Render remained on `475fb1e` with PostgreSQL connected, preview orders enabled and live commerce disabled.
+
+After the normal cooldown, signed-in hosted checks at `c0bb73e` passed in Chromium at 1440 px dark, Firefox at 390 px light and Linux WebKit at 768 px light. Each showed the correct confirmed order, pre-filled help subject, three preview cards, disabled wallet status, empty points history and no eligible returns for this undelivered order. Each loaded addresses, updates and wishlist and returned HTTP 401 for the protected invoice after sign-out. A final visual review prompted a CSS-only interface adjustment to give the selected tier and related dark-mode controls champagne contrast. The account script remains at version `circle-32c` and the stylesheet is `circle-32d`. Use the commit introducing this entry as the release reference.
+
+### Remaining boundaries
+
+Hosted email verification and password recovery still require a mail provider. Tier terms need owner approval. This was browser testing with synthetic data, including simulated staff actions and inspection. There was no physical iPhone, actual rider, real shipment, payment, credit issue, points redemption or refund. The domain, launch gates, infrastructure, Rack and Control Room code were unchanged. Phase 3.3 awaits explicit approval.
