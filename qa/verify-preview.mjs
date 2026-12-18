@@ -37,10 +37,10 @@ const api=ready.headers.get("x-wa-api-revision");
 assert.match(api||"",/^[0-9a-f]{40}$/);
 assert.equal(ready.headers.get("x-wa-pages-revision"),head,"Pages is not serving this checkout.");
 if(api!==head){
-  // A documentation-only commit can legitimately lead the manual Render deployment.
-  for(const path of ["backend","render.yaml"]){
-    assert.equal(git("rev-parse","--verify",api+":"+path),git("rev-parse","HEAD:"+path),"Render differs at "+path);
-  }
+  // A documentation or test-only commit can legitimately lead manual Render deployment.
+  // Every differing backend file must be an isolated regression test, never runtime inputs.
+  const differences=git("diff","--name-only",api,head,"--","backend","render.yaml").split("\n").filter(Boolean);
+  assert.deepEqual(differences.filter(path=>!path.startsWith("backend/tests/")),[],"Render runtime inputs differ from this checkout.");
 }
 assert.equal((await (await get("/api/checkout/config")).json()).previewOrdersEnabled,true);
 console.log("Connected · simulated checkout only · Pages",head,"· API",api);

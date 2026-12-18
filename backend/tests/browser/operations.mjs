@@ -105,8 +105,13 @@ try{
   await by("#opsTasks input").fill("Synthetic task done");
   await by("#opsTasks form button").click();
   await by("#opsTasks").getByText("Synthetic task done").waitFor();
+  // Task rows update before the parallel finance panel finishes refreshing.
+  // Wait for the final render before attaching a file to that panel.
+  await by("#opsFeedback").filter({hasText:"Updated from preview records"}).waitFor();
   await by("#opsEvidence input").setInputFiles({name:"test.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4 synthetic")});
-  await by("#opsEvidence form button").click();
+  assert.equal(await by("#opsEvidence input").evaluate(input=>input.files.length),1);
+  const [upload]=await Promise.all([page.waitForResponse(r=>r.url().endsWith("/admin/operations/document")&&r.request().method()==="POST"),by("#opsEvidence form button").click()]);
+  assert.equal(upload.status(),200,"Synthetic attachment was accepted");
   await by("#opsEvidence").getByRole("link",{name:"Download"}).waitFor();
   await by("#adminTheme").click();
   await guard("Operations dark");
