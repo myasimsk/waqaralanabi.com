@@ -1,3 +1,4 @@
+import {verifyReturnJourney} from "./return-journey.mjs";
 import {verifyCustomerJourney} from "./customer-journey.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -67,6 +68,8 @@ try{
     console.log(width+"px database-backed checkout, registration, order, profile, address edit, loyalty, wallet, support and account tabs passed");
     await page.close();
   }
+  testAddress="192.0.2.180";
+  await verifyReturnJourney({browser,engine,localOrigin,app});
 }finally{
   await browser.close();await new Promise(resolve=>server.close(resolve));await app.close();await db.end();
   await pool.query('DROP SCHEMA "'+schema+'" CASCADE');await pool.end();

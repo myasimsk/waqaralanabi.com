@@ -21,6 +21,7 @@ try{
     const page=await browser.newPage({viewport:{width,height:900},locale:"en-US",hasTouch:width<1024,reducedMotion:"reduce"});
     page.setDefaultTimeout(6500);
     const errors=[],sent=[];
+    let attempts=0,failLoad=false;
     page.on("pageerror",e=>errors.push(e.message));
     await page.addInitScript(theme=>localStorage.setItem("wa-theme",theme),theme);
     const order={id:"order",order_number:"WAT-CIRCLE-32",status:"shipped",currency:"PKR",payment_status:"paid",
@@ -42,6 +43,19 @@ try{
       if(url.origin!==origin)return route.abort();
       if(url.pathname.startsWith("/api/")){
         const path=url.pathname.slice(4);
+        if(path==="/auth/login"){
+          if(++attempts===1)return route.fulfill({status:429,headers:{"Retry-After":"120"},json:{}});
+          failLoad=true;
+          return route.fulfill({json:{}});
+        }
+        if(path==="/account/loyalty"&&failLoad){
+          failLoad=false;
+          return route.fulfill({status:503,json:{}});
+        }
+        if(path==="/account/orders"){
+          const offset=Number(url.searchParams.get("offset"));
+          return route.fulfill({json:{orders:offset?[{...order,order_number:"WAT-OLDER"}]:[order],pagination:{offset,total:51}}});
+        }
         if(path==="/account/notifications")return route.fulfill({status:401,json:{}});
         if(path==="/account/returns"&&req.method()==="POST"){
           sent.push(req.postDataJSON());
@@ -84,6 +98,10 @@ try{
     await fits("membership");
     await tab("orders");
     assert.equal((await by('[aria-current="step"]').innerText()).trim(),"Shipped");
+    await page.getByRole("button",{name:"Older orders"}).click();
+    await page.getByText("WAT-OLDER",{exact:true}).waitFor();
+    await page.getByRole("button",{name:"Newer orders"}).click();
+    await page.getByText(order.order_number,{exact:true}).waitFor();
     await by("[data-order-support]").click();
     assert.equal(await by('#waAccountContent [name="subject"]').inputValue(),"Order "+order.order_number);
     await tab("returns");
@@ -119,6 +137,14 @@ try{
     await by("#waLoginForm").waitFor();
     assert.match(await by("#waAccountFeedback").innerText(),/expired/);
     assert.doesNotMatch(await by("#waAccountRoot").innerText(),/Circle Member|WAT-CIRCLE/);
+    await by("#waLoginForm [name=email]").fill("member@example.test");
+    await by("#waLoginForm [name=password]").fill("synthetic-member");
+    await by("#waLoginForm button").click();
+    await page.getByText(/Try again in 2 minutes/).waitFor();
+    await by("#waLoginForm button").click();
+    await page.getByRole("button",{name:"Reload account"}).click();
+    await by("#waProfileForm").waitFor();
+    assert.equal(attempts,2);
     assert.deepEqual(errors,[]);
     await page.close();
   }

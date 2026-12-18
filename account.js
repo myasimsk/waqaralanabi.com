@@ -15,7 +15,7 @@
   let generation=0;
   function clearView(){
     generation++;
-    Object.assign(state,{customer:null,orders:[],addresses:[],loyalty:null,busy:false});
+    Object.assign(state,{customer:null,orders:[],orderOffset:0,orderTotal:0,addresses:[],loyalty:null,busy:false});
     tabs.hidden=true;
     $("#waSignOut",root).hidden=true;
     $("#waAccountTitle",root).textContent="WA Circle";
@@ -27,13 +27,24 @@
     const started=generation;
     const headers = new Headers(options.headers);
     if(options.body != null && !headers.has("Content-Type"))headers.set("Content-Type","application/json");
-    const response = await fetch(API+path,{credentials:"include",...options,headers});
+    let response;
+    try{
+      response=await fetch(API+path,{credentials:"include",...options,headers});
+    }catch{
+      throw new Error("Connection interrupted. Reopen WA Circle to check your latest changes.");
+    }
     const body = await response.json().catch(()=>({}));
     if(started!==generation)throw new Error("Account view closed.");
     if(response.status===401&&state.customer&&path.startsWith("/account/")){
       previewClaim=null;
       state.active="profile";
       authScreen("login","Your session has expired. Please sign in again.");
+    }
+    if(response.status===429){
+      const seconds=Number(response.headers.get("Retry-After"));
+      const wait=seconds>0&&seconds<=3600?Math.ceil(seconds/60):null;
+      const message=wait?"Try again in "+wait+(wait===1?" minute.":" minutes."):"Please wait a few minutes before trying again.";
+      throw Object.assign(new Error("Too many requests. "+message),{status:429});
     }
     if (!response.ok) { const error=new Error(body.message||body.error||"We couldn't complete that request."); error.status=response.status; throw error; }
     return body;
@@ -85,21 +96,35 @@
         const password=fields.get("password");
         await api("/auth/register/preview",{method:"POST",body:JSON.stringify({...claim,fullName:fields.get("fullName"),password})});
         previewClaim=null;
-        await api("/auth/login",{method:"POST",body:JSON.stringify({email:claim.email,password})});
         state.active="orders";
-        await loadAccount();
+        await signIn(claim.email,password,true);
       });
     });
     const loginForm=$("#waLoginForm",content);
-    if(loginForm) loginForm.addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(loginForm);await run(async()=>{const result=await api("/auth/login",{method:"POST",body:JSON.stringify({email:f.get("email"),password:f.get("password")})});state.customer=result.customer;await loadAccount();});});
+    if(loginForm)loginForm.addEventListener("submit",event=>{
+      event.preventDefault();
+      const fields=new FormData(loginForm);
+      void run(()=>signIn(fields.get("email"),fields.get("password")));
+    });
     const registerForm=$("#waRegisterForm",content);
     if(registerForm) registerForm.addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(registerForm);await run(async()=>{await api("/auth/register/request-code",{method:"POST",body:JSON.stringify({orderNumber:f.get("orderNumber"),email:f.get("email")})});state.registration={orderNumber:String(f.get("orderNumber")).trim(),email:String(f.get("email")).trim()};authScreen("verify","If the order is eligible, a code has been generated for its email address.");});});
     const verifyForm=$("#waVerifyForm",content);
-    if(verifyForm) verifyForm.addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(verifyForm);await run(async()=>{await api("/auth/register/complete",{method:"POST",body:JSON.stringify({...state.registration,code:f.get("code"),fullName:f.get("fullName"),password:f.get("password")})});const result=await api("/auth/login",{method:"POST",body:JSON.stringify({email:state.registration.email,password:f.get("password")})});state.customer=result.customer;await loadAccount();});});
+    if(verifyForm) verifyForm.addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(verifyForm);await run(async()=>{await api("/auth/register/complete",{method:"POST",body:JSON.stringify({...state.registration,code:f.get("code"),fullName:f.get("fullName"),password:f.get("password")})});await signIn(state.registration.email,f.get("password"),true);});});
     const resetRequest=$("#waResetRequestForm",content);
     if(resetRequest) resetRequest.addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(resetRequest);await run(async()=>{await api("/auth/password/request-reset-code",{method:"POST",body:JSON.stringify({email:f.get("email")})});resetComplete.dataset.email=String(f.get("email"));resetComplete.hidden=false;resetComplete.elements.code.focus();feedback("If your account is active, enter the code for this email.")});});
     const resetComplete=$("#waResetCompleteForm",content);
     if(resetComplete) resetComplete.addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(resetComplete);await run(async()=>{await api("/auth/password/complete-reset",{method:"POST",body:JSON.stringify({email:resetComplete.dataset.email,code:f.get("code"),newPassword:f.get("newPassword")})});authScreen("login","Password updated. Please sign in with your new password.");});});
+  }
+  async function signIn(email,password,registered=false){
+    const started=generation;
+    try{
+      await api("/auth/login",{method:"POST",body:JSON.stringify({email,password})});
+    }catch(error){
+      if(!registered)throw error;
+      if(started===generation)authScreen("login","Account created. Please sign in to continue. "+error.message);
+      return;
+    }
+    await loadAccount();
   }
   async function run(task) {
     if(state.busy)return;state.busy=true;
@@ -110,15 +135,33 @@
   }
   async function loadAccount(knownProfile) {
     const started=generation;
-    const [profile,orders,addresses,loyalty]=await Promise.all([
-      knownProfile||api("/account/profile"),api("/account/orders?limit=50&offset=0"),api("/account/addresses"),api("/account/loyalty")
-    ]);
-    if(generation!==started)return;
-    previewClaim=null;
-    delete state.registration;
-    syncCheckoutCustomer(profile.customer);
-    state.customer=profile.customer;state.orders=orders.orders||[];state.addresses=addresses.addresses||[];state.loyalty=loyalty.loyalty;
-    renderAccount();
+    content.innerHTML='<p role="status">Signed in. Loading your WA Circle details…</p>';
+    $("#waSignOut",root).hidden=false;
+    try{
+      const [profile,orders,addresses,loyalty]=await Promise.all([
+        knownProfile||api("/account/profile"),api("/account/orders?limit=50&offset=0"),api("/account/addresses"),api("/account/loyalty")
+      ]);
+      if(generation!==started)return;
+      previewClaim=null;
+      delete state.registration;
+      syncCheckoutCustomer(profile.customer);
+      state.customer=profile.customer;
+      setOrderPage(orders);
+      state.addresses=addresses.addresses||[];
+      state.loyalty=loyalty.loyalty;
+      renderAccount();
+    }catch(error){
+      if(generation!==started)return;
+      if(error.status===401){authScreen("login","Your session has expired. Please sign in again.");return;}
+      content.innerHTML='<p role="status"></p><button type="button" class="wa-account-primary">Reload account</button>';
+      $("p",content).textContent=error.status===429?error.message:"Your account details couldn’t load. Check your connection and try again.";
+      $("button",content).onclick=open;
+    }
+  }
+  function setOrderPage({orders=[],pagination}){
+    state.orders=orders;
+    state.orderOffset=pagination?.offset||0;
+    state.orderTotal=pagination?.total??orders.length;
   }
   function renderAccount(supportOrder) {
     tabs.hidden=false;$("#waSignOut",root).hidden=false;
@@ -178,6 +221,24 @@
     }).join(""):'<div class="wa-account-empty"><span>WA / 00</span><h4>Your first order is waiting.</h4><p>Once you place an order, its details and updates will appear here.</p></div>';
     content.innerHTML='<p class="eyebrow">YOUR PURCHASES</p><h3>Order history.</h3><p class="wa-account-muted">Follow each order from confirmation to delivery. Status updates appear here when WA processes your order.</p><div class="wa-account-orders">'+html+'</div>';
     content.insertAdjacentHTML("afterbegin",'<p id="waAccountFeedback" role="status"></p>');
+    if(state.orderOffset||state.orderTotal>state.orders.length){
+      const nav=document.createElement("nav");
+      nav.setAttribute("aria-label","Order history pages");
+      for(const [label,offset] of [["Newer orders",state.orderOffset-50],["Older orders",state.orderOffset+50]]){
+        if(offset<0||offset>=state.orderTotal)continue;
+        const button=document.createElement("button");
+        button.type="button";button.className="wa-account-primary";button.textContent=label;
+        button.onclick=()=>void run(async()=>{
+          const page=await api("/account/orders?limit=50&offset="+offset);
+          if(!nav.isConnected)return;
+          setOrderPage(page);
+          renderOrders();
+          panel.scrollTop=0;
+        });
+        nav.append(button);
+      }
+      content.append(nav);
+    }
     if(previewEnabled)content.querySelectorAll("[data-order-support]").forEach(link=>{
       link.href="#waAccountContent";
       link.onclick=event=>{event.preventDefault();
@@ -192,7 +253,7 @@
       try{
         await window.WAUploadTransferReceipt(form.dataset.transferOrder,form.elements.receipt.files[0]);
         if(!form.isConnected)return;
-        state.orders=(await api("/account/orders?limit=50&offset=0")).orders;
+        setOrderPage(await api("/account/orders?limit=50&offset="+state.orderOffset));
         if(state.active==="orders")renderOrders();
       }catch(error){
         message.textContent=error.message;
@@ -639,7 +700,7 @@
       if(profile.status==="rejected")throw profile.reason;
       await loadAccount(profile.value);
     }
-    catch(error){if(generation!==started)return;if(error.status===401)authScreen("login");else authScreen("login","Account service is currently unavailable. Please try again.");}
+    catch(error){if(generation!==started)return;if(error.status===401)authScreen("login");else authScreen("login",error.status===429?error.message:"Account service is currently unavailable. Please try again.");}
   }
   function close(){if(!root.classList.contains("open"))return;clearView();delete state.registration;accountOpener?.focus({preventScroll:true});root.inert=true;root.classList.remove("open");panel.setAttribute("aria-hidden","true");document.body.style.overflow="";}
   root.querySelectorAll("[data-account-close]").forEach(b=>b.addEventListener("click",close));
@@ -659,9 +720,9 @@
     pendingOrders=request;
     const currentView=content.firstElementChild;
     try{
-      const {orders}=await request.promise;
-      if(state.customer!==customer)return;
-      state.orders=orders||[];
+      const page=await request.promise;
+      if(state.customer!==customer||!currentView?.isConnected)return;
+      setOrderPage(page);
       if(state.active==="orders"&&currentView?.isConnected)renderOrders();
     }catch(error){
       if(state.customer!==customer||state.active!=="orders"||!currentView?.isConnected)return;
