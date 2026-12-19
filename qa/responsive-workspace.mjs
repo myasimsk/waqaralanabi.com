@@ -36,7 +36,7 @@ const visualDir=process.env.WA_VISUAL_DIR;
 const baselineStyles=visualMode==="before"?Object.fromEntries(["storefront.css","account.css","admin.css"].map(file=>[file,execFileSync("git",["show","8a5b55048902f4b1ab59458ba6f5c7ca9b813685:"+file])])):{};
 if(visualMode)await mkdir(visualDir,{recursive:true});
 const deviceMatrix=process.env.WA_DEVICE_MATRIX==="1";
-const widths=visualMode?[390,1440]:process.env.WA_GUEST_QA==="1"?[390,1440]:process.env.WA_REPRESENTATIVE==="1"?[320,768,1440]:[320,375,390,430,768,1024,1280,1440,1920];
+const widths=process.env.WA_MASTER_MATRIX==="1"?[320,360,375,390,393,414,430,480,600,768,820,1024,1280,1440,1536,1920]:visualMode?[390,1440]:process.env.WA_GUEST_QA==="1"?[390,1440]:process.env.WA_REPRESENTATIVE==="1"?[320,768,1440]:[320,375,390,430,768,1024,1280,1440,1920];
 const viewports=widths.map(width=>({width,height:deviceMatrix&&width<=430?780:900,landscape:false}));
 if(deviceMatrix)viewports.push({width:844,height:390,landscape:true},{width:915,height:412,landscape:true},{width:1024,height:768,landscape:true});
 try {

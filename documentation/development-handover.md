@@ -81,3 +81,7 @@ The recovery simulator runs only against loopback in development. The database-b
 - The owner must approve tier thresholds, actual benefits and any future financial activation. No live issuance or settlement was tested. Carrier handover and physical inspection are represented by simulated staff actions.
 - Physical iPhone Safari, real device motion, assistive technology, final fashion photography and visual sign-off remain open. WebKit on Linux is browser coverage only.
 - Keep [launch readiness](launch-readiness.md) separate from acceptance of a development milestone. Visual review is deferred. Commercial activation still needs separate approval.
+
+## Phase 4.1 independent master audit
+
+[Master audit and API coverage inventory](phase-4.1-master-audit.md) retains the baseline, findings, regression results, known limitations, real-product onboarding/cleanup instructions and final verification record. The resumed audit strengthened Rack photo failure handling, rapid navigation, accessibility and hit-testing; protected unsaved campaign edits; added pre-order advisory stock/total validation and extended saved draft photos to 16 while retaining the bounded six-photo initial request. Expanded exact-width tests and real customer/staff isolation regressions. No migration, paid service, real commerce or official domain change. Stop expansion after the verified checkpoint; the next step is owner personal acceptance and later approved authentic product assets / production configuration, not live activation.

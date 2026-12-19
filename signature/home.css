@@ -47,3 +47,5 @@ h2{text-wrap:balance}
 @media(max-width:360px){.actions button{font-size:12px}.actions{gap:2%}#flip{gap:2px}}
 #photos img{filter:var(--dye,brightness(1)) drop-shadow(7px 9px 7px #210b0c47)}
 @media(prefers-reduced-motion:no-preference){#photos img{transition:opacity .18s ease,filter .2s ease}}
+
+#photo-status{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);max-width:90%;width:max-content;padding:8px 12px;background:var(--paper);color:var(--ink);border:1px solid var(--edge);border-radius:2px;font:12px/1.4 Arial,sans-serif;z-index:10;text-align:center;pointer-events:none}

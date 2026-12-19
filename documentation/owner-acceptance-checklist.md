@@ -26,3 +26,19 @@ If an order is genuinely needed for a missing check, use a unique @example.test 
 **Owner decision** · Name and date ___ · Preview accepted / changes required ___ · Blocked rows ___
 
 Public launch requires a separate decision against the [production checklist](launch-readiness.md).
+
+## Phase 4.1 personal acceptance gates
+
+Use preview only. Do not proceed to live commerce or upload the real catalogue until you accept the website.
+
+| Status | Step | What to confirm |
+| --- | --- | --- |
+| ☐ | Actual iPhone Safari and Android Chrome / Samsung Internet, portrait and landscape; iPad/Android tablet | Country, mobile menu, native keyboard and safe areas, shop, product zoom, bag, checkout, Circle and Control Room. Verify both themes, minimum width, pinch, scrolling, toolbar changes. |
+| ☐ | Actual macOS Safari and Windows Chrome/Edge/Firefox, keyboard and trackpad | Navigation, product gallery, search, filter persistence, overlays, keyboard focus, screen-reader names and desktop layout. |
+| ☐ | Homepage Rack, original Rack, Signature Gallery / Volume, existing Orbit / Gallery / Private studies | Test slow and fast swipes, adjacent taps, long trousers, colour/size, front/back, 3D rotation and return, bag and details. Reduced Motion; verify unsupported fallback. Sample photos/models not final garment assets. |
+| ☐ | Guest, two authorised synthetic customers, then sign out and switch | Simulated bank/COD, quote failure with stale stock, recovery, privacy, wishlist/addresses, membership, wallet disabled, order history/support, notifications and return/exchange. Do not use real personal or bank details. |
+| ☐ | Owner and manager/support/fulfilment roles in hosted Control Room | Every workspace, staff restrictions, protected data, owner-only actions, revoked session, alerts, order/warehouse/returns, CRM, Finance, audit and task handling. Check against known synthetic records. |
+| ☐ | Private TEST product draft | Eight or more scoped front/back test photos across four colours; first six initial, remaining via Edit (16 maximum). Check draft preview, publication only with test data approved for preview, archive, exact SKU/price/cost and correct stock. No real assets yet. |
+| ☐ | Final asset and commercial approvals | Approve photography and 3D asset/anchor mapping, actual sizes and costs, policies, safe test cleanup and storage/recovery, provider sandboxes, then separate launch approval. |
+
+Detailed [master audit coverage](phase-4.1-master-audit.md) includes the independently tested environments, API inventory, defects, evidence and nondestructive cleanup procedure.

@@ -23,7 +23,8 @@ export async function verifyCustomerJourney(page,width){
   await page.getByRole("button",{name:"Create preview account"}).click();
   const register=page.locator("#waPreviewRegisterForm");
   await register.locator('[name="fullName"]').fill("Synthetic Circle");
-  await register.locator('[name="password"]').fill(randomUUID());
+  const password=randomUUID();
+  await register.locator('[name="password"]').fill(password);
   await register.locator('button[type="submit"]').click();
   const content=page.locator("#waAccountContent");
   await content.getByText("Download invoice").waitFor();
@@ -77,5 +78,5 @@ export async function verifyCustomerJourney(page,width){
   await page.getByRole("button",{name:"Sign out"}).click();
   await page.locator("#waLoginForm").waitFor();
   assert.equal(await page.evaluate(async path=>(await fetch(path)).status,invoicePath),401);
-  return {email,number};
+  return {email,number,password};
 }

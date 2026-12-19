@@ -1065,7 +1065,7 @@ if(new URLSearchParams(location.search).get("store")!=="pk"&&!productPageSlug)op
 const catalogueReady=requestLiveCatalogue();
 const homeParams=new URLSearchParams(location.search);
 if(!productPageSlug && homeParams.get("store")==="pk" && !homeParams.has("classic")){
- import("./signature/home.js?v=control-33").then(async ({mount})=>{
+ import("./signature/home.js?v=master-41").then(async ({mount})=>{
   signatureRack=await mount({
    price:variantPrice,
    details:openProductOptions,

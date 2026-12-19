@@ -505,7 +505,7 @@ function renderPhotoQueue(){
 photoPicker.onchange=()=>{
   queueFeedback.textContent="";
   for(const file of photoPicker.files){
-    if(queuedPhotos.length>=6){queueFeedback.textContent="A product can hold up to six photos.";break;}
+    if(queuedPhotos.length>=6){queueFeedback.textContent="Add up to six photos to the initial draft, then save and add more (16 total).";break;}
     if(!supportedPhotoTypes.includes(file.type)||file.size>1_048_576||file.size<16){
       queueFeedback.textContent="Choose JPEG, PNG or WebP photos up to 1 MB each.";
       continue;
@@ -1932,7 +1932,7 @@ $("#loginForm").addEventListener("submit",async e=>{
   finally { button.disabled=false; }
 });
 $("#logoutButton").addEventListener("click",async()=>{
-if((hasNewEdits||queuedPhotos.length||contentDirty||warehouse?.dirty()||editForms().some(editorHasChanges))&&!confirm("Sign out and discard unsaved changes?"))return;
+if((hasNewEdits||queuedPhotos.length||contentDirty||campaignDirty||warehouse?.dirty()||editForms().some(editorHasChanges))&&!confirm("Sign out and discard unsaved changes?"))return;
 try{await api("/admin/logout",{method:"POST"});}catch(error){if(error.status!==401){notice("Sign-out could not be confirmed. Please try again.");return;}} endSession();});
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.go)));

@@ -6,6 +6,7 @@ import { readCatalogOriginal, saveCatalogOriginal } from "../media/catalog-origi
 import { db } from "../db/pool.js";
 import { requireAdmin } from "./admin.js";
 
+const MAX_PRODUCT_PHOTOS=16;
 const productIdSchema = z.object({ productId: z.string().uuid() });
 const photoIdSchema = productIdSchema.extend({ photoId: z.string().uuid() });
 export const catalogPhotoSchema = z.object({
@@ -120,11 +121,11 @@ export async function catalogPhotoRoutes(app: FastifyInstance) {
       }
       const result = await client.query(
         `INSERT INTO catalog_photos (product_id,mime_type,photo_bytes,alt_text,colour,variant_id,original_key)
-         SELECT $1,$2,$3,$4,$5,$6,$7 WHERE (SELECT count(*) FROM catalog_photos WHERE product_id=$1)<6
-         RETURNING id,alt_text,colour`, [id.data.productId,input.data.mime,stored.bytes,input.data.alt,colour,variantId,stored.key],
+         SELECT $1,$2,$3,$4,$5,$6,$7 WHERE (SELECT count(*) FROM catalog_photos WHERE product_id=$1)<$8
+         RETURNING id,alt_text,colour`, [id.data.productId,input.data.mime,stored.bytes,input.data.alt,colour,variantId,stored.key,MAX_PRODUCT_PHOTOS],
       );
       await client.query("COMMIT");
-      if (!result.rowCount) return reply.code(409).send({ message: "This product already has six uploaded preview photos." });
+      if (!result.rowCount) return reply.code(409).send({ message: "This product already has sixteen uploaded preview photos." });
       return reply.code(201).send({ photo: result.rows[0] });
     } catch(error) {
       await client.query("ROLLBACK").catch(()=>undefined);
@@ -139,7 +140,7 @@ export async function catalogPhotoRoutes(app: FastifyInstance) {
     if (!admin) return;
     if (!["owner","manager"].includes(admin.role)) return reply.code(403).send({ message: "Only owners and managers can edit photos." });
     const id = productIdSchema.safeParse(request.params);
-    const input = z.object({ ids: z.array(z.string().uuid()).min(1).max(6) }).safeParse(request.body);
+    const input = z.object({ ids: z.array(z.string().uuid()).min(1).max(MAX_PRODUCT_PHOTOS) }).safeParse(request.body);
     if (!id.success||!input.success||new Set(input.data.ids).size!==input.data.ids.length) {
       return reply.code(400).send({ message: "Provide the complete photo order." });
     }

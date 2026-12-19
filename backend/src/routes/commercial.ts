@@ -104,10 +104,19 @@ export async function commercialRoutes(app:FastifyInstance){
     const {region,code,items}=parsed.data;
     const client=await db.connect();
     try{
-      const {rows}=await client.query(`SELECT v.id,p.id AS product_id,p.category,COALESCE(v.price_minor,p.price_minor) AS price
-        FROM product_variants v JOIN catalog_products p ON p.id=v.product_id WHERE p.is_active AND v.is_active AND v.id=ANY($1::uuid[])`,[items.map(i=>i.variantId)]);
+      const {rows}=await client.query<{id:string;product_id:string;category:string;price:string;available:number}>(`SELECT v.id,p.id AS product_id,p.category,COALESCE(v.price_minor,p.price_minor) AS price,
+        v.stock_on_hand-v.reserved_quantity AS available
+        FROM product_variants v JOIN catalog_products p ON p.id=v.product_id
+        WHERE p.is_active AND v.is_active AND p.currency='PKR' AND v.id=ANY($1::uuid[])`,[items.map(i=>i.variantId)]);
       if(rows.length!==items.length)throw new QuoteConflict("Review the available pieces in your bag.");
-      const lines=rows.map(row=>({...row,value:Number(row.price)*items.find(item=>item.variantId===row.id)!.quantity}));
+      // A quote is advisory, not a reservation. Reject a stale or oversize bag
+      // here, then checkout still revalidates under transactional stock locks.
+      const quantities=new Map(items.map(item=>[item.variantId,item.quantity]));
+      if(rows.some(row=>row.available<quantities.get(row.id)!))
+        throw new QuoteConflict("One or more selected sizes or quantities are no longer available. Review your bag before checkout.");
+      const lines=rows.map(row=>({id:row.id,product_id:row.product_id,category:row.category,value:Number(row.price)*quantities.get(row.id)!}));
+      if(lines.some(line=>!Number.isSafeInteger(line.value)||line.value<0)||lines.reduce((sum,line)=>sum+line.value,0)>2_000_000_000)
+        return reply.code(400).send({message:"The bag total is outside the supported order value."});
       const token=request.cookies.wa_customer_session;
       const customer=code&&token?(await client.query(`SELECT s.customer_id FROM customer_sessions s JOIN customers c ON c.id=s.customer_id
         WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now() AND c.status='active'`,

@@ -47,6 +47,7 @@ console.log("Connected · simulated checkout only · Pages",head,"· API",api);
 async function compare(path,file){
   const response=await get(path);
   const bytes=await readFile(new URL(file,root));
+  if(file.endsWith(".html"))assert.match(response.headers.get("x-robots-tag")||"",/noindex/,file+" must remain unindexed");
   assert.equal(hash(await response.bytes()),hash(bytes),file+" differs from the preview");
   return bytes.toString("utf8");
 }
@@ -54,10 +55,14 @@ const [home,admin]=await Promise.all([compare("/?store=pk","index.html"),compare
 const assets=new Set(Array.from((home+"\n"+admin).matchAll(/(?:src|href)="((?:script|account|admin|warehouse)\.(?:css|js)\?v=[\w.-]+)"/g),m=>m[1]));
 assert.ok(assets.size>=6,"Review asset version tags");
 await Promise.all([...assets].map(path=>compare("/"+path,path.split("?")[0])));
-const protectedPaths=["admin/operations","admin/operations/finance","admin/operations/insights","admin/marketing","admin/customers","admin/finance","admin/warehouse","admin/newsletter","account/preferences"];
+const rooms=["rack","signature/gallery","signature/volume","lab/orbit","lab/gallery","lab/private"];
+await Promise.all(rooms.map(path=>compare("/"+path+"/",path+"/index.html")));
+const rackAssets=["signature/home.js?v=master-41","signature/home.css?v=master-41","signature/room.css?v=master-41","signature/room.js","signature/assets.js","signature/mesh.js","rack/rack.js?v=wa28","rack/rack.css?v=wa28","rack/collection.js?v=wa28","rack/preview-shell.js?v=wa28","rack/demo-garments.js","lab/lab.js","lab/lab.css","rack/media/polo-front.webp","rack/media/polo-back.webp","rack/media/pleat-front.webp","rack/media/pleat-back.webp"];
+await Promise.all(rackAssets.map(path=>compare("/"+path,path.split("?")[0])));
+const protectedPaths=["admin/operations","admin/operations/finance","admin/operations/insights","admin/marketing","admin/customers","admin/finance","admin/warehouse","admin/newsletter","account/preferences","admin/staff","admin/circle","admin/commercial","admin/inventory","admin/orders","admin/returns","admin/support","admin/audit-logs","account/orders","account/addresses","account/returns","account/notifications","account/support","account/store-credit"];
 await Promise.all(protectedPaths.map(async path=>{
   const response=await get("/api/"+path,401);
   assert.match(response.headers.get("cache-control")||"",/no-store/,path+" must not be cached");
   await response.body?.cancel();
 }));
-console.log("Verified both HTML entry points,",assets.size,"assets and",protectedPaths.length,"signed-out access checks.");
+console.log("Verified",rooms.length+2,"HTML entry points,",assets.size+rackAssets.length,"assets and",protectedPaths.length,"signed-out access checks.");

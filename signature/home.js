@@ -12,7 +12,7 @@ root.innerHTML=`<div class="room">
 <div id="stage" tabindex="0" role="button" aria-label="Browse the two garments" aria-describedby="help">
 <div class="rig"><i></i><i></i></div><div class="pool"></div>
 <div id="light"></div>
-<div id="photos"></div><canvas aria-hidden="true"></canvas>
+<div id="photos"></div><canvas aria-hidden="true"></canvas><p id="photo-status" role="status" hidden></p>
 </div>
 <div class="drive">
 <button id="prev" aria-label="Previous piece"><svg viewBox="0 0 32 18"><path d="M31 9H2m8-8L2 9l8 8"/></svg></button>
@@ -39,7 +39,7 @@ root.innerHTML=`<div class="room">
 </div>
 <p id="note">Preview only · Illustrative colours and models</p>
 <p id="help" class="sr">Use left and right arrows to browse or rotate a model. Enter inspects. Escape returns to browsing.</p>
-<div class="sr" role="status"></div>
+<div id="announcement" class="sr" role="status"></div>
 </article>
 </div>`;
 const $=s=>root.querySelector(s);
@@ -60,7 +60,7 @@ hero.before(host);
 try{
  await Promise.all(['room','home'].map(name=>new Promise((resolve,reject)=>{
   const link=document.createElement('link');
-  link.rel='stylesheet';link.href='/signature/'+name+'.css';
+  link.rel='stylesheet';link.href='/signature/'+name+'.css?v=master-41';
   link.onload=resolve;link.onerror=reject;root.append(link);
  })));
 }catch(error){host.remove();if(collectionLink)hero.style.removeProperty('display');throw error}
@@ -91,7 +91,7 @@ function populate(i){
   if(box.firstChild?.getAttribute('src')===src&&box.dataset.reverse===s.media.back.src)continue;
   box.dataset.reverse=s.media.back.src;
   const img=new Image();img.alt='';img.fetchPriority=i===0?'high':'auto';img.decoding='async';img.onload=request;
-  img.onerror=()=>{if(img.isConnected)$('#note').textContent='Image unavailable · See product details'};
+  img.onerror=()=>{img.dataset.failed='true';request()};
   img.src=src;box.replaceChildren(img);
  }
 }
@@ -236,7 +236,7 @@ function drawPhotos(){
     const reverse=!render&&i===index&&back&&dist<.51;
     if(reverse&&!box.children[1]){
       const image=new Image();image.alt='';image.onload=request;
-      image.onerror=()=>{if(index===i&&back&&!render){back=false;status();$('#note').textContent='Back photo unavailable · Showing front';request()}image.remove()};
+      image.onerror=()=>{image.dataset.failed='true';request()};
       image.src=options[i].media.back.src;
       box.append(image);
     }
@@ -251,6 +251,24 @@ function drawPhotos(){
       box.firstChild.style.opacity=show?0:1;box.lastChild.style.opacity=show?1:0;
     }
   }
+  // Report the *selected* image only, not a failed neighbouring garment.
+  // Keep the failed back node so retries/animation do not repeatedly request it.
+  const selected=slots.at(-1);
+  if(!selected)return;
+  const box=nodes[selected.j+2],front=box?.firstChild,reverse=box?.children[1];
+  let message='';
+  if(!render){
+    if(back&&reverse?.dataset.failed==='true'){
+      message=front?.naturalWidth?'Back photo unavailable · Showing front':'Garment photo unavailable';
+    }else if(back&&!reverse?.naturalWidth){
+      message='Loading back photo…';
+    }else if(!back&&!front?.naturalWidth){
+      message=front?.dataset.failed==='true'?'Garment photo unavailable · See product details':'Loading garment…';
+    }
+  }
+  const label=$('#photo-status');
+  if(label.textContent!==message)label.textContent=message;
+  label.hidden=!message;
 }
 function request(){if(visible&&!raf)raf=requestAnimationFrame(frame)}
 function frame(t){
@@ -277,8 +295,8 @@ function frame(t){
   if(moving)request();
   if(!drag&&!wheel&&nowAt===dest&&!moving){
     stage.setAttribute('aria-busy','false');
-    const txt=$('h2').textContent+(detail?(render?', '+stage.dataset.angle+' degrees':back?', back':', front'):'');
-    if($('.sr').textContent!==txt)$('.sr').textContent=txt;
+    const txt=$('h2').textContent+(detail?(render?', '+stage.dataset.angle+' degrees':back?($('#photo-status').hidden?', back':', '+$('#photo-status').textContent):', front'):'');
+    if($('#announcement').textContent!==txt)$('#announcement').textContent=txt;
   }
 }
 function move(x){
@@ -292,9 +310,10 @@ function settle(n){
   stage.setAttribute('aria-busy','true');request();
 }
 function browse(d){
+  const target=drag||wheel?Math.round(nowAt):dest;
   photographs();
   detail=back=false;turn=0;status();
-  settle(Math.round(nowAt)+d);
+  settle(target+d);
 }
 function inspect(){
   if(detail)photographs();
@@ -333,14 +352,23 @@ stage.onpointerup=e=>{
     const r=stage.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
     const hit=slots.slice().reverse().find(o=>{
       if(!render){
-        const img=nodes[o.j+2].firstChild;
-        const [hx,hy,length]=options[o.i].media.front.anchor;
+        const box=nodes[o.j+2],reverse=back&&o.i===index&&o.dist<.51&&box.children[1]?.naturalWidth;
+        const img=reverse?box.children[1]:box.firstChild;
+        const [hx,hy,length]=options[o.i].media[reverse?'back':'front'].anchor;
         const factor=length/o.k;
         const u=Math.floor((x-o.x)*factor+hx),v=Math.floor((y-o.y+2)*factor+hy);
         if(u<0||v<0||u>=512||v>=512||!img.naturalWidth)return false;
         const test=document.createElement('canvas');test.width=test.height=1;
-        const ctx=test.getContext('2d');ctx.drawImage(img,u,v,1,1,0,0,1,1);
-        return ctx.getImageData(0,0,1,1).data[3]>48;
+        try{
+          const ctx=test.getContext('2d');
+          if(!ctx)return true;
+          ctx.drawImage(img,u*img.naturalWidth/512,v*img.naturalHeight/512,1,1,0,0,1,1);
+          return ctx.getImageData(0,0,1,1).data[3]>48;
+        }catch{
+          // Cross-origin or privacy-restricted canvas: preserve the tap
+          // interaction using the garment envelope rather than pixel readback.
+          return Math.abs(o.x-x)<o.k*(o.i?.24:.38)&&y>=o.y&&y<o.y+o.k;
+        }
       }
       if(o.dist>.51)return false;
       const v=(y-o.y)/o.k;

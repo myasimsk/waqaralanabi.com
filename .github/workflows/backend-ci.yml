@@ -137,7 +137,7 @@ jobs:
           WA_PERF_BASELINE=1 WA_THEME=light node qa/responsive-workspace.mjs
           WA_THEME=dark node qa/responsive-workspace.mjs
           for theme in light dark; do
-            WA_GUEST_QA=0 WA_DEVICE_MATRIX=1 WA_THEME="$theme" node qa/responsive-workspace.mjs
+            WA_GUEST_QA=0 WA_MASTER_MATRIX=1 WA_DEVICE_MATRIX=1 WA_THEME="$theme" node qa/responsive-workspace.mjs
           done
           node qa/gallery-regression.mjs
           node qa/storefront-controls.mjs
@@ -181,7 +181,7 @@ jobs:
           WA_GUEST_QA=1 WA_CHECK_FOCUS=1 WA_THEME=light node qa/responsive-workspace.mjs
           WA_GUEST_QA=1 WA_CHECK_FOCUS=1 WA_THEME=dark node qa/responsive-workspace.mjs
           for theme in light dark; do
-            WA_GUEST_QA=0 WA_DEVICE_MATRIX=1 WA_THEME="$theme" node qa/responsive-workspace.mjs
+            WA_GUEST_QA=0 WA_MASTER_MATRIX=1 WA_DEVICE_MATRIX=1 WA_THEME="$theme" node qa/responsive-workspace.mjs
           done
           node qa/gallery-regression.mjs
           node qa/storefront-controls.mjs

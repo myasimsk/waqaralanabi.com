@@ -128,7 +128,7 @@
 <fieldset class="inventory-variant-builder">
   <legend>Product photographs</legend>
   <label>Add photos <input id="newProductPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
-  <p>Up to six photos, 1 MB each. The first photo for each colour appears first in its gallery.</p>
+  <p>Add up to six photos with the initial draft. After saving, edit the draft to upload up to 16 total (1 MB each). The first photo for each colour appears first in its gallery.</p>
   <div id="newProductPhotoQueue"></div>
   <p id="newProductPhotoFeedback" role="status"></p>
 </fieldset>
@@ -148,7 +148,7 @@
 </div></fieldset><h4>Variants and photo galleries</h4><p>Open a size to edit it. Save product changes to apply your edits together.</p><div id="editProductVariants"></div><button class="primary-button" type="submit">Save product changes</button></form>
 <form class="panel inventory-form" id="productPhotoForm" hidden>
   <h3>Product photos</h3>
-  <p>Upload JPEG, PNG or WebP photos up to 1 MB each. The first upload appears first in the catalogue gallery.</p>
+  <p>Upload up to 16 JPEG, PNG or WebP photos, 1 MB each. Reorder to choose the main catalogue image.</p>
   <div id="uploadedProductPhotos"></div>
   <div class="form-grid">
     <label>Photo file<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required></label>
@@ -359,6 +359,6 @@
 </section>
 <dialog id="controlReview" aria-labelledby="reviewTitle"><form method="dialog"><button class="row-action">Close review</button></form><p class="eyebrow">PREVIEW · UNSAVED</p><h2 id="reviewTitle"></h2><div id="reviewBody"></div></dialog>
 <script src="warehouse.js?v=warehouse-34"></script>
-<script src="admin.js?v=operations-40"></script>
+<script src="admin.js?v=master-41"></script>
 </body>
 </html>

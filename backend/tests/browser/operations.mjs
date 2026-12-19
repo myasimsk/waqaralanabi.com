@@ -117,7 +117,69 @@ try{
   await guard("Operations dark");
 
   console.log("Operations browser journeys passed",engine,width);
+  // The campaign editor is not part of the inventory/CMS draft snapshot.
+  // Declining sign-out must retain its unsaved changes and the active session.
+  await open("marketing");
+  await by("#campaignEditor summary").click();
+  await by("#campaignEditor [name=title]").fill("Unsaved synthetic campaign");
+  page.once("dialog",d=>d.dismiss());
+  await by("#logoutButton").click();
+  assert.equal(await by("#campaignEditor [name=title]").inputValue(),"Unsaved synthetic campaign");
+  assert.equal((await page.request.get(localOrigin+"/api/admin/me")).status(),200);
+  const ownerLogin=await test("POST","/admin/login",{email:"admin@example.test",password:adminPass});
+  const ownerCookies=Object.fromEntries(ownerLogin.cookies.map(c=>[c.name,c.value]));
+  const allowed={
+    overview:["owner","manager","support","fulfilment"],
+    operations:["owner","manager","support","fulfilment"],
+    customers:["owner","manager","support"],
+    inventory:["owner","manager","support","fulfilment"],
+    warehouse:["owner","manager","fulfilment"],
+    orders:["owner","manager","support","fulfilment"],
+    returns:["owner","manager","support"],support:["owner","manager","support"],
+    circle:["owner"],marketing:["owner","manager"],commercial:["owner"],content:["owner","manager"],
+    finance:["owner","manager"],staff:["owner"],activity:["owner","manager"],newsletter:["owner","manager"]
+  };
+  const range="?from=2026-01-01&to=2026-01-31";
+  const endpoints={marketing:"marketing"+range,finance:"finance"+range,content:"storefront/content",activity:"audit-logs"};
+  const verifyRole=async(role,tab)=>{
+    const links=await tab.locator("#mobileWorkspace option").evaluateAll(options=>options.map(o=>o.value));
+    assert.deepEqual(links,Object.keys(allowed).filter(k=>allowed[k].includes(role)),role+" navigation");
+    for(const [name,roles] of Object.entries(allowed)){
+      const res=await tab.request.get(localOrigin+"/api/admin/"+(endpoints[name]||name));
+      assert.equal(res.status(),roles.includes(role)?200:403,role+" "+name);
+    }
+    const overview=await (await tab.request.get(localOrigin+"/api/admin/overview")).json();
+    assert.equal(Boolean(overview.revenue),["owner","manager"].includes(role));
+    if(role!=="owner"){
+      assert.equal((await tab.request.post(localOrigin+"/api/admin/staff",{data:{email:"forbidden@example.test",password:randomUUID(),role:"manager"}})).status(),403);
+      assert.equal((await tab.request.patch(localOrigin+"/api/admin/circle",{data:{}})).status(),403);
+    }
+    console.log(engine,role,"role navigation and 16 real API permission decisions passed");
+  };
+  await verifyRole("owner",page);
+  page.once("dialog",d=>d.accept());
+  await by("#logoutButton").click();
+  await by("#loginEmail").waitFor();
+  assert.equal((await page.request.get(localOrigin+"/api/admin/me")).status(),401);
   await page.close();
+  for(const [i,role] of ["manager","support","fulfilment"].entries()){
+    const email="master-"+role+"@example.test",password=randomUUID();
+    const created=await test("POST","/admin/staff",{email,password,role},ownerCookies);
+    const id=created.json().id;
+    testAddress="192.0.2."+(190+i);
+    const tab=await browser.newPage({viewport:{width,height:920}});
+    try{
+      await tab.addInitScript(()=>{window.WA_API_BASE="/api";});
+      await tab.route("**/*",r=>new URL(r.request().url()).origin===localOrigin?r.continue():r.abort());
+      await tab.goto(localOrigin+"/admin.html");
+      await tab.locator("#loginEmail").fill(email);await tab.locator("#loginPassword").fill(password);
+      await tab.locator(".login-submit").click();await tab.locator("#overviewBody").waitFor();
+      await verifyRole(role,tab);
+      // Owner revokes this exact synthetic staff session; the next protected call fails.
+      await test("PATCH","/admin/staff/"+id,{role,active:false,reason:"Master audit session revocation"},ownerCookies);
+      assert.equal((await tab.request.get(localOrigin+"/api/admin/me")).status(),401);
+    }finally{await tab.close();}
+  }
 }finally{
   await browser.close();await new Promise(resolve=>server.close(resolve));await app.close();await db.end();
   await pool.query('DROP SCHEMA "'+schema+'" CASCADE');await pool.end();
